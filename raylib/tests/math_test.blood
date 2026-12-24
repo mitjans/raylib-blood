@@ -160,6 +160,18 @@ test "safe Raylib enums and Flags32 bitflags round-trip" {
     assert raylib.LogLevel.from_c(7) is .Some(ll) && ll == raylib.LogLevel.None
     assert raylib.NPatchLayout.NinePatch.to_c() == 0
     assert raylib.NPatchLayout.from_c(2) is .Some(np) && np == raylib.NPatchLayout.ThreePatchHorizontal
+    assert raylib.NPatchLayout.from_c(9) is .None
+
+    assert raylib.CubemapLayout.AutoDetect.to_c() == 0
+    assert raylib.CubemapLayout.CrossFourByThree.to_c() == 4
+    assert raylib.CubemapLayout.from_c(3) is .Some(cl) && cl == raylib.CubemapLayout.CrossThreeByFour
+    assert raylib.CubemapLayout.from_c(9) is .None
+
+    assert raylib.FontType.Default.to_c() == 0
+    assert raylib.FontType.Bitmap.to_c() == 1
+    assert raylib.FontType.Sdf.to_c() == 2
+    assert raylib.FontType.from_c(2) is .Some(ft) && ft == raylib.FontType.Sdf
+    assert raylib.FontType.from_c(3) is .None
 
     let cfg = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
         .with(raylib.ConfigFlag.WindowResizable)

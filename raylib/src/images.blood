@@ -1,0 +1,101 @@
+/// Internal Decision D4 safe Image, Palette, Animation, and Pixel helpers (zero `std.Unsafe`).
+namespace raylib
+
+priv fn img_load_anim(file_name: str) -> Option<AnimatedImage> needs { raylib.sys.Raw } {
+    let frames: i32 = 0
+    let raw = provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.load_image_anim(cs, mut frames)
+    }
+    match validate_image(raw) {
+        .Some(img) => .Some(make_animated_image(move img, frames))
+        .None => .None
+    }
+}
+
+priv fn img_load_anim_from_memory(file_type: str, file_data: [u8]) -> Option<AnimatedImage> needs { raylib.sys.Raw } {
+    if file_data.len() == 0u64 {
+        return .None
+    }
+    let frames: i32 = 0
+    let raw = provide { std.mem.Arena } {
+        let ext = cstr_of(file_type)
+        raylib.sys.Raw.load_image_anim_from_memory(ext, file_data, file_data.len().to_i32(), mut frames)
+    }
+    match validate_image(raw) {
+        .Some(img) => .Some(make_animated_image(move img, frames))
+        .None => .None
+    }
+}
+
+priv fn img_export_to_memory(image: Image, file_type: str) -> Option<std.bytes.Bytes> needs { raylib.sys.Raw } {
+    // Raylib 6.2 `ExportImageToMemory` (`rtextures.c:769-779`) only maps 8-bit grayscale/GA/RGB/RGBA
+    // and defaults `channels = 4` for all other formats, which overreads 16bpp or compressed buffers.
+    if image.raw.width <= 0 || image.raw.height <= 0 {
+        return .None
+    }
+    let fmt = image.raw.format
+    if fmt != raylib.sys.PIXELFORMAT_UNCOMPRESSED_GRAYSCALE
+        && fmt != raylib.sys.PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA
+        && fmt != raylib.sys.PIXELFORMAT_UNCOMPRESSED_R8G8B8
+        && fmt != raylib.sys.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 {
+        return .None
+    }
+    let file_size: i32 = 0
+    let ptr_opt = provide { std.mem.Arena } {
+        let ext = cstr_of(file_type)
+        raylib.sys.Raw.export_image_to_memory(image.raw, ext, mut file_size)
+    }
+    let .Some(ptr) = ptr_opt else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+    if file_size <= 0 {
+        return .None
+    }
+    .Some(copy_from_c_addr(addr, file_size.to_u64()))
+}
+
+priv fn img_load_palette(image: Image, max_palette_size: i32) -> Vec<raylib.sys.Color> needs { raylib.sys.Raw } {
+    if max_palette_size <= 0 || image.raw.width <= 0 || image.raw.height <= 0 {
+        return []
+    }
+    let color_count: i32 = 0
+    let .Some(ptr) = raylib.sys.Raw.load_image_palette(image.raw, max_palette_size, mut color_count) else { return [] }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_unload_image_palette(addr)
+    if color_count <= 0 {
+        return []
+    }
+    let count = color_count.to_u64()
+    let raw_bytes = copy_from_c_addr(addr, count * 4u64)
+    let out: Vec<raylib.sys.Color> = Vec.with_capacity(count)
+    for i in 0..count {
+        let off = i * 4u64
+        out.push(raylib.sys.Color {
+            r: raw_bytes.byte(off),
+            g: raw_bytes.byte(off + 1u64),
+            b: raw_bytes.byte(off + 2u64),
+            a: raw_bytes.byte(off + 3u64),
+        })
+    }
+    out
+}
+
+priv fn img_get_pixel_color(src: [u8], format: PixelFormat) -> Option<raylib.sys.Color> needs { raylib.sys.Raw } {
+    let fmt = format.to_c()
+    let needed = raylib.sys.Raw.get_pixel_data_size(1, 1, fmt)
+    if needed <= 0 || src.len() < needed.to_u64() {
+        return .None
+    }
+    .Some(raylib.sys.Raw.get_pixel_color(src, fmt))
+}
+
+priv fn img_set_pixel_color(mut dst: [u8], color: raylib.sys.Color, format: PixelFormat) -> bool needs { raylib.sys.Raw } {
+    let fmt = format.to_c()
+    let needed = raylib.sys.Raw.get_pixel_data_size(1, 1, fmt)
+    if needed <= 0 || dst.len() < needed.to_u64() {
+        return false
+    }
+    raylib.sys.Raw.set_pixel_color(mut dst, color, fmt)
+    true
+}

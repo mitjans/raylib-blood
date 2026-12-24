@@ -100,6 +100,10 @@ pub fn Draw2D.line_bezier(mut _d: Draw2D, start_pos: raylib.sys.Vector2, end_pos
     Raylib.draw_line_bezier(start_pos, end_pos, thick, color)
 }
 
+pub fn Draw2D.line_dashed(mut _d: Draw2D, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, dash_size: i32, space_size: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line_dashed(start_pos, end_pos, dash_size, space_size, color)
+}
+
 pub fn Draw2D.circle(mut _d: Draw2D, center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_circle(center_x, center_y, radius, color)
 }
@@ -116,6 +120,14 @@ pub fn Draw2D.circle_sector(mut _d: Draw2D, center: raylib.sys.Vector2, radius: 
     Raylib.draw_circle_sector(center, radius, start_angle, end_angle, segments, color)
 }
 
+pub fn Draw2D.circle_sector_lines(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_sector_lines(center, radius, start_angle, end_angle, segments, color)
+}
+
+pub fn Draw2D.circle_sector_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_sector_lines_ex(center, radius, start_angle, end_angle, segments, thick, color)
+}
+
 pub fn Draw2D.circle_lines(mut _d: Draw2D, center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_circle_lines(center_x, center_y, radius, color)
 }
@@ -128,12 +140,36 @@ pub fn Draw2D.circle_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, radius
     Raylib.draw_circle_lines_ex(center, radius, thick, color)
 }
 
+pub fn Draw2D.ellipse(mut _d: Draw2D, center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ellipse(center_x, center_y, radius_h, radius_v, color)
+}
+
+pub fn Draw2D.ellipse_v(mut _d: Draw2D, center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ellipse_v(center, radius_h, radius_v, color)
+}
+
+pub fn Draw2D.ellipse_lines(mut _d: Draw2D, center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ellipse_lines(center_x, center_y, radius_h, radius_v, color)
+}
+
+pub fn Draw2D.ellipse_lines_v(mut _d: Draw2D, center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ellipse_lines_v(center, radius_h, radius_v, color)
+}
+
+pub fn Draw2D.ellipse_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ellipse_lines_ex(center, radius_h, radius_v, thick, color)
+}
+
 pub fn Draw2D.ring(mut _d: Draw2D, center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_ring(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
 }
 
 pub fn Draw2D.ring_lines(mut _d: Draw2D, center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_ring_lines(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
+}
+
+pub fn Draw2D.ring_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ring_lines_ex(center, inner_radius, outer_radius, start_angle, end_angle, segments, thick, color)
 }
 
 pub fn Draw2D.rectangle(mut _d: Draw2D, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) needs { Raylib } {
@@ -192,6 +228,18 @@ pub fn Draw2D.triangle_lines(mut _d: Draw2D, v1: raylib.sys.Vector2, v2: raylib.
     Raylib.draw_triangle_lines(v1, v2, v3, color)
 }
 
+pub fn Draw2D.triangle_lines_ex(mut _d: Draw2D, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle_lines_ex(v1, v2, v3, thick, color)
+}
+
+pub fn Draw2D.triangle_fan(mut _d: Draw2D, points: [raylib.sys.Vector2], color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle_fan(points, color)
+}
+
+pub fn Draw2D.triangle_strip(mut _d: Draw2D, points: [raylib.sys.Vector2], color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle_strip(points, color)
+}
+
 pub fn Draw2D.poly(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_poly(center, sides, radius, rotation, color)
 }
@@ -202,6 +250,46 @@ pub fn Draw2D.poly_lines(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32,
 
 pub fn Draw2D.poly_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_poly_lines_ex(center, sides, radius, rotation, thick, color)
+}
+
+pub fn Draw2D.spline_linear(mut _d: Draw2D, points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_linear(points, thick, color)
+}
+
+pub fn Draw2D.spline_basis(mut _d: Draw2D, points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_basis(points, thick, color)
+}
+
+pub fn Draw2D.spline_catmull_rom(mut _d: Draw2D, points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_catmull_rom(points, thick, color)
+}
+
+pub fn Draw2D.spline_bezier_quadratic(mut _d: Draw2D, points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_bezier_quadratic(points, thick, color)
+}
+
+pub fn Draw2D.spline_bezier_cubic(mut _d: Draw2D, points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_bezier_cubic(points, thick, color)
+}
+
+pub fn Draw2D.spline_segment_linear(mut _d: Draw2D, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_segment_linear(p1, p2, thick, color)
+}
+
+pub fn Draw2D.spline_segment_basis(mut _d: Draw2D, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_segment_basis(p1, p2, p3, p4, thick, color)
+}
+
+pub fn Draw2D.spline_segment_catmull_rom(mut _d: Draw2D, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_segment_catmull_rom(p1, p2, p3, p4, thick, color)
+}
+
+pub fn Draw2D.spline_segment_bezier_quadratic(mut _d: Draw2D, p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, p3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_segment_bezier_quadratic(p1, c2, p3, thick, color)
+}
+
+pub fn Draw2D.spline_segment_bezier_cubic(mut _d: Draw2D, p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, c3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_spline_segment_bezier_cubic(p1, c2, c3, p4, thick, color)
 }
 
 pub fn Draw2D.texture(mut _d: Draw2D, texture: Texture2D, pos_x: i32, pos_y: i32, tint: raylib.sys.Color) needs { Raylib } {
@@ -254,4 +342,12 @@ pub fn Draw2D.text_ex(mut _d: Draw2D, font: Font, text: str, position: raylib.sy
 
 pub fn Draw2D.text_ex_cstr(mut _d: Draw2D, font: Font, text: std.ffi.CStr, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_text_ex_cstr(font, text, position, font_size, spacing, tint)
+}
+
+pub fn Draw2D.text_codepoint(mut _d: Draw2D, font: Font, codepoint: i32, position: raylib.sys.Vector2, font_size: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text_codepoint(font, codepoint, position, font_size, tint)
+}
+
+pub fn Draw2D.text_codepoints(mut _d: Draw2D, font: Font, codepoints: [i32], position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text_codepoints(font, codepoints, position, font_size, spacing, tint)
 }

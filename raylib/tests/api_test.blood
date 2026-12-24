@@ -172,7 +172,301 @@ test "Decision D4 safe file data/text helpers and interior-NUL string safety" {
     }
 }
 
-test "scoped draw/window/audio layers compile and lower cleanly" {
+test "Phase 2 directory listing, file ops, compression, Base64, and CRC32" {
+    provide { std.sys.Host, Live } {
+        Raylib.set_trace_log_level(.Warning)
+
+        // FilePathList -> Vec<str> via Decision D4 shim helpers
+        assert Raylib.directory_exists("raylib/src")
+        assert Raylib.is_path_directory("raylib/src")
+        assert Raylib.is_path_file("raylib/package.blood")
+        assert Raylib.is_file_extension("raylib/package.blood", ".blood")
+        assert Raylib.is_path_absolute("/tmp")
+        assert !Raylib.is_path_absolute("raylib/package.blood")
+        assert Raylib.is_file_name_valid("hello_world.txt")
+        assert Raylib.get_working_directory() is .Some(cwd) && cwd.len() > 0u64
+
+        let all_src = Raylib.load_directory_files("raylib/src")
+        let blood_src = Raylib.load_directory_files_ex("raylib/src", .Some(".blood"), false)
+        let dir_count = Raylib.get_directory_file_count("raylib/src")
+        let blood_count = Raylib.get_directory_file_count_ex("raylib/src", .Some(".blood"), false)
+        assert all_src.len() >= 7u64
+        assert all_src.len() == dir_count.to_u64()
+        assert blood_src.len() == blood_count.to_u64()
+        assert blood_src.len() >= 7u64
+
+        // TempDir file copy / rename / move / remove / length / mod time
+        let tmp = std.r#test.TempDir.with_prefix("raylib_p2_fs")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let sub = tmp.join("sub")?
+        assert Raylib.make_directory(sub)
+        assert Raylib.directory_exists(sub)
+
+        let orig = tmp.join("orig.txt")?
+        let copied = tmp.join("copy.txt")?
+        let renamed = tmp.join("renamed.txt")?
+        let moved = tmp.join("sub/moved.txt")?
+        assert Raylib.save_file_text(orig, "Raylib 6.2 Phase 2")
+        assert Raylib.get_file_length(orig) == 18
+        assert Raylib.get_file_mod_time(orig) > 0i64
+        assert Raylib.file_copy(orig, copied)
+        assert Raylib.file_rename(copied, renamed)
+        assert Raylib.file_move(renamed, moved)
+        assert Raylib.load_file_text(moved) is .Some(t) && t == "Raylib 6.2 Phase 2"
+        assert Raylib.file_remove(moved)
+        assert !Raylib.file_exists(moved)
+
+        // DEFLATE compress / decompress + empty guards
+        let empty_u8: Vec<u8> = []
+        assert Raylib.compress_data(empty_u8.view_of()) is .None
+        assert Raylib.decompress_data(empty_u8.view_of()) is .None
+
+        let repeated = std.bytes.Bytes.new()
+        for _ in 0..32 {
+            repeated.push_str("Blood+Raylib6.2!")
+        }
+        let .Some(comp) = Raylib.compress_data(repeated.view_of()) else {
+            assert false
+            return
+        }
+        assert comp.len() > 0u64 && comp.len() < repeated.len()
+        let .Some(decomp) = Raylib.decompress_data(comp.view_of()) else {
+            assert false
+            return
+        }
+        assert decomp.len() == repeated.len()
+        assert decomp.to_str()? == repeated.to_str()?
+
+        // Base64 encode / decode + empty / NUL / all-'=' guards (avoids C text[-1] OOB read)
+        assert Raylib.encode_data_base64(empty_u8.view_of()) is .Some(eb) && eb == ""
+        assert Raylib.decode_data_base64("") is .Some(db) && db.len() == 0u64
+        assert Raylib.decode_data_base64("=") is .None
+        assert Raylib.decode_data_base64("==") is .None
+        assert Raylib.decode_data_base64("====") is .None
+        assert Raylib.decode_data_base64("\0") is .None
+        assert Raylib.decode_data_base64("\0abc") is .None
+        assert Raylib.decode_data_base64("SGVs\0bG8=") is .None
+        let msg = "Hello, Raylib 6.2!"
+        let .Some(b64) = Raylib.encode_data_base64(msg) else {
+            assert false
+            return
+        }
+        assert b64 == "SGVsbG8sIFJheWxpYiA2LjIh"
+        let .Some(decoded) = Raylib.decode_data_base64(b64) else {
+            assert false
+            return
+        }
+        assert decoded.to_str()? == msg
+
+        // IEEE CRC32 standard check value + empty guard
+        assert Raylib.compute_crc32(empty_u8.view_of()) == 0u32
+        assert Raylib.compute_crc32("123456789") == 0xcbf43926u32
+    }
+}
+
+test "Phase 2 2D splines and extra 2D collisions" {
+    provide { Live } {
+        let p0 = raylib.math.vec2(0.0f32, 0.0f32)
+        let p1 = raylib.math.vec2(10.0f32, 20.0f32)
+        let p2 = raylib.math.vec2(20.0f32, 20.0f32)
+        let p3 = raylib.math.vec2(30.0f32, 0.0f32)
+
+        let mid_lin = Raylib.get_spline_point_linear(p0, p3, 0.5f32)
+        assert raylib.math.vec2_equals(mid_lin, raylib.math.vec2(15.0f32, 0.0f32))
+        let mid_quad = Raylib.get_spline_point_bezier_quadratic(p0, p1, p3, 0.5f32)
+        assert raylib.math.float_equals(mid_quad.y, 10.0f32)
+        let end_cub = Raylib.get_spline_point_bezier_cubic(p0, p1, p2, p3, 1.0f32)
+        assert raylib.math.vec2_equals(end_cub, p3)
+        let cr = Raylib.get_spline_point_catmull_rom(p0, p1, p2, p3, 0.5f32)
+        assert cr.x > 10.0f32 && cr.x < 20.0f32
+        let bs = Raylib.get_spline_point_basis(p0, p1, p2, p3, 0.5f32)
+        assert bs.x > 10.0f32 && bs.x < 20.0f32
+
+        assert Raylib.check_collision_circle_line(raylib.math.vec2(5.0f32, 2.0f32), 3.0f32, p0, raylib.math.vec2(10.0f32, 0.0f32))
+        assert !Raylib.check_collision_circle_line(raylib.math.vec2(5.0f32, 10.0f32), 2.0f32, p0, raylib.math.vec2(10.0f32, 0.0f32))
+        assert Raylib.check_collision_point_line(raylib.math.vec2(5.0f32, 1.0f32), p0, raylib.math.vec2(10.0f32, 0.0f32), 2)
+
+        let poly: [raylib.sys.Vector2; 4] = [
+            raylib.math.vec2(0.0f32, 0.0f32),
+            raylib.math.vec2(20.0f32, 0.0f32),
+            raylib.math.vec2(20.0f32, 20.0f32),
+            raylib.math.vec2(0.0f32, 20.0f32),
+        ]
+        assert Raylib.check_collision_point_poly(raylib.math.vec2(10.0f32, 10.0f32), poly)
+        assert !Raylib.check_collision_point_poly(raylib.math.vec2(25.0f32, 10.0f32), poly)
+        let short_poly: [raylib.sys.Vector2; 2] = [p0, p1]
+        assert !Raylib.check_collision_point_poly(p0, short_poly)
+    }
+}
+
+test "Phase 2 Image noise/filters/palette, PNG memory round-trip, ImageDraw, and Color utils" {
+    provide { Live } {
+        Raylib.set_trace_log_level(.Warning)
+
+        // Noise & procedural generators + invalid-dimension / division-by-zero guards
+        let .Some(wn) = Raylib.gen_image_white_noise(16, 16, 0.5f32) else { assert false; return }
+        defer Raylib.unload_image(move wn)
+        let .Some(pn) = Raylib.gen_image_perlin_noise(16, 16, 0, 0, 1.0f32) else { assert false; return }
+        defer Raylib.unload_image(move pn)
+        let .Some(cell) = Raylib.gen_image_cellular(16, 16, 4) else { assert false; return }
+        defer Raylib.unload_image(move cell)
+        let .Some(txt_img) = Raylib.gen_image_text(16, 16, "Blood Raylib 6.2") else { assert false; return }
+        defer Raylib.unload_image(move txt_img)
+        assert wn.width() == 16 && pn.width() == 16 && cell.width() == 16 && txt_img.width() == 16
+        match Raylib.gen_image_cellular(16, 16, 0) {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        match Raylib.gen_image_cellular(16, 16, -4) {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        match Raylib.gen_image_white_noise(0, 16, 0.5f32) {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        match Raylib.gen_image_perlin_noise(16, -1, 0, 0, 1.0f32) {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        match Raylib.gen_image_text(0, 0, "bad") {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        match Raylib.gen_image_checked(16, 16, 0, 4, RED, BLUE) {
+            .None => {}
+            .Some(bad) => { Raylib.unload_image(move bad); assert false }
+        }
+        // Headless without InitWindow: default font is not loaded yet, so image_text safely returns .None
+        match Raylib.image_text("Hi", 10, WHITE) {
+            .None => {}
+            .Some(ti) => {
+                Raylib.unload_image(move ti)
+                assert false
+            }
+        }
+
+        // Checked image palette + PNG memory export/reload round-trip
+        let .Some(chk) = Raylib.gen_image_checked(16, 16, 4, 4, RED, BLUE) else { assert false; return }
+        defer Raylib.unload_image(move chk)
+        let palette = Raylib.image_load_palette(chk, 8)
+        assert palette.len() == 2u64
+        assert Raylib.image_load_palette(chk, 0).len() == 0u64
+
+        let .Some(png_bytes) = Raylib.export_image_to_memory(chk, ".png") else { assert false; return }
+        assert png_bytes.len() > 16u64
+        let .Some(reloaded) = Raylib.load_image_from_memory(".png", png_bytes.view_of()) else { assert false; return }
+        defer Raylib.unload_image(move reloaded)
+        assert reloaded.width() == 16 && reloaded.height() == 16
+        assert Raylib.image_get_color(reloaded, 0, 0) == Raylib.image_get_color(chk, 0, 0)
+        assert Raylib.image_get_color(reloaded, 4, 0) == Raylib.image_get_color(chk, 4, 0)
+
+        // Filters, convolution, dither, alpha border, sub-image & ImageDraw*
+        let .Some(sub) = Raylib.image_from_image(chk, raylib.math.rect(0.0f32, 0.0f32, 8.0f32, 8.0f32)) else { assert false; return }
+        defer Raylib.unload_image(move sub)
+        assert sub.width() == 8 && sub.height() == 8
+        let .Some(ch) = Raylib.image_from_channel(chk, 0) else { assert false; return }
+        defer Raylib.unload_image(move ch)
+        assert ch.width() == 16
+
+        let .Some(work) = Raylib.gen_image_color(16, 16, BLANK) else { assert false; return }
+        defer Raylib.unload_image(move work)
+        Raylib.image_draw_rectangle(mut work, 4, 4, 8, 8, GREEN)
+        let border = Raylib.get_image_alpha_border(work, 0.5f32)
+        assert raylib.math.float_equals(border.x, 4.0f32) && raylib.math.float_equals(border.width, 8.0f32)
+
+        let pts: [raylib.sys.Vector2; 3] = [
+            raylib.math.vec2(2.0f32, 2.0f32),
+            raylib.math.vec2(14.0f32, 2.0f32),
+            raylib.math.vec2(8.0f32, 14.0f32),
+        ]
+        Raylib.image_draw_line_ex(mut work, pts[0], pts[1], 2, WHITE)
+        Raylib.image_draw_line_strip(mut work, pts, YELLOW)
+        Raylib.image_draw_triangle(mut work, pts[0], pts[2], pts[1], ORANGE)
+        Raylib.image_draw_triangle_lines(mut work, pts[0], pts[2], pts[1], BLACK)
+        Raylib.image_draw_rectangle_lines(mut work, 1, 1, 14, 14, WHITE)
+        Raylib.image_draw_rectangle_lines_ex(mut work, raylib.math.rect(2.0f32, 2.0f32, 12.0f32, 12.0f32), 1, BLUE)
+        Raylib.image_draw_circle_lines(mut work, 8, 8, 5, RED)
+        Raylib.image_blur_gaussian(mut work, 0)
+        Raylib.image_blur_gaussian(mut work, -3)
+        Raylib.image_blur_gaussian(mut work, 1)
+        Raylib.image_blur_gaussian(mut work, 100)
+        let identity_k: [f32; 9] = [0.0f32, 0.0f32, 0.0f32, 0.0f32, 1.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32]
+        Raylib.image_kernel_convolution(mut work, identity_k)
+        Raylib.image_rotate(mut work, 45)
+        Raylib.image_to_pot(mut work, BLACK)
+        Raylib.image_dither(mut work, 4, 4, 4, 4)
+        // Dithered 16bpp image must return .None instead of 2x heap overread in ExportImageToMemory
+        assert Raylib.export_image_to_memory(work, ".png") is .None
+        Raylib.image_mipmaps(mut work)
+        assert work.mipmaps() >= 1
+
+        // Color & pixel utilities
+        assert Raylib.color_is_equal(RED, RED)
+        assert !Raylib.color_is_equal(RED, BLUE)
+        let red_i = Raylib.color_to_int(RED)
+        assert Raylib.get_color(red_i.cast_unsigned()) == RED
+        let hsv = Raylib.color_to_hsv(RED)
+        let from_hsv = Raylib.color_from_hsv(hsv.x, hsv.y, hsv.z)
+        assert from_hsv.r >= 225u8 && from_hsv.a == 255u8
+        assert Raylib.fade(WHITE, 0.5f32).a == 127u8
+        assert Raylib.color_alpha(WHITE, 0.5f32).a == 127u8
+        assert Raylib.color_from_normalized(Raylib.color_normalize(SKYBLUE)) == SKYBLUE
+        assert Raylib.color_tint(WHITE, GOLD) == GOLD
+        let _ = Raylib.color_brightness(GRAY, 0.2f32)
+        let _ = Raylib.color_contrast(GRAY, 0.2f32)
+        let _ = Raylib.color_alpha_blend(BLACK, WHITE, WHITE)
+        assert Raylib.color_lerp(BLACK, WHITE, 0.5f32).r == 127u8
+        assert Raylib.get_pixel_data_size(4, 4, .UncompressedR8G8B8A8) == 64
+
+        let px_buf: [u8; 4] = [0u8; 4]
+        assert Raylib.set_pixel_color(mut px_buf, GOLD, .UncompressedR8G8B8A8)
+        assert Raylib.get_pixel_color(px_buf, .UncompressedR8G8B8A8) is .Some(pc) && pc == GOLD
+        let tiny_buf: [u8; 1] = [0u8]
+        assert !Raylib.set_pixel_color(mut tiny_buf, GOLD, .UncompressedR8G8B8A8)
+        assert Raylib.get_pixel_color(tiny_buf, .UncompressedR8G8B8A8) is .None
+    }
+}
+
+test "Phase 2 Unicode codepoints round-trip and Wave export/load round-trip" {
+    provide { std.sys.Host, Live } {
+        Raylib.set_trace_log_level(.Warning)
+
+        // Unicode codepoints <-> UTF-8 round-trip
+        let sample = "Aé€😀"
+        assert Raylib.get_codepoint_count(sample) == 4
+        let cps = Raylib.load_codepoints(sample)
+        assert cps.len() == 4u64
+        assert cps[0] == 65 && cps[1] == 233 && cps[2] == 8364 && cps[3] == 128512
+        assert Raylib.load_utf8(cps.view_of()) is .Some(back) && back == sample
+
+        let empty_cps: Vec<i32> = []
+        assert Raylib.load_codepoints("").len() == 0u64
+        assert Raylib.load_utf8(empty_cps.view_of()) is .Some(es) && es == ""
+        assert Raylib.codepoint_to_utf8(0x20ac) is .Some(euro) && euro == "€"
+        assert Raylib.codepoint_to_utf8(-1) is .None
+
+        // Wave export -> reload round-trip
+        let tmp = std.r#test.TempDir.with_prefix("raylib_p2_wav")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let wav_path = tmp.join("tone.wav")?
+
+        let wav_bytes = build_sine_wav(44100u32, 440.0f32, 0.02f32, 0.5f32)
+        let .Some(wave) = Raylib.load_wave_from_memory(".wav", wav_bytes.view_of()) else { assert false; return }
+        defer Raylib.unload_wave(move wave)
+        assert Raylib.export_wave(wave, wav_path)
+        assert Raylib.file_exists(wav_path)
+
+        let .Some(loaded_wave) = Raylib.load_wave(wav_path) else { assert false; return }
+        defer Raylib.unload_wave(move loaded_wave)
+        assert loaded_wave.sample_rate() == 44100u32
+        assert loaded_wave.frame_count() == wave.frame_count()
+        let samples = Raylib.load_wave_samples(loaded_wave)
+        assert samples.len() == loaded_wave.frame_count().to_u64()
+    }
+}
+
+test "scoped draw/window/audio layers and Phase 2 handles compile and lower cleanly" {
     provide { Live } {
         let should_run = false
         if should_run {
@@ -184,10 +478,39 @@ test "scoped draw/window/audio layers compile and lower cleanly" {
                     rotation: 0.0f32,
                     zoom: 1.0f32,
                 }
+                let pts: [raylib.sys.Vector2; 4] = [
+                    raylib.math.vec2(0.0f32, 0.0f32),
+                    raylib.math.vec2(10.0f32, 5.0f32),
+                    raylib.math.vec2(20.0f32, 15.0f32),
+                    raylib.math.vec2(30.0f32, 0.0f32),
+                ]
+                let shapes_tex = Raylib.get_shapes_texture()
+                let shapes_rec = Raylib.get_shapes_texture_rectangle()
+                Raylib.set_shapes_texture_ref(shapes_tex, shapes_rec)
                 draw { mut d =>
                     d.clear(RAYWHITE)
                     d.mode_2d(cam) { mut w =>
                         w.circle(10, 10, 5.0f32, RED)
+                        w.line_dashed(pts[0], pts[3], 4, 2, BLACK)
+                        w.circle_sector_lines(pts[1], 8.0f32, 0.0f32, 90.0f32, 8, BLUE)
+                        w.circle_sector_lines_ex(pts[1], 8.0f32, 0.0f32, 90.0f32, 8, 2.0f32, BLUE)
+                        w.ellipse_v(pts[2], 10.0f32, 6.0f32, GREEN)
+                        w.ellipse_lines_v(pts[2], 10.0f32, 6.0f32, DARKGREEN)
+                        w.ellipse_lines_ex(pts[2], 10.0f32, 6.0f32, 2.0f32, DARKGREEN)
+                        w.ring_lines_ex(pts[2], 4.0f32, 8.0f32, 0.0f32, 180.0f32, 8, 2.0f32, PURPLE)
+                        w.triangle_lines_ex(pts[0], pts[1], pts[2], 2.0f32, GOLD)
+                        w.triangle_fan(pts, SKYBLUE)
+                        w.triangle_strip(pts, ORANGE)
+                        w.spline_linear(pts, 2.0f32, RED)
+                        w.spline_basis(pts, 2.0f32, BLUE)
+                        w.spline_catmull_rom(pts, 2.0f32, GREEN)
+                        w.spline_bezier_quadratic(pts, 2.0f32, PURPLE)
+                        w.spline_bezier_cubic(pts, 2.0f32, ORANGE)
+                        w.spline_segment_linear(pts[0], pts[1], 2.0f32, RED)
+                        w.spline_segment_basis(pts[0], pts[1], pts[2], pts[3], 2.0f32, BLUE)
+                        w.spline_segment_catmull_rom(pts[0], pts[1], pts[2], pts[3], 2.0f32, GREEN)
+                        w.spline_segment_bezier_quadratic(pts[0], pts[1], pts[2], 2.0f32, PURPLE)
+                        w.spline_segment_bezier_cubic(pts[0], pts[1], pts[2], pts[3], 2.0f32, ORANGE)
                     }
                     d.scissor_mode(0, 0, 100, 100) { mut s =>
                         s.rectangle(0, 0, 50, 50, BLUE)
@@ -196,13 +519,79 @@ test "scoped draw/window/audio layers compile and lower cleanly" {
                         b.fps(4, 4)
                     }
                 }
-                if Raylib.load_render_texture(64, 64) is .Some(rt) {
+                if Raylib.load_render_texture_ex(64, 64, .UncompressedR8G8B8A8) is .Some(rt) {
                     defer Raylib.unload_render_texture(move rt)
+                    let _ = rt.texture_ref().id()
                     texture_mode(mut rt) { mut td =>
                         td.clear(BLANK)
                     }
                 }
+                if Raylib.load_image_anim("dummy.gif") is .Some(anim) {
+                    let _ = anim.frames()
+                    Raylib.unload_animated_image(move anim)
+                }
+                if Audio.load_sound("dummy.wav") is .Some(snd) {
+                    defer Audio.unload_sound(move snd)
+                    let empty_pcm: [u8; 8] = [0u8; 8]
+                    Audio.update_sound(snd, empty_pcm, 1)
+                    if Audio.load_sound_alias(snd) is .Some(alias) {
+                        defer Audio.unload_sound_alias(move alias)
+                        Audio.set_sound_alias_volume(alias, 0.8f32)
+                        Audio.set_sound_alias_pitch(alias, 1.0f32)
+                        Audio.set_sound_alias_pan(alias, 0.5f32)
+                        Audio.play_sound_alias(alias)
+                        let _ = Audio.is_sound_alias_playing(alias)
+                        Audio.pause_sound_alias(alias)
+                        Audio.resume_sound_alias(alias)
+                        Audio.stop_sound_alias(alias)
+                    }
+                }
+                let empty_cps_arr: Vec<i32> = []
+                if Raylib.load_font_ex("dummy.ttf", 16, .Some(empty_cps_arr.view_of())) is .Some(fex) {
+                    Raylib.unload_font(move fex)
+                }
+                let dummy_font_bytes: [u8; 4] = [0u8; 4]
+                if Raylib.load_font_from_memory(".ttf", dummy_font_bytes, 16, .Some(empty_cps_arr.view_of())) is .Some(fmem) {
+                    Raylib.unload_font(move fmem)
+                }
+                if Raylib.load_font("dummy.ttf") is .Some(font) {
+                    defer Raylib.unload_font(move font)
+                    Raylib.set_text_line_spacing(4)
+                    let cps: [i32; 2] = [65, 66]
+                    let _ = Raylib.measure_text_codepoints(font, cps, 16.0f32, 1.0f32)
+                    let _ = Raylib.get_glyph_index(font, 65)
+                    let _ = Raylib.get_glyph_info(font, 65)
+                    let _ = Raylib.get_glyph_atlas_rec(font, 65)
+                    Raylib.draw_text_codepoint(font, 65, pts[0], 16.0f32, WHITE)
+                    Raylib.draw_text_codepoints(font, cps, pts[0], 16.0f32, 1.0f32, WHITE)
+                }
+                let _ = Raylib.get_key_name(.A)
+                let _ = Raylib.set_gamepad_mappings("")
+                Raylib.set_gamepad_vibration(0, 0.0f32, 0.0f32, 0.0f32)
+                let _ = Raylib.get_touch_x()
+                let _ = Raylib.get_touch_y()
+                let _ = Raylib.get_touch_position(0)
+                let _ = Raylib.get_touch_point_id(0)
+                let _ = Raylib.get_touch_point_count()
+                let _ = Raylib.get_gesture_hold_duration()
+                let _ = Raylib.get_gesture_drag_vector()
+                let _ = Raylib.get_gesture_drag_angle()
+                let _ = Raylib.get_gesture_pinch_vector()
+                let _ = Raylib.get_gesture_pinch_angle()
+                let _ = Raylib.is_file_dropped()
+                let _ = Raylib.load_dropped_files()
                 let _ = Window.should_close()
+                Window.set_monitor(0)
+                let _ = Window.monitor_position(0)
+                let _ = Window.monitor_physical_width(0)
+                let _ = Window.monitor_physical_height(0)
+                if Window.clipboard_image() is .Some(ci) {
+                    Raylib.unload_image(move ci)
+                }
+                Window.enable_event_waiting()
+                Window.disable_event_waiting()
+                Window.swap_screen_buffer()
+                Window.poll_input_events()
                 let _ = Audio.is_ready()
             }
         }

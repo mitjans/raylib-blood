@@ -6,8 +6,20 @@ pub linear struct Image {
     priv raw: raylib.sys.Image
 }
 
+/// Multi-frame animated CPU image; consume via `into_image(move anim)` or `Raylib.unload_animated_image(move anim)`.
+pub linear struct AnimatedImage {
+    priv image: Image
+    priv frames: i32
+}
+
 /// GPU-side 2D texture handle; must be explicitly unloaded via `Raylib.unload_texture(move tex)`.
 pub linear struct Texture2D {
+    priv raw: raylib.sys.Texture
+}
+
+/// Borrowed non-owning reference to a GPU texture (e.g. Raylib's built-in shapes texture; never unloaded).
+@derive(Copy)
+pub struct TextureRef {
     priv raw: raylib.sys.Texture
 }
 
@@ -34,6 +46,11 @@ pub linear struct Wave {
 
 /// Loaded audio sound effect; must be explicitly unloaded via `Audio.unload_sound(move sound)`.
 pub linear struct Sound {
+    priv raw: raylib.sys.Sound
+}
+
+/// Shared-buffer sound alias; must be explicitly unloaded via `Audio.unload_sound_alias(move alias)`.
+pub linear struct SoundAlias {
     priv raw: raylib.sys.Sound
 }
 
@@ -66,6 +83,30 @@ pub fn Image.format_raw(img: Image) -> i32 { img.raw.format }
 /// Typed `PixelFormat` if recognized.
 pub fn Image.format(img: Image) -> Option<PixelFormat> { PixelFormat.from_c(img.raw.format) }
 
+/// Number of animation frames stored in `anim`.
+pub fn AnimatedImage.frames(anim: AnimatedImage) -> i32 { anim.frames }
+
+/// Animated image width in pixels.
+pub fn AnimatedImage.width(anim: AnimatedImage) -> i32 { anim.image.raw.width }
+
+/// Animated image height in pixels.
+pub fn AnimatedImage.height(anim: AnimatedImage) -> i32 { anim.image.raw.height }
+
+/// Animated image pixel format if recognized.
+pub fn AnimatedImage.format(anim: AnimatedImage) -> Option<PixelFormat> { PixelFormat.from_c(anim.image.raw.format) }
+
+/// Unwrap an `AnimatedImage` into its owned linear `Image` (caller must unload the returned `Image`).
+pub fn AnimatedImage.into_image(move anim: AnimatedImage) -> Image {
+    let AnimatedImage { image, frames: _ } = anim
+    image
+}
+
+/// Unwrap an `AnimatedImage` into `(Image, frame_count)`.
+pub fn AnimatedImage.into_parts(move anim: AnimatedImage) -> (Image, i32) {
+    let AnimatedImage { image, frames } = anim
+    (image, frames)
+}
+
 /// OpenGL texture object id.
 pub fn Texture2D.id(tex: Texture2D) -> u32 { tex.raw.id }
 
@@ -81,11 +122,32 @@ pub fn Texture2D.mipmaps(tex: Texture2D) -> i32 { tex.raw.mipmaps }
 /// Typed `PixelFormat` if recognized.
 pub fn Texture2D.format(tex: Texture2D) -> Option<PixelFormat> { PixelFormat.from_c(tex.raw.format) }
 
+/// Borrow a non-owning `TextureRef` to this `Texture2D`.
+pub fn Texture2D.as_ref(tex: Texture2D) -> TextureRef { TextureRef { raw: tex.raw } }
+
+/// Borrowed texture OpenGL object id.
+pub fn TextureRef.id(tex: TextureRef) -> u32 { tex.raw.id }
+
+/// Borrowed texture width in pixels.
+pub fn TextureRef.width(tex: TextureRef) -> i32 { tex.raw.width }
+
+/// Borrowed texture height in pixels.
+pub fn TextureRef.height(tex: TextureRef) -> i32 { tex.raw.height }
+
+/// Borrowed texture mipmap levels.
+pub fn TextureRef.mipmaps(tex: TextureRef) -> i32 { tex.raw.mipmaps }
+
+/// Borrowed texture pixel format if recognized.
+pub fn TextureRef.format(tex: TextureRef) -> Option<PixelFormat> { PixelFormat.from_c(tex.raw.format) }
+
 /// OpenGL framebuffer object id.
 pub fn RenderTexture2D.id(rt: RenderTexture2D) -> u32 { rt.raw.id }
 
 /// Color attachment texture id.
 pub fn RenderTexture2D.texture_id(rt: RenderTexture2D) -> u32 { rt.raw.texture.id }
+
+/// Borrow a non-owning `TextureRef` to the render texture's color attachment.
+pub fn RenderTexture2D.texture_ref(rt: RenderTexture2D) -> TextureRef { TextureRef { raw: rt.raw.texture } }
 
 /// Color attachment width in pixels.
 pub fn RenderTexture2D.width(rt: RenderTexture2D) -> i32 { rt.raw.texture.width }
@@ -132,6 +194,18 @@ pub fn Sound.sample_size(sound: Sound) -> u32 { sound.raw.stream.sample_size }
 /// Sound channel count.
 pub fn Sound.channels(sound: Sound) -> u32 { sound.raw.stream.channels }
 
+/// Total frame count of the sound alias.
+pub fn SoundAlias.frame_count(alias: SoundAlias) -> u32 { alias.raw.frame_count }
+
+/// Sound alias sample rate in Hz.
+pub fn SoundAlias.sample_rate(alias: SoundAlias) -> u32 { alias.raw.stream.sample_rate }
+
+/// Sound alias sample bit depth.
+pub fn SoundAlias.sample_size(alias: SoundAlias) -> u32 { alias.raw.stream.sample_size }
+
+/// Sound alias channel count.
+pub fn SoundAlias.channels(alias: SoundAlias) -> u32 { alias.raw.stream.channels }
+
 /// Total frame count of the music stream.
 pub fn Music.frame_count(music: Music) -> u32 { music.raw.frame_count }
 
@@ -166,11 +240,17 @@ priv fn take_image(move img: Image) -> raylib.sys.Image {
     raw
 }
 
+priv fn make_animated_image(move image: Image, frames: i32) -> AnimatedImage {
+    AnimatedImage { image, frames }
+}
+
 priv fn make_texture(raw: raylib.sys.Texture) -> Texture2D { Texture2D { raw } }
 priv fn take_texture(move tex: Texture2D) -> raylib.sys.Texture {
     let Texture2D { raw } = tex
     raw
 }
+
+priv fn make_texture_ref(raw: raylib.sys.Texture) -> TextureRef { TextureRef { raw } }
 
 priv fn make_render_texture(raw: raylib.sys.RenderTexture) -> RenderTexture2D { RenderTexture2D { raw } }
 priv fn take_render_texture(move rt: RenderTexture2D) -> raylib.sys.RenderTexture {
@@ -195,6 +275,12 @@ priv fn take_wave(move wave: Wave) -> raylib.sys.Wave {
 priv fn make_sound(raw: raylib.sys.Sound) -> Sound { Sound { raw } }
 priv fn take_sound(move sound: Sound) -> raylib.sys.Sound {
     let Sound { raw } = sound
+    raw
+}
+
+priv fn make_sound_alias(raw: raylib.sys.Sound) -> SoundAlias { SoundAlias { raw } }
+priv fn take_sound_alias(move alias: SoundAlias) -> raylib.sys.Sound {
+    let SoundAlias { raw } = alias
     raw
 }
 

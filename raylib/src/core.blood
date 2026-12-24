@@ -56,6 +56,11 @@ priv fn cstr_opt_to_str(opt: Option<std.ffi.CStr>) -> Option<str> {
     }
 }
 
+/// Validate positive image dimensions whose 4-byte RGBA size fits in signed 32-bit `int`.
+priv fn valid_image_dims(width: i32, height: i32) -> bool {
+    width > 0 && height > 0 && (width.to_u64() * height.to_u64()) <= 536870911u64
+}
+
 /// Validate a freshly created/loaded C `Image`, unloading and returning `.None` if invalid.
 priv fn validate_image(raw: raylib.sys.Image) -> Option<Image> needs { raylib.sys.Raw } {
     if raylib.sys.Raw.is_image_valid(raw) {
@@ -165,6 +170,7 @@ pub service Window {
     fn set_title(title: str)
     fn set_title_cstr(title: std.ffi.CStr)
     fn set_position(x: i32, y: i32)
+    fn set_monitor(monitor: i32)
     fn set_size(width: i32, height: i32)
     fn set_min_size(width: i32, height: i32)
     fn set_max_size(width: i32, height: i32)
@@ -178,14 +184,21 @@ pub service Window {
     fn scale_dpi() -> raylib.sys.Vector2
     fn monitor_count() -> i32
     fn current_monitor() -> i32
+    fn monitor_position(monitor: i32) -> raylib.sys.Vector2
     fn monitor_width(monitor: i32) -> i32
     fn monitor_height(monitor: i32) -> i32
+    fn monitor_physical_width(monitor: i32) -> i32
+    fn monitor_physical_height(monitor: i32) -> i32
     fn monitor_refresh_rate(monitor: i32) -> i32
     fn monitor_name(monitor: i32) -> Option<str>
     fn set_target_fps(fps: i32)
     fn frame_time() -> f32
     fn time() -> f64
     fn fps() -> i32
+    fn swap_screen_buffer()
+    fn poll_input_events()
+    fn enable_event_waiting()
+    fn disable_event_waiting()
     fn set_exit_key(key: Key)
     fn show_cursor()
     fn hide_cursor()
@@ -195,6 +208,7 @@ pub service Window {
     fn is_cursor_on_screen() -> bool
     fn set_clipboard_text(text: str)
     fn clipboard_text() -> Option<str>
+    fn clipboard_image() -> Option<Image>
     fn take_screenshot(file_name: str)
 }
 
@@ -234,6 +248,7 @@ pub layer Window.Live(cfg: WindowConfig): Window needs { raylib.sys.Raw } {
     }
     fn set_title_cstr(title: std.ffi.CStr) { raylib.sys.Raw.set_window_title(title) }
     fn set_position(x: i32, y: i32) { raylib.sys.Raw.set_window_position(x, y) }
+    fn set_monitor(monitor: i32) { raylib.sys.Raw.set_window_monitor(monitor) }
     fn set_size(width: i32, height: i32) { raylib.sys.Raw.set_window_size(width, height) }
     fn set_min_size(width: i32, height: i32) { raylib.sys.Raw.set_window_min_size(width, height) }
     fn set_max_size(width: i32, height: i32) { raylib.sys.Raw.set_window_max_size(width, height) }
@@ -247,8 +262,11 @@ pub layer Window.Live(cfg: WindowConfig): Window needs { raylib.sys.Raw } {
     fn scale_dpi() -> raylib.sys.Vector2 { raylib.sys.Raw.get_window_scale_dpi() }
     fn monitor_count() -> i32 { raylib.sys.Raw.get_monitor_count() }
     fn current_monitor() -> i32 { raylib.sys.Raw.get_current_monitor() }
+    fn monitor_position(monitor: i32) -> raylib.sys.Vector2 { raylib.sys.Raw.get_monitor_position(monitor) }
     fn monitor_width(monitor: i32) -> i32 { raylib.sys.Raw.get_monitor_width(monitor) }
     fn monitor_height(monitor: i32) -> i32 { raylib.sys.Raw.get_monitor_height(monitor) }
+    fn monitor_physical_width(monitor: i32) -> i32 { raylib.sys.Raw.get_monitor_physical_width(monitor) }
+    fn monitor_physical_height(monitor: i32) -> i32 { raylib.sys.Raw.get_monitor_physical_height(monitor) }
     fn monitor_refresh_rate(monitor: i32) -> i32 { raylib.sys.Raw.get_monitor_refresh_rate(monitor) }
     fn monitor_name(monitor: i32) -> Option<str> {
         cstr_opt_to_str(raylib.sys.Raw.get_monitor_name(monitor))
@@ -257,6 +275,10 @@ pub layer Window.Live(cfg: WindowConfig): Window needs { raylib.sys.Raw } {
     fn frame_time() -> f32 { raylib.sys.Raw.get_frame_time() }
     fn time() -> f64 { raylib.sys.Raw.get_time() }
     fn fps() -> i32 { raylib.sys.Raw.get_fps() }
+    fn swap_screen_buffer() { raylib.sys.Raw.swap_screen_buffer() }
+    fn poll_input_events() { raylib.sys.Raw.poll_input_events() }
+    fn enable_event_waiting() { raylib.sys.Raw.enable_event_waiting() }
+    fn disable_event_waiting() { raylib.sys.Raw.disable_event_waiting() }
     fn set_exit_key(key: Key) { raylib.sys.Raw.set_exit_key(key.to_c()) }
     fn show_cursor() { raylib.sys.Raw.show_cursor() }
     fn hide_cursor() { raylib.sys.Raw.hide_cursor() }
@@ -272,6 +294,9 @@ pub layer Window.Live(cfg: WindowConfig): Window needs { raylib.sys.Raw } {
     }
     fn clipboard_text() -> Option<str> {
         cstr_opt_to_str(raylib.sys.Raw.get_clipboard_text())
+    }
+    fn clipboard_image() -> Option<Image> {
+        validate_image(raylib.sys.Raw.get_clipboard_image())
     }
     fn take_screenshot(file_name: str) {
         provide { std.mem.Arena } {
@@ -295,16 +320,44 @@ pub service Raylib {
     fn set_random_seed(seed: u32)
     fn random_value(min: i32, max: i32) -> i32
     fn wait_time(seconds: f64)
+    fn open_url(url: str)
 
-    // Safe Decision D4 file helpers
+    // Safe Decision D4 file, directory, compression, encoding & hash helpers
     fn file_exists(path: str) -> bool
     fn directory_exists(path: str) -> bool
+    fn is_file_extension(file_name: str, ext: str) -> bool
+    fn is_file_hidden(file_path: str) -> bool
+    fn get_file_length(file_name: str) -> i32
+    fn get_file_mod_time(file_name: str) -> i64
+    fn file_rename(file_name: str, new_name: str) -> bool
+    fn file_remove(file_name: str) -> bool
+    fn file_copy(src_path: str, dst_path: str) -> bool
+    fn file_move(src_path: str, dst_path: str) -> bool
+    fn make_directory(dir_path: str) -> bool
+    fn change_directory(dir_path: str) -> bool
+    fn is_path_file(path: str) -> bool
+    fn is_path_directory(path: str) -> bool
+    fn is_path_absolute(path: str) -> bool
+    fn is_file_name_valid(file_name: str) -> bool
+    fn load_directory_files(dir_path: str) -> Vec<str>
+    fn load_directory_files_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> Vec<str>
+    fn is_file_dropped() -> bool
+    fn load_dropped_files() -> Vec<str>
+    fn get_directory_file_count(dir_path: str) -> u32
+    fn get_directory_file_count_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> u32
+    fn get_working_directory() -> Option<str>
+    fn get_application_directory() -> Option<str>
     fn load_file_data(path: str) -> Option<std.bytes.Bytes>
     fn save_file_data(path: str, data: [u8]) -> bool
     fn load_file_text(path: str) -> Option<str>
     fn save_file_text(path: str, text: str) -> bool
+    fn compress_data(data: [u8]) -> Option<std.bytes.Bytes>
+    fn decompress_data(comp_data: [u8]) -> Option<std.bytes.Bytes>
+    fn encode_data_base64(data: [u8]) -> Option<str>
+    fn decode_data_base64(text: str) -> Option<std.bytes.Bytes>
+    fn compute_crc32(data: [u8]) -> u32
 
-    // Keyboard, mouse, gamepad & gesture input
+    // Keyboard, mouse, gamepad, touch & gesture input
     fn is_key_pressed(key: Key) -> bool
     fn is_key_pressed_repeat(key: Key) -> bool
     fn is_key_down(key: Key) -> bool
@@ -312,6 +365,7 @@ pub service Raylib {
     fn is_key_up(key: Key) -> bool
     fn key_pressed() -> Option<Key>
     fn char_pressed() -> u32
+    fn get_key_name(key: Key) -> Option<str>
     fn is_mouse_button_pressed(button: MouseButton) -> bool
     fn is_mouse_button_down(button: MouseButton) -> bool
     fn is_mouse_button_released(button: MouseButton) -> bool
@@ -335,9 +389,21 @@ pub service Raylib {
     fn gamepad_button_pressed() -> Option<GamepadButton>
     fn gamepad_axis_count(gamepad: i32) -> i32
     fn gamepad_axis_movement(gamepad: i32, axis: GamepadAxis) -> f32
+    fn set_gamepad_mappings(mappings: str) -> i32
+    fn set_gamepad_vibration(gamepad: i32, left_motor: f32, right_motor: f32, duration: f32)
+    fn get_touch_x() -> i32
+    fn get_touch_y() -> i32
+    fn get_touch_position(index: i32) -> raylib.sys.Vector2
+    fn get_touch_point_id(index: i32) -> i32
+    fn get_touch_point_count() -> i32
     fn set_gestures_enabled(flags: std.Flags32<Gesture>)
     fn is_gesture_detected(gesture: Gesture) -> bool
     fn gesture_detected() -> std.Flags32<Gesture>
+    fn get_gesture_hold_duration() -> f32
+    fn get_gesture_drag_vector() -> raylib.sys.Vector2
+    fn get_gesture_drag_angle() -> f32
+    fn get_gesture_pinch_vector() -> raylib.sys.Vector2
+    fn get_gesture_pinch_angle() -> f32
 
     // Drawing frame & mode primitives (prefer scoped guards in draw2d.blood)
     fn begin_drawing()
@@ -359,13 +425,20 @@ pub service Raylib {
     fn check_collision_recs(rec1: raylib.sys.Rectangle, rec2: raylib.sys.Rectangle) -> bool
     fn check_collision_circles(center1: raylib.sys.Vector2, radius1: f32, center2: raylib.sys.Vector2, radius2: f32) -> bool
     fn check_collision_circle_rec(center: raylib.sys.Vector2, radius: f32, rec: raylib.sys.Rectangle) -> bool
+    fn check_collision_circle_line(center: raylib.sys.Vector2, radius: f32, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2) -> bool
     fn check_collision_point_rec(point: raylib.sys.Vector2, rec: raylib.sys.Rectangle) -> bool
     fn check_collision_point_circle(point: raylib.sys.Vector2, center: raylib.sys.Vector2, radius: f32) -> bool
     fn check_collision_point_triangle(point: raylib.sys.Vector2, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2) -> bool
+    fn check_collision_point_line(point: raylib.sys.Vector2, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, threshold: i32) -> bool
+    fn check_collision_point_poly(point: raylib.sys.Vector2, points: [raylib.sys.Vector2]) -> bool
     fn check_collision_lines(start1: raylib.sys.Vector2, end1: raylib.sys.Vector2, start2: raylib.sys.Vector2, end2: raylib.sys.Vector2) -> Option<raylib.sys.Vector2>
     fn get_collision_rec(rec1: raylib.sys.Rectangle, rec2: raylib.sys.Rectangle) -> raylib.sys.Rectangle
 
-    // 2D shape drawing
+    // Shapes texture & 2D shape drawing (75 / 75 Shapes 2D)
+    fn set_shapes_texture(texture: Texture2D, source: raylib.sys.Rectangle)
+    fn set_shapes_texture_ref(texture: TextureRef, source: raylib.sys.Rectangle)
+    fn get_shapes_texture() -> TextureRef
+    fn get_shapes_texture_rectangle() -> raylib.sys.Rectangle
     fn draw_pixel(pos_x: i32, pos_y: i32, color: raylib.sys.Color)
     fn draw_pixel_v(position: raylib.sys.Vector2, color: raylib.sys.Color)
     fn draw_line(start_x: i32, start_y: i32, end_x: i32, end_y: i32, color: raylib.sys.Color)
@@ -373,17 +446,24 @@ pub service Raylib {
     fn draw_line_ex(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
     fn draw_line_strip(points: [raylib.sys.Vector2], color: raylib.sys.Color)
     fn draw_line_bezier(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_line_dashed(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, dash_size: i32, space_size: i32, color: raylib.sys.Color)
     fn draw_circle(center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color)
     fn draw_circle_v(center: raylib.sys.Vector2, radius: f32, color: raylib.sys.Color)
     fn draw_circle_gradient(center: raylib.sys.Vector2, radius: f32, inner: raylib.sys.Color, outer: raylib.sys.Color)
     fn draw_circle_sector(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color)
+    fn draw_circle_sector_lines(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color)
+    fn draw_circle_sector_lines_ex(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color)
     fn draw_circle_lines(center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color)
     fn draw_circle_lines_v(center: raylib.sys.Vector2, radius: f32, color: raylib.sys.Color)
     fn draw_circle_lines_ex(center: raylib.sys.Vector2, radius: f32, thick: f32, color: raylib.sys.Color)
     fn draw_ellipse(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color)
+    fn draw_ellipse_v(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color)
     fn draw_ellipse_lines(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color)
+    fn draw_ellipse_lines_v(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color)
+    fn draw_ellipse_lines_ex(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, thick: f32, color: raylib.sys.Color)
     fn draw_ring(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color)
     fn draw_ring_lines(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color)
+    fn draw_ring_lines_ex(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color)
     fn draw_rectangle(pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color)
     fn draw_rectangle_v(position: raylib.sys.Vector2, size: raylib.sys.Vector2, color: raylib.sys.Color)
     fn draw_rectangle_rec(rec: raylib.sys.Rectangle, color: raylib.sys.Color)
@@ -399,9 +479,27 @@ pub service Raylib {
     fn draw_triangle(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color)
     fn draw_triangle_gradient(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, c1: raylib.sys.Color, c2: raylib.sys.Color, c3: raylib.sys.Color)
     fn draw_triangle_lines(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color)
+    fn draw_triangle_lines_ex(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_triangle_fan(points: [raylib.sys.Vector2], color: raylib.sys.Color)
+    fn draw_triangle_strip(points: [raylib.sys.Vector2], color: raylib.sys.Color)
     fn draw_poly(center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color)
     fn draw_poly_lines(center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color)
     fn draw_poly_lines_ex(center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, thick: f32, color: raylib.sys.Color)
+    fn draw_spline_linear(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color)
+    fn draw_spline_basis(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color)
+    fn draw_spline_catmull_rom(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color)
+    fn draw_spline_bezier_quadratic(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color)
+    fn draw_spline_bezier_cubic(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color)
+    fn draw_spline_segment_linear(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_spline_segment_basis(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_spline_segment_catmull_rom(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_spline_segment_bezier_quadratic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, p3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn draw_spline_segment_bezier_cubic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, c3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color)
+    fn get_spline_point_linear(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2
+    fn get_spline_point_basis(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2
+    fn get_spline_point_catmull_rom(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2
+    fn get_spline_point_bezier_quadratic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, p3: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2
+    fn get_spline_point_bezier_cubic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, c3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2
 
     // Textures & RenderTextures drawing
     fn draw_texture(texture: Texture2D, pos_x: i32, pos_y: i32, tint: raylib.sys.Color)
@@ -414,7 +512,7 @@ pub service Raylib {
     fn draw_render_texture_rec(target: RenderTexture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector2, tint: raylib.sys.Color)
     fn draw_render_texture_pro(target: RenderTexture2D, source: raylib.sys.Rectangle, dest: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color)
 
-    // Text & FPS (str + CStr fast paths)
+    // Text, Fonts, Glyphs & Unicode codepoints
     fn draw_fps(pos_x: i32, pos_y: i32)
     fn draw_text(text: str, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color)
     fn draw_text_cstr(text: std.ffi.CStr, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color)
@@ -422,30 +520,67 @@ pub service Raylib {
     fn draw_text_ex_cstr(font: Font, text: std.ffi.CStr, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color)
     fn draw_text_pro(font: Font, text: str, position: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, font_size: f32, spacing: f32, tint: raylib.sys.Color)
     fn draw_text_default_ex(font: DefaultFont, text: str, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color)
+    fn draw_text_codepoint(font: Font, codepoint: i32, position: raylib.sys.Vector2, font_size: f32, tint: raylib.sys.Color)
+    fn draw_text_codepoints(font: Font, codepoints: [i32], position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color)
+    fn set_text_line_spacing(spacing: i32)
     fn measure_text(text: str, font_size: i32) -> i32
     fn measure_text_cstr(text: std.ffi.CStr, font_size: i32) -> i32
     fn measure_text_ex(font: Font, text: str, font_size: f32, spacing: f32) -> raylib.sys.Vector2
     fn measure_text_ex_cstr(font: Font, text: std.ffi.CStr, font_size: f32, spacing: f32) -> raylib.sys.Vector2
     fn measure_text_default_ex(font: DefaultFont, text: str, font_size: f32, spacing: f32) -> raylib.sys.Vector2
+    fn measure_text_codepoints(font: Font, codepoints: [i32], font_size: f32, spacing: f32) -> raylib.sys.Vector2
+    fn get_glyph_index(font: Font, codepoint: i32) -> i32
+    fn get_glyph_info(font: Font, codepoint: i32) -> raylib.sys.GlyphInfo
+    fn get_glyph_atlas_rec(font: Font, codepoint: i32) -> raylib.sys.Rectangle
+    fn load_codepoints(text: str) -> Vec<i32>
+    fn load_utf8(codepoints: [i32]) -> Option<str>
+    fn get_codepoint_count(text: str) -> i32
+    fn codepoint_to_utf8(codepoint: i32) -> Option<str>
 
-    // CPU Image lifecycle, mutation & readback
+    // CPU Image lifecycle, generators, transforms, draw & readback
     fn gen_image_color(width: i32, height: i32, color: raylib.sys.Color) -> Option<Image>
     fn gen_image_gradient_linear(width: i32, height: i32, direction: i32, start: raylib.sys.Color, end: raylib.sys.Color) -> Option<Image>
     fn gen_image_gradient_radial(width: i32, height: i32, density: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) -> Option<Image>
     fn gen_image_gradient_square(width: i32, height: i32, density: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) -> Option<Image>
     fn gen_image_checked(width: i32, height: i32, checks_x: i32, checks_y: i32, col1: raylib.sys.Color, col2: raylib.sys.Color) -> Option<Image>
+    fn gen_image_white_noise(width: i32, height: i32, factor: f32) -> Option<Image>
+    fn gen_image_perlin_noise(width: i32, height: i32, offset_x: i32, offset_y: i32, scale: f32) -> Option<Image>
+    fn gen_image_cellular(width: i32, height: i32, tile_size: i32) -> Option<Image>
+    fn gen_image_text(width: i32, height: i32, text: str) -> Option<Image>
     fn load_image(file_name: str) -> Option<Image>
+    fn load_image_raw(file_name: str, width: i32, height: i32, format: PixelFormat, header_size: i32) -> Option<Image>
+    fn load_image_anim(file_name: str) -> Option<AnimatedImage>
+    fn load_image_anim_from_memory(file_type: str, file_data: [u8]) -> Option<AnimatedImage>
+    fn unload_animated_image(move anim: AnimatedImage)
     fn load_image_from_memory(file_type: str, file_data: [u8]) -> Option<Image>
     fn load_image_from_texture(texture: Texture2D) -> Option<Image>
     fn load_image_from_screen() -> Option<Image>
+    fn export_image(image: Image, file_name: str) -> bool
+    fn export_image_to_memory(image: Image, file_type: str) -> Option<std.bytes.Bytes>
+    fn export_image_as_code(image: Image, file_name: str) -> bool
     fn image_copy(image: Image) -> Option<Image>
+    fn image_from_image(image: Image, rec: raylib.sys.Rectangle) -> Option<Image>
+    fn image_from_channel(image: Image, selected_channel: i32) -> Option<Image>
+    fn image_text(text: str, font_size: i32, color: raylib.sys.Color) -> Option<Image>
+    fn image_text_ex(font: Font, text: str, font_size: f32, spacing: f32, tint: raylib.sys.Color) -> Option<Image>
     fn unload_image(move image: Image)
     fn image_resize(mut image: Image, new_width: i32, new_height: i32)
     fn image_resize_nn(mut image: Image, new_width: i32, new_height: i32)
+    fn image_resize_canvas(mut image: Image, new_width: i32, new_height: i32, offset_x: i32, offset_y: i32, fill: raylib.sys.Color)
     fn image_crop(mut image: Image, crop: raylib.sys.Rectangle)
     fn image_format(mut image: Image, new_format: PixelFormat)
+    fn image_to_pot(mut image: Image, fill: raylib.sys.Color)
+    fn image_alpha_crop(mut image: Image, threshold: f32)
+    fn image_alpha_clear(mut image: Image, color: raylib.sys.Color, threshold: f32)
+    fn image_alpha_mask(mut image: Image, alpha_mask: Image)
+    fn image_alpha_premultiply(mut image: Image)
+    fn image_blur_gaussian(mut image: Image, blur_size: i32)
+    fn image_kernel_convolution(mut image: Image, kernel: [f32])
+    fn image_mipmaps(mut image: Image)
+    fn image_dither(mut image: Image, r_bpp: i32, g_bpp: i32, b_bpp: i32, a_bpp: i32)
     fn image_flip_vertical(mut image: Image)
     fn image_flip_horizontal(mut image: Image)
+    fn image_rotate(mut image: Image, degrees: i32)
     fn image_rotate_cw(mut image: Image)
     fn image_rotate_ccw(mut image: Image)
     fn image_color_invert(mut image: Image)
@@ -459,20 +594,60 @@ pub service Raylib {
     fn image_draw_pixel_v(mut dst: Image, position: raylib.sys.Vector2, color: raylib.sys.Color)
     fn image_draw_line(mut dst: Image, start_x: i32, start_y: i32, end_x: i32, end_y: i32, color: raylib.sys.Color)
     fn image_draw_line_v(mut dst: Image, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, color: raylib.sys.Color)
+    fn image_draw_line_ex(mut dst: Image, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: i32, color: raylib.sys.Color)
+    fn image_draw_line_strip(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color)
+    fn image_draw_triangle(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color)
+    fn image_draw_triangle_gradient(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, c1: raylib.sys.Color, c2: raylib.sys.Color, c3: raylib.sys.Color)
+    fn image_draw_triangle_lines(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color)
+    fn image_draw_triangle_fan(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color)
+    fn image_draw_triangle_strip(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color)
     fn image_draw_rectangle(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color)
+    fn image_draw_rectangle_v(mut dst: Image, position: raylib.sys.Vector2, size: raylib.sys.Vector2, color: raylib.sys.Color)
     fn image_draw_rectangle_rec(mut dst: Image, rec: raylib.sys.Rectangle, color: raylib.sys.Color)
-    fn image_draw_rectangle_lines(mut dst: Image, rec: raylib.sys.Rectangle, thick: i32, color: raylib.sys.Color)
+    fn image_draw_rectangle_pro(mut dst: Image, rec: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, color: raylib.sys.Color)
+    fn image_draw_rectangle_lines(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color)
+    fn image_draw_rectangle_lines_ex(mut dst: Image, rec: raylib.sys.Rectangle, thick: i32, color: raylib.sys.Color)
+    fn image_draw_rectangle_gradient_ex(mut dst: Image, rec: raylib.sys.Rectangle, col1: raylib.sys.Color, col2: raylib.sys.Color, col3: raylib.sys.Color, col4: raylib.sys.Color)
     fn image_draw_circle(mut dst: Image, center_x: i32, center_y: i32, radius: i32, color: raylib.sys.Color)
     fn image_draw_circle_v(mut dst: Image, center: raylib.sys.Vector2, radius: i32, color: raylib.sys.Color)
+    fn image_draw_circle_lines(mut dst: Image, center_x: i32, center_y: i32, radius: i32, color: raylib.sys.Color)
+    fn image_draw_circle_lines_v(mut dst: Image, center: raylib.sys.Vector2, radius: i32, color: raylib.sys.Color)
     fn image_draw_circle_gradient(mut dst: Image, center: raylib.sys.Vector2, radius: f32, inner: raylib.sys.Color, outer: raylib.sys.Color)
     fn image_draw_image(mut dst: Image, src: Image, pos_x: i32, pos_y: i32, tint: raylib.sys.Color)
+    fn image_draw_image_ex(mut dst: Image, src: Image, position: raylib.sys.Vector2, rotation: f32, scale: f32, tint: raylib.sys.Color)
+    fn image_draw_image_rec(mut dst: Image, src: Image, src_rec: raylib.sys.Rectangle, position: raylib.sys.Vector2, tint: raylib.sys.Color)
+    fn image_draw_image_pro(mut dst: Image, src: Image, src_rec: raylib.sys.Rectangle, dst_rec: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color)
     fn image_draw_text(mut dst: Image, text: str, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color)
+    fn image_draw_text_ex(mut dst: Image, font: Font, text: str, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color)
+    fn image_draw_text_pro(mut dst: Image, font: Font, text: str, position: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, font_size: f32, spacing: f32, tint: raylib.sys.Color)
     fn image_get_color(image: Image, x: i32, y: i32) -> raylib.sys.Color
     fn image_load_colors(image: Image) -> Vec<raylib.sys.Color>
+    fn image_load_palette(image: Image, max_palette_size: i32) -> Vec<raylib.sys.Color>
+    fn get_image_alpha_border(image: Image, threshold: f32) -> raylib.sys.Rectangle
+
+    // Color & pixel utilities
+    fn color_is_equal(col1: raylib.sys.Color, col2: raylib.sys.Color) -> bool
+    fn fade(color: raylib.sys.Color, alpha: f32) -> raylib.sys.Color
+    fn color_to_int(color: raylib.sys.Color) -> i32
+    fn color_normalize(color: raylib.sys.Color) -> raylib.sys.Vector4
+    fn color_from_normalized(normalized: raylib.sys.Vector4) -> raylib.sys.Color
+    fn color_to_hsv(color: raylib.sys.Color) -> raylib.sys.Vector3
+    fn color_from_hsv(hue: f32, saturation: f32, value: f32) -> raylib.sys.Color
+    fn color_tint(color: raylib.sys.Color, tint: raylib.sys.Color) -> raylib.sys.Color
+    fn color_brightness(color: raylib.sys.Color, factor: f32) -> raylib.sys.Color
+    fn color_contrast(color: raylib.sys.Color, contrast: f32) -> raylib.sys.Color
+    fn color_alpha(color: raylib.sys.Color, alpha: f32) -> raylib.sys.Color
+    fn color_alpha_blend(dst: raylib.sys.Color, src: raylib.sys.Color, tint: raylib.sys.Color) -> raylib.sys.Color
+    fn color_lerp(color1: raylib.sys.Color, color2: raylib.sys.Color, factor: f32) -> raylib.sys.Color
+    fn get_color(hex_value: u32) -> raylib.sys.Color
+    fn get_pixel_color(src: [u8], format: PixelFormat) -> Option<raylib.sys.Color>
+    fn set_pixel_color(mut dst: [u8], color: raylib.sys.Color, format: PixelFormat) -> bool
+    fn get_pixel_data_size(width: i32, height: i32, format: PixelFormat) -> i32
 
     // GPU Texture2D, RenderTexture2D & Font
     fn load_texture(file_name: str) -> Option<Texture2D>
     fn load_texture_from_image(image: Image) -> Option<Texture2D>
+    fn load_texture_cubemap(image: Image, layout: CubemapLayout) -> Option<Texture2D>
     fn unload_texture(move texture: Texture2D)
     fn update_texture(texture: Texture2D, pixels: [u8])
     fn update_texture_rec(texture: Texture2D, rec: raylib.sys.Rectangle, pixels: [u8])
@@ -480,16 +655,21 @@ pub service Raylib {
     fn set_texture_filter(texture: Texture2D, filter: TextureFilter)
     fn set_texture_wrap(texture: Texture2D, wrap: TextureWrap)
     fn load_render_texture(width: i32, height: i32) -> Option<RenderTexture2D>
+    fn load_render_texture_ex(width: i32, height: i32, format: PixelFormat) -> Option<RenderTexture2D>
     fn unload_render_texture(move target: RenderTexture2D)
     fn get_font_default() -> DefaultFont
     fn load_font(file_name: str) -> Option<Font>
     fn load_font_ex(file_name: str, font_size: i32, codepoints: Option<[i32]>) -> Option<Font>
+    fn load_font_from_image(image: Image, key: raylib.sys.Color, first_char: i32) -> Option<Font>
     fn load_font_from_memory(file_type: str, file_data: [u8], font_size: i32, codepoints: Option<[i32]>) -> Option<Font>
     fn unload_font(move font: Font)
+    fn export_font_as_code(font: Font, file_name: str) -> bool
 
     // CPU Wave operations (headless-safe, no audio device required)
     fn load_wave(file_name: str) -> Option<Wave>
     fn load_wave_from_memory(file_type: str, file_data: [u8]) -> Option<Wave>
+    fn export_wave(wave: Wave, file_name: str) -> bool
+    fn export_wave_as_code(wave: Wave, file_name: str) -> bool
     fn wave_copy(wave: Wave) -> Option<Wave>
     fn wave_format(mut wave: Wave, sample_rate: i32, sample_size: i32, channels: i32)
     fn wave_crop(mut wave: Wave, init_frame: i32, final_frame: i32)
@@ -518,8 +698,14 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn set_random_seed(seed: u32) { raylib.sys.Raw.set_random_seed(seed) }
     fn random_value(min: i32, max: i32) -> i32 { raylib.sys.Raw.get_random_value(min, max) }
     fn wait_time(seconds: f64) { raylib.sys.Raw.wait_time(seconds) }
+    fn open_url(url: str) {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(url)
+            raylib.sys.Raw.open_url(cs)
+        }
+    }
 
-    // Safe Decision D4 file helpers
+    // Safe Decision D4 file, directory, compression, encoding & hash helpers
     fn file_exists(path: str) -> bool {
         provide { std.mem.Arena } {
             let cs = cstr_of(path)
@@ -531,6 +717,117 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             let cs = cstr_of(path)
             raylib.sys.Raw.directory_exists(cs)
         }
+    }
+    fn is_file_extension(file_name: str, ext: str) -> bool {
+        provide { std.mem.Arena } {
+            let f_cs = cstr_of(file_name)
+            let e_cs = cstr_of(ext)
+            raylib.sys.Raw.is_file_extension(f_cs, e_cs)
+        }
+    }
+    fn is_file_hidden(file_path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_path)
+            raylib.sys.Raw.is_file_hidden(cs)
+        }
+    }
+    fn get_file_length(file_name: str) -> i32 {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.get_file_length(cs)
+        }
+    }
+    fn get_file_mod_time(file_name: str) -> i64 {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.get_file_mod_time(cs).to_i64()
+        }
+    }
+    fn file_rename(file_name: str, new_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let a = cstr_of(file_name)
+            let b = cstr_of(new_name)
+            raylib.sys.Raw.file_rename(a, b) == 0
+        }
+    }
+    fn file_remove(file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.file_remove(cs) == 0
+        }
+    }
+    fn file_copy(src_path: str, dst_path: str) -> bool {
+        provide { std.mem.Arena } {
+            let a = cstr_of(src_path)
+            let b = cstr_of(dst_path)
+            raylib.sys.Raw.file_copy(a, b) == 0
+        }
+    }
+    fn file_move(src_path: str, dst_path: str) -> bool {
+        provide { std.mem.Arena } {
+            let a = cstr_of(src_path)
+            let b = cstr_of(dst_path)
+            raylib.sys.Raw.file_move(a, b) == 0
+        }
+    }
+    fn make_directory(dir_path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(dir_path)
+            raylib.sys.Raw.make_directory(cs) == 0
+        }
+    }
+    fn change_directory(dir_path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(dir_path)
+            raylib.sys.Raw.change_directory(cs) == 0
+        }
+    }
+    fn is_path_file(path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(path)
+            raylib.sys.Raw.is_path_file(cs)
+        }
+    }
+    fn is_path_directory(path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(path)
+            raylib.sys.Raw.is_path_directory(cs)
+        }
+    }
+    fn is_path_absolute(path: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(path)
+            raylib.sys.Raw.is_path_absolute(cs)
+        }
+    }
+    fn is_file_name_valid(file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.is_file_name_valid(cs)
+        }
+    }
+    fn load_directory_files(dir_path: str) -> Vec<str> {
+        fs_load_directory_files(dir_path)
+    }
+    fn load_directory_files_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> Vec<str> {
+        fs_load_directory_files_ex(base_path, filter, scan_subdirs)
+    }
+    fn is_file_dropped() -> bool { raylib.sys.Raw.is_file_dropped() }
+    fn load_dropped_files() -> Vec<str> { fs_load_dropped_files() }
+    fn get_directory_file_count(dir_path: str) -> u32 {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(dir_path)
+            raylib.sys.Raw.get_directory_file_count(cs)
+        }
+    }
+    fn get_directory_file_count_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> u32 {
+        fs_get_directory_file_count_ex(base_path, filter, scan_subdirs)
+    }
+    fn get_working_directory() -> Option<str> {
+        cstr_opt_to_str(raylib.sys.Raw.get_working_directory())
+    }
+    fn get_application_directory() -> Option<str> {
+        cstr_opt_to_str(raylib.sys.Raw.get_application_directory())
     }
     fn load_file_data(path: str) -> Option<std.bytes.Bytes> {
         let size: i32 = 0
@@ -579,8 +876,13 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             raylib.sys.Raw.save_file_text(path_cs, text_cs)
         }
     }
+    fn compress_data(data: [u8]) -> Option<std.bytes.Bytes> { fs_compress_data(data) }
+    fn decompress_data(comp_data: [u8]) -> Option<std.bytes.Bytes> { fs_decompress_data(comp_data) }
+    fn encode_data_base64(data: [u8]) -> Option<str> { fs_encode_data_base64(data) }
+    fn decode_data_base64(text: str) -> Option<std.bytes.Bytes> { fs_decode_data_base64(text) }
+    fn compute_crc32(data: [u8]) -> u32 { fs_compute_crc32(data) }
 
-    // Keyboard, mouse, gamepad & gesture input
+    // Keyboard, mouse, gamepad, touch & gesture input
     fn is_key_pressed(key: Key) -> bool { raylib.sys.Raw.is_key_pressed(key.to_c()) }
     fn is_key_pressed_repeat(key: Key) -> bool { raylib.sys.Raw.is_key_pressed_repeat(key.to_c()) }
     fn is_key_down(key: Key) -> bool { raylib.sys.Raw.is_key_down(key.to_c()) }
@@ -593,6 +895,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn char_pressed() -> u32 {
         let raw = raylib.sys.Raw.get_char_pressed()
         if raw < 0 { 0u32 } else { raw.to_u32() }
+    }
+    fn get_key_name(key: Key) -> Option<str> {
+        cstr_opt_to_str(raylib.sys.Raw.get_key_name(key.to_c()))
     }
     fn is_mouse_button_pressed(button: MouseButton) -> bool { raylib.sys.Raw.is_mouse_button_pressed(button.to_c()) }
     fn is_mouse_button_down(button: MouseButton) -> bool { raylib.sys.Raw.is_mouse_button_down(button.to_c()) }
@@ -632,6 +937,20 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn gamepad_axis_movement(gamepad: i32, axis: GamepadAxis) -> f32 {
         raylib.sys.Raw.get_gamepad_axis_movement(gamepad, axis.to_c())
     }
+    fn set_gamepad_mappings(mappings: str) -> i32 {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(mappings)
+            raylib.sys.Raw.set_gamepad_mappings(cs)
+        }
+    }
+    fn set_gamepad_vibration(gamepad: i32, left_motor: f32, right_motor: f32, duration: f32) {
+        raylib.sys.Raw.set_gamepad_vibration(gamepad, left_motor, right_motor, duration)
+    }
+    fn get_touch_x() -> i32 { raylib.sys.Raw.get_touch_x() }
+    fn get_touch_y() -> i32 { raylib.sys.Raw.get_touch_y() }
+    fn get_touch_position(index: i32) -> raylib.sys.Vector2 { raylib.sys.Raw.get_touch_position(index) }
+    fn get_touch_point_id(index: i32) -> i32 { raylib.sys.Raw.get_touch_point_id(index) }
+    fn get_touch_point_count() -> i32 { raylib.sys.Raw.get_touch_point_count() }
     fn set_gestures_enabled(flags: std.Flags32<Gesture>) {
         raylib.sys.Raw.set_gestures_enabled(flags.bits())
     }
@@ -646,6 +965,11 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             std.Flags32.from_bits_truncate<Gesture>(raw.to_u32())
         }
     }
+    fn get_gesture_hold_duration() -> f32 { raylib.sys.Raw.get_gesture_hold_duration() }
+    fn get_gesture_drag_vector() -> raylib.sys.Vector2 { raylib.sys.Raw.get_gesture_drag_vector() }
+    fn get_gesture_drag_angle() -> f32 { raylib.sys.Raw.get_gesture_drag_angle() }
+    fn get_gesture_pinch_vector() -> raylib.sys.Vector2 { raylib.sys.Raw.get_gesture_pinch_vector() }
+    fn get_gesture_pinch_angle() -> f32 { raylib.sys.Raw.get_gesture_pinch_angle() }
 
     // Drawing frame & mode primitives
     fn begin_drawing() { raylib.sys.Raw.begin_drawing() }
@@ -681,6 +1005,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn check_collision_circle_rec(center: raylib.sys.Vector2, radius: f32, rec: raylib.sys.Rectangle) -> bool {
         raylib.sys.Raw.check_collision_circle_rec(center, radius, rec)
     }
+    fn check_collision_circle_line(center: raylib.sys.Vector2, radius: f32, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2) -> bool {
+        raylib.sys.Raw.check_collision_circle_line(center, radius, p1, p2)
+    }
     fn check_collision_point_rec(point: raylib.sys.Vector2, rec: raylib.sys.Rectangle) -> bool {
         raylib.sys.Raw.check_collision_point_rec(point, rec)
     }
@@ -689,6 +1016,13 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     }
     fn check_collision_point_triangle(point: raylib.sys.Vector2, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2) -> bool {
         raylib.sys.Raw.check_collision_point_triangle(point, p1, p2, p3)
+    }
+    fn check_collision_point_line(point: raylib.sys.Vector2, p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, threshold: i32) -> bool {
+        raylib.sys.Raw.check_collision_point_line(point, p1, p2, threshold)
+    }
+    fn check_collision_point_poly(point: raylib.sys.Vector2, points: [raylib.sys.Vector2]) -> bool {
+        if points.len() < 3u64 { return false }
+        raylib.sys.Raw.check_collision_point_poly(point, .Some(points), points.len().to_i32())
     }
     fn check_collision_lines(start1: raylib.sys.Vector2, end1: raylib.sys.Vector2, start2: raylib.sys.Vector2, end2: raylib.sys.Vector2) -> Option<raylib.sys.Vector2> {
         let hit = raylib.sys.Vector2 { x: 0.0f32, y: 0.0f32 }
@@ -702,7 +1036,19 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
         raylib.sys.Raw.get_collision_rec(rec1, rec2)
     }
 
-    // 2D shape drawing
+    // Shapes texture & 2D shape drawing
+    fn set_shapes_texture(texture: Texture2D, source: raylib.sys.Rectangle) {
+        raylib.sys.Raw.set_shapes_texture(texture.raw, source)
+    }
+    fn set_shapes_texture_ref(texture: TextureRef, source: raylib.sys.Rectangle) {
+        raylib.sys.Raw.set_shapes_texture(texture.raw, source)
+    }
+    fn get_shapes_texture() -> TextureRef {
+        make_texture_ref(raylib.sys.Raw.get_shapes_texture())
+    }
+    fn get_shapes_texture_rectangle() -> raylib.sys.Rectangle {
+        raylib.sys.Raw.get_shapes_texture_rectangle()
+    }
     fn draw_pixel(pos_x: i32, pos_y: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_pixel(pos_x, pos_y, color)
     }
@@ -725,6 +1071,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn draw_line_bezier(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_line_bezier(start_pos, end_pos, thick, color)
     }
+    fn draw_line_dashed(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, dash_size: i32, space_size: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_line_dashed(start_pos, end_pos, dash_size, space_size, color)
+    }
     fn draw_circle(center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_circle(center_x, center_y, radius, color)
     }
@@ -736,6 +1085,12 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     }
     fn draw_circle_sector(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_circle_sector(center, radius, start_angle, end_angle, segments, color)
+    }
+    fn draw_circle_sector_lines(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_circle_sector_lines(center, radius, start_angle, end_angle, segments, color)
+    }
+    fn draw_circle_sector_lines_ex(center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_circle_sector_lines_ex(center, radius, start_angle, end_angle, segments, thick, color)
     }
     fn draw_circle_lines(center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_circle_lines(center_x, center_y, radius, color)
@@ -749,14 +1104,26 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn draw_ellipse(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_ellipse(center_x, center_y, radius_h, radius_v, color)
     }
+    fn draw_ellipse_v(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_ellipse_v(center, radius_h, radius_v, color)
+    }
     fn draw_ellipse_lines(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_ellipse_lines(center_x, center_y, radius_h, radius_v, color)
+    }
+    fn draw_ellipse_lines_v(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_ellipse_lines_v(center, radius_h, radius_v, color)
+    }
+    fn draw_ellipse_lines_ex(center: raylib.sys.Vector2, radius_h: f32, radius_v: f32, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_ellipse_lines_ex(center, radius_h, radius_v, thick, color)
     }
     fn draw_ring(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_ring(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
     }
     fn draw_ring_lines(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_ring_lines(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
+    }
+    fn draw_ring_lines_ex(center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_ring_lines_ex(center, inner_radius, outer_radius, start_angle, end_angle, segments, thick, color)
     }
     fn draw_rectangle(pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_rectangle(pos_x, pos_y, width, height, color)
@@ -803,6 +1170,17 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn draw_triangle_lines(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_triangle_lines(v1, v2, v3, color)
     }
+    fn draw_triangle_lines_ex(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_triangle_lines_ex(v1, v2, v3, thick, color)
+    }
+    fn draw_triangle_fan(points: [raylib.sys.Vector2], color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.draw_triangle_fan(.Some(points), points.len().to_i32(), color)
+    }
+    fn draw_triangle_strip(points: [raylib.sys.Vector2], color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.draw_triangle_strip(.Some(points), points.len().to_i32(), color)
+    }
     fn draw_poly(center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_poly(center, sides, radius, rotation, color)
     }
@@ -811,6 +1189,56 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     }
     fn draw_poly_lines_ex(center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, thick: f32, color: raylib.sys.Color) {
         raylib.sys.Raw.draw_poly_lines_ex(center, sides, radius, rotation, thick, color)
+    }
+    fn draw_spline_linear(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) {
+        if points.len() < 2u64 { return }
+        raylib.sys.Raw.draw_spline_linear(.Some(points), points.len().to_i32(), thick, color)
+    }
+    fn draw_spline_basis(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) {
+        if points.len() < 4u64 { return }
+        raylib.sys.Raw.draw_spline_basis(.Some(points), points.len().to_i32(), thick, color)
+    }
+    fn draw_spline_catmull_rom(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) {
+        if points.len() < 4u64 { return }
+        raylib.sys.Raw.draw_spline_catmull_rom(.Some(points), points.len().to_i32(), thick, color)
+    }
+    fn draw_spline_bezier_quadratic(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.draw_spline_bezier_quadratic(.Some(points), points.len().to_i32(), thick, color)
+    }
+    fn draw_spline_bezier_cubic(points: [raylib.sys.Vector2], thick: f32, color: raylib.sys.Color) {
+        if points.len() < 4u64 { return }
+        raylib.sys.Raw.draw_spline_bezier_cubic(.Some(points), points.len().to_i32(), thick, color)
+    }
+    fn draw_spline_segment_linear(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_spline_segment_linear(p1, p2, thick, color)
+    }
+    fn draw_spline_segment_basis(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_spline_segment_basis(p1, p2, p3, p4, thick, color)
+    }
+    fn draw_spline_segment_catmull_rom(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_spline_segment_catmull_rom(p1, p2, p3, p4, thick, color)
+    }
+    fn draw_spline_segment_bezier_quadratic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, p3: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_spline_segment_bezier_quadratic(p1, c2, p3, thick, color)
+    }
+    fn draw_spline_segment_bezier_cubic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, c3: raylib.sys.Vector2, p4: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_spline_segment_bezier_cubic(p1, c2, c3, p4, thick, color)
+    }
+    fn get_spline_point_linear(start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2 {
+        raylib.sys.Raw.get_spline_point_linear(start_pos, end_pos, t)
+    }
+    fn get_spline_point_basis(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2 {
+        raylib.sys.Raw.get_spline_point_basis(p1, p2, p3, p4, t)
+    }
+    fn get_spline_point_catmull_rom(p1: raylib.sys.Vector2, p2: raylib.sys.Vector2, p3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2 {
+        raylib.sys.Raw.get_spline_point_catmull_rom(p1, p2, p3, p4, t)
+    }
+    fn get_spline_point_bezier_quadratic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, p3: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2 {
+        raylib.sys.Raw.get_spline_point_bezier_quadratic(p1, c2, p3, t)
+    }
+    fn get_spline_point_bezier_cubic(p1: raylib.sys.Vector2, c2: raylib.sys.Vector2, c3: raylib.sys.Vector2, p4: raylib.sys.Vector2, t: f32) -> raylib.sys.Vector2 {
+        raylib.sys.Raw.get_spline_point_bezier_cubic(p1, c2, c3, p4, t)
     }
 
     // Textures & RenderTextures drawing
@@ -874,6 +1302,14 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             raylib.sys.Raw.draw_text_ex(font.raw, cs, position, font_size, spacing, tint)
         }
     }
+    fn draw_text_codepoint(font: Font, codepoint: i32, position: raylib.sys.Vector2, font_size: f32, tint: raylib.sys.Color) {
+        raylib.sys.Raw.draw_text_codepoint(font.raw, codepoint, position, font_size, tint)
+    }
+    fn draw_text_codepoints(font: Font, codepoints: [i32], position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) {
+        if codepoints.len() == 0u64 { return }
+        raylib.sys.Raw.draw_text_codepoints(font.raw, codepoints, codepoints.len().to_i32(), position, font_size, spacing, tint)
+    }
+    fn set_text_line_spacing(spacing: i32) { raylib.sys.Raw.set_text_line_spacing(spacing) }
     fn measure_text(text: str, font_size: i32) -> i32 {
         provide { std.mem.Arena } {
             let cs = cstr_of(text)
@@ -898,22 +1334,69 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             raylib.sys.Raw.measure_text_ex(font.raw, cs, font_size, spacing)
         }
     }
+    fn measure_text_codepoints(font: Font, codepoints: [i32], font_size: f32, spacing: f32) -> raylib.sys.Vector2 {
+        if codepoints.len() == 0u64 { return raylib.math.vec2_zero() }
+        raylib.sys.Raw.measure_text_codepoints(font.raw, codepoints, codepoints.len().to_i32(), font_size, spacing)
+    }
+    fn get_glyph_index(font: Font, codepoint: i32) -> i32 {
+        raylib.sys.Raw.get_glyph_index(font.raw, codepoint)
+    }
+    fn get_glyph_info(font: Font, codepoint: i32) -> raylib.sys.GlyphInfo {
+        raylib.sys.Raw.get_glyph_info(font.raw, codepoint)
+    }
+    fn get_glyph_atlas_rec(font: Font, codepoint: i32) -> raylib.sys.Rectangle {
+        raylib.sys.Raw.get_glyph_atlas_rec(font.raw, codepoint)
+    }
+    fn load_codepoints(text: str) -> Vec<i32> { txt_load_codepoints(text) }
+    fn load_utf8(codepoints: [i32]) -> Option<str> { txt_load_utf8(codepoints) }
+    fn get_codepoint_count(text: str) -> i32 {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.get_codepoint_count(cs)
+        }
+    }
+    fn codepoint_to_utf8(codepoint: i32) -> Option<str> { txt_codepoint_to_utf8(codepoint) }
 
-    // CPU Image lifecycle, mutation & readback
+    // CPU Image lifecycle, generators, transforms, draw & readback
     fn gen_image_color(width: i32, height: i32, color: raylib.sys.Color) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
         validate_image(raylib.sys.Raw.gen_image_color(width, height, color))
     }
     fn gen_image_gradient_linear(width: i32, height: i32, direction: i32, start: raylib.sys.Color, end: raylib.sys.Color) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
         validate_image(raylib.sys.Raw.gen_image_gradient_linear(width, height, direction, start, end))
     }
     fn gen_image_gradient_radial(width: i32, height: i32, density: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
         validate_image(raylib.sys.Raw.gen_image_gradient_radial(width, height, density, inner, outer))
     }
     fn gen_image_gradient_square(width: i32, height: i32, density: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
         validate_image(raylib.sys.Raw.gen_image_gradient_square(width, height, density, inner, outer))
     }
     fn gen_image_checked(width: i32, height: i32, checks_x: i32, checks_y: i32, col1: raylib.sys.Color, col2: raylib.sys.Color) -> Option<Image> {
+        if !valid_image_dims(width, height) || checks_x <= 0 || checks_y <= 0 { return .None }
         validate_image(raylib.sys.Raw.gen_image_checked(width, height, checks_x, checks_y, col1, col2))
+    }
+    fn gen_image_white_noise(width: i32, height: i32, factor: f32) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
+        validate_image(raylib.sys.Raw.gen_image_white_noise(width, height, factor))
+    }
+    fn gen_image_perlin_noise(width: i32, height: i32, offset_x: i32, offset_y: i32, scale: f32) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
+        validate_image(raylib.sys.Raw.gen_image_perlin_noise(width, height, offset_x, offset_y, scale))
+    }
+    fn gen_image_cellular(width: i32, height: i32, tile_size: i32) -> Option<Image> {
+        if !valid_image_dims(width, height) || tile_size <= 0 { return .None }
+        validate_image(raylib.sys.Raw.gen_image_cellular(width, height, tile_size))
+    }
+    fn gen_image_text(width: i32, height: i32, text: str) -> Option<Image> {
+        if !valid_image_dims(width, height) { return .None }
+        let raw = provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.gen_image_text(width, height, cs)
+        }
+        validate_image(raw)
     }
     fn load_image(file_name: str) -> Option<Image> {
         let raw = provide { std.mem.Arena } {
@@ -921,6 +1404,21 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             raylib.sys.Raw.load_image(cs)
         }
         validate_image(raw)
+    }
+    fn load_image_raw(file_name: str, width: i32, height: i32, format: PixelFormat, header_size: i32) -> Option<Image> {
+        let raw = provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.load_image_raw(cs, width, height, format.to_c(), header_size)
+        }
+        validate_image(raw)
+    }
+    fn load_image_anim(file_name: str) -> Option<AnimatedImage> { img_load_anim(file_name) }
+    fn load_image_anim_from_memory(file_type: str, file_data: [u8]) -> Option<AnimatedImage> {
+        img_load_anim_from_memory(file_type, file_data)
+    }
+    fn unload_animated_image(move anim: AnimatedImage) {
+        let img = anim.into_image()
+        raylib.sys.Raw.unload_image(take_image(move img))
     }
     fn load_image_from_memory(file_type: str, file_data: [u8]) -> Option<Image> {
         if file_data.len() == 0u64 { return .None }
@@ -936,8 +1434,46 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn load_image_from_screen() -> Option<Image> {
         validate_image(raylib.sys.Raw.load_image_from_screen())
     }
+    fn export_image(image: Image, file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_image(image.raw, cs)
+        }
+    }
+    fn export_image_to_memory(image: Image, file_type: str) -> Option<std.bytes.Bytes> {
+        img_export_to_memory(image, file_type)
+    }
+    fn export_image_as_code(image: Image, file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_image_as_code(image.raw, cs)
+        }
+    }
     fn image_copy(image: Image) -> Option<Image> {
         validate_image(raylib.sys.Raw.image_copy(image.raw))
+    }
+    fn image_from_image(image: Image, rec: raylib.sys.Rectangle) -> Option<Image> {
+        validate_image(raylib.sys.Raw.image_from_image(image.raw, rec))
+    }
+    fn image_from_channel(image: Image, selected_channel: i32) -> Option<Image> {
+        validate_image(raylib.sys.Raw.image_from_channel(image.raw, selected_channel))
+    }
+    fn image_text(text: str, font_size: i32, color: raylib.sys.Color) -> Option<Image> {
+        if !raylib.sys.Raw.is_font_valid(raylib.sys.Raw.get_font_default()) {
+            return .None
+        }
+        let raw = provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.image_text(cs, font_size, color)
+        }
+        validate_image(raw)
+    }
+    fn image_text_ex(font: Font, text: str, font_size: f32, spacing: f32, tint: raylib.sys.Color) -> Option<Image> {
+        let raw = provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.image_text_ex(font.raw, cs, font_size, spacing, tint)
+        }
+        validate_image(raw)
     }
     fn unload_image(move image: Image) {
         raylib.sys.Raw.unload_image(take_image(move image))
@@ -948,17 +1484,54 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn image_resize_nn(mut image: Image, new_width: i32, new_height: i32) {
         raylib.sys.Raw.image_resize_nn(mut image.raw, new_width, new_height)
     }
+    fn image_resize_canvas(mut image: Image, new_width: i32, new_height: i32, offset_x: i32, offset_y: i32, fill: raylib.sys.Color) {
+        raylib.sys.Raw.image_resize_canvas(mut image.raw, new_width, new_height, offset_x, offset_y, fill)
+    }
     fn image_crop(mut image: Image, crop: raylib.sys.Rectangle) {
         raylib.sys.Raw.image_crop(mut image.raw, crop)
     }
     fn image_format(mut image: Image, new_format: PixelFormat) {
         raylib.sys.Raw.image_format(mut image.raw, new_format.to_c())
     }
+    fn image_to_pot(mut image: Image, fill: raylib.sys.Color) {
+        raylib.sys.Raw.image_to_pot(mut image.raw, fill)
+    }
+    fn image_alpha_crop(mut image: Image, threshold: f32) {
+        raylib.sys.Raw.image_alpha_crop(mut image.raw, threshold)
+    }
+    fn image_alpha_clear(mut image: Image, color: raylib.sys.Color, threshold: f32) {
+        raylib.sys.Raw.image_alpha_clear(mut image.raw, color, threshold)
+    }
+    fn image_alpha_mask(mut image: Image, alpha_mask: Image) {
+        raylib.sys.Raw.image_alpha_mask(mut image.raw, alpha_mask.raw)
+    }
+    fn image_alpha_premultiply(mut image: Image) {
+        raylib.sys.Raw.image_alpha_premultiply(mut image.raw)
+    }
+    fn image_blur_gaussian(mut image: Image, blur_size: i32) {
+        if blur_size <= 0 || image.raw.width <= 0 || image.raw.height <= 0 { return }
+        let max_blur = if image.raw.width < image.raw.height { image.raw.width } else { image.raw.height }
+        let clamped = if blur_size > max_blur { max_blur } else { blur_size }
+        raylib.sys.Raw.image_blur_gaussian(mut image.raw, clamped)
+    }
+    fn image_kernel_convolution(mut image: Image, kernel: [f32]) {
+        if kernel.len() == 0u64 { return }
+        raylib.sys.Raw.image_kernel_convolution(mut image.raw, kernel, kernel.len().to_i32())
+    }
+    fn image_mipmaps(mut image: Image) {
+        raylib.sys.Raw.image_mipmaps(mut image.raw)
+    }
+    fn image_dither(mut image: Image, r_bpp: i32, g_bpp: i32, b_bpp: i32, a_bpp: i32) {
+        raylib.sys.Raw.image_dither(mut image.raw, r_bpp, g_bpp, b_bpp, a_bpp)
+    }
     fn image_flip_vertical(mut image: Image) {
         raylib.sys.Raw.image_flip_vertical(mut image.raw)
     }
     fn image_flip_horizontal(mut image: Image) {
         raylib.sys.Raw.image_flip_horizontal(mut image.raw)
+    }
+    fn image_rotate(mut image: Image, degrees: i32) {
+        raylib.sys.Raw.image_rotate(mut image.raw, degrees)
     }
     fn image_rotate_cw(mut image: Image) {
         raylib.sys.Raw.image_rotate_cw(mut image.raw)
@@ -999,14 +1572,50 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn image_draw_line_v(mut dst: Image, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_line_v(mut dst.raw, start_pos, end_pos, color)
     }
+    fn image_draw_line_ex(mut dst: Image, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_line_ex(mut dst.raw, start_pos, end_pos, thick, color)
+    }
+    fn image_draw_line_strip(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color) {
+        if points.len() < 2u64 { return }
+        raylib.sys.Raw.image_draw_line_strip(mut dst.raw, .Some(points), points.len().to_i32(), color)
+    }
+    fn image_draw_triangle(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_triangle(mut dst.raw, v1, v2, v3, color)
+    }
+    fn image_draw_triangle_gradient(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, c1: raylib.sys.Color, c2: raylib.sys.Color, c3: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_triangle_gradient(mut dst.raw, v1, v2, v3, c1, c2, c3)
+    }
+    fn image_draw_triangle_lines(mut dst: Image, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_triangle_lines(mut dst.raw, v1, v2, v3, color)
+    }
+    fn image_draw_triangle_fan(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.image_draw_triangle_fan(mut dst.raw, .Some(points), points.len().to_i32(), color)
+    }
+    fn image_draw_triangle_strip(mut dst: Image, points: [raylib.sys.Vector2], color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.image_draw_triangle_strip(mut dst.raw, .Some(points), points.len().to_i32(), color)
+    }
     fn image_draw_rectangle(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_rectangle(mut dst.raw, pos_x, pos_y, width, height, color)
+    }
+    fn image_draw_rectangle_v(mut dst: Image, position: raylib.sys.Vector2, size: raylib.sys.Vector2, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_rectangle_v(mut dst.raw, position, size, color)
     }
     fn image_draw_rectangle_rec(mut dst: Image, rec: raylib.sys.Rectangle, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_rectangle_rec(mut dst.raw, rec, color)
     }
-    fn image_draw_rectangle_lines(mut dst: Image, rec: raylib.sys.Rectangle, thick: i32, color: raylib.sys.Color) {
+    fn image_draw_rectangle_pro(mut dst: Image, rec: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_rectangle_pro(mut dst.raw, rec, origin, rotation, color)
+    }
+    fn image_draw_rectangle_lines(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_rectangle_lines(mut dst.raw, pos_x, pos_y, width, height, color)
+    }
+    fn image_draw_rectangle_lines_ex(mut dst: Image, rec: raylib.sys.Rectangle, thick: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_rectangle_lines_ex(mut dst.raw, rec, thick, color)
+    }
+    fn image_draw_rectangle_gradient_ex(mut dst: Image, rec: raylib.sys.Rectangle, col1: raylib.sys.Color, col2: raylib.sys.Color, col3: raylib.sys.Color, col4: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_rectangle_gradient_ex(mut dst.raw, rec, col1, col2, col3, col4)
     }
     fn image_draw_circle(mut dst: Image, center_x: i32, center_y: i32, radius: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_circle(mut dst.raw, center_x, center_y, radius, color)
@@ -1014,16 +1623,46 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn image_draw_circle_v(mut dst: Image, center: raylib.sys.Vector2, radius: i32, color: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_circle_v(mut dst.raw, center, radius, color)
     }
+    fn image_draw_circle_lines(mut dst: Image, center_x: i32, center_y: i32, radius: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_circle_lines(mut dst.raw, center_x, center_y, radius, color)
+    }
+    fn image_draw_circle_lines_v(mut dst: Image, center: raylib.sys.Vector2, radius: i32, color: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_circle_lines_v(mut dst.raw, center, radius, color)
+    }
     fn image_draw_circle_gradient(mut dst: Image, center: raylib.sys.Vector2, radius: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_circle_gradient(mut dst.raw, center, radius, inner, outer)
     }
     fn image_draw_image(mut dst: Image, src: Image, pos_x: i32, pos_y: i32, tint: raylib.sys.Color) {
         raylib.sys.Raw.image_draw_image(mut dst.raw, src.raw, pos_x, pos_y, tint)
     }
+    fn image_draw_image_ex(mut dst: Image, src: Image, position: raylib.sys.Vector2, rotation: f32, scale: f32, tint: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_image_ex(mut dst.raw, src.raw, position, rotation, scale, tint)
+    }
+    fn image_draw_image_rec(mut dst: Image, src: Image, src_rec: raylib.sys.Rectangle, position: raylib.sys.Vector2, tint: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_image_rec(mut dst.raw, src.raw, src_rec, position, tint)
+    }
+    fn image_draw_image_pro(mut dst: Image, src: Image, src_rec: raylib.sys.Rectangle, dst_rec: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color) {
+        raylib.sys.Raw.image_draw_image_pro(mut dst.raw, src.raw, src_rec, dst_rec, origin, rotation, tint)
+    }
     fn image_draw_text(mut dst: Image, text: str, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color) {
+        if !raylib.sys.Raw.is_font_valid(raylib.sys.Raw.get_font_default()) {
+            return
+        }
         provide { std.mem.Arena } {
             let cs = cstr_of(text)
             raylib.sys.Raw.image_draw_text(mut dst.raw, cs, pos_x, pos_y, font_size, color)
+        }
+    }
+    fn image_draw_text_ex(mut dst: Image, font: Font, text: str, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.image_draw_text_ex(mut dst.raw, font.raw, cs, position, font_size, spacing, tint)
+        }
+    }
+    fn image_draw_text_pro(mut dst: Image, font: Font, text: str, position: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, font_size: f32, spacing: f32, tint: raylib.sys.Color) {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(text)
+            raylib.sys.Raw.image_draw_text_pro(mut dst.raw, font.raw, cs, position, origin, rotation, font_size, spacing, tint)
         }
     }
     fn image_get_color(image: Image, x: i32, y: i32) -> raylib.sys.Color {
@@ -1050,6 +1689,65 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
         }
         out
     }
+    fn image_load_palette(image: Image, max_palette_size: i32) -> Vec<raylib.sys.Color> {
+        img_load_palette(image, max_palette_size)
+    }
+    fn get_image_alpha_border(image: Image, threshold: f32) -> raylib.sys.Rectangle {
+        raylib.sys.Raw.get_image_alpha_border(image.raw, threshold)
+    }
+
+    // Color & pixel utilities
+    fn color_is_equal(col1: raylib.sys.Color, col2: raylib.sys.Color) -> bool {
+        raylib.sys.Raw.color_is_equal(col1, col2)
+    }
+    fn fade(color: raylib.sys.Color, alpha: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.fade(color, alpha)
+    }
+    fn color_to_int(color: raylib.sys.Color) -> i32 {
+        raylib.sys.Raw.color_to_int(color)
+    }
+    fn color_normalize(color: raylib.sys.Color) -> raylib.sys.Vector4 {
+        raylib.sys.Raw.color_normalize(color)
+    }
+    fn color_from_normalized(normalized: raylib.sys.Vector4) -> raylib.sys.Color {
+        raylib.sys.Raw.color_from_normalized(normalized)
+    }
+    fn color_to_hsv(color: raylib.sys.Color) -> raylib.sys.Vector3 {
+        raylib.sys.Raw.color_to_hsv(color)
+    }
+    fn color_from_hsv(hue: f32, saturation: f32, value: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.color_from_hsv(hue, saturation, value)
+    }
+    fn color_tint(color: raylib.sys.Color, tint: raylib.sys.Color) -> raylib.sys.Color {
+        raylib.sys.Raw.color_tint(color, tint)
+    }
+    fn color_brightness(color: raylib.sys.Color, factor: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.color_brightness(color, factor)
+    }
+    fn color_contrast(color: raylib.sys.Color, contrast: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.color_contrast(color, contrast)
+    }
+    fn color_alpha(color: raylib.sys.Color, alpha: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.color_alpha(color, alpha)
+    }
+    fn color_alpha_blend(dst: raylib.sys.Color, src: raylib.sys.Color, tint: raylib.sys.Color) -> raylib.sys.Color {
+        raylib.sys.Raw.color_alpha_blend(dst, src, tint)
+    }
+    fn color_lerp(color1: raylib.sys.Color, color2: raylib.sys.Color, factor: f32) -> raylib.sys.Color {
+        raylib.sys.Raw.color_lerp(color1, color2, factor)
+    }
+    fn get_color(hex_value: u32) -> raylib.sys.Color {
+        raylib.sys.Raw.get_color(hex_value)
+    }
+    fn get_pixel_color(src: [u8], format: PixelFormat) -> Option<raylib.sys.Color> {
+        img_get_pixel_color(src, format)
+    }
+    fn set_pixel_color(mut dst: [u8], color: raylib.sys.Color, format: PixelFormat) -> bool {
+        img_set_pixel_color(mut dst, color, format)
+    }
+    fn get_pixel_data_size(width: i32, height: i32, format: PixelFormat) -> i32 {
+        raylib.sys.Raw.get_pixel_data_size(width, height, format.to_c())
+    }
 
     // GPU Texture2D, RenderTexture2D & Font
     fn load_texture(file_name: str) -> Option<Texture2D> {
@@ -1062,15 +1760,33 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn load_texture_from_image(image: Image) -> Option<Texture2D> {
         validate_texture(raylib.sys.Raw.load_texture_from_image(image.raw))
     }
+    fn load_texture_cubemap(image: Image, layout: CubemapLayout) -> Option<Texture2D> {
+        validate_texture(raylib.sys.Raw.load_texture_cubemap(image.raw, layout.to_c()))
+    }
     fn unload_texture(move texture: Texture2D) {
         raylib.sys.Raw.unload_texture(take_texture(move texture))
     }
     fn update_texture(texture: Texture2D, pixels: [u8]) {
-        if pixels.len() == 0u64 { return }
+        if texture.raw.width <= 0 || texture.raw.height <= 0 { return }
+        let needed = raylib.sys.Raw.get_pixel_data_size(texture.raw.width, texture.raw.height, texture.raw.format)
+        if needed <= 0 || pixels.len() < needed.to_u64() { return }
         raylib.sys.Raw.update_texture(texture.raw, .Some(pixels))
     }
     fn update_texture_rec(texture: Texture2D, rec: raylib.sys.Rectangle, pixels: [u8]) {
-        if pixels.len() == 0u64 { return }
+        if texture.raw.width <= 0 || texture.raw.height <= 0 { return }
+        let tw = texture.raw.width.to_f32()
+        let th = texture.raw.height.to_f32()
+        if !(rec.x >= 0.0f32 && rec.y >= 0.0f32 && rec.width >= 1.0f32 && rec.height >= 1.0f32) { return }
+        if !(rec.x <= tw && rec.y <= th && rec.width <= tw && rec.height <= th) { return }
+        let rx = rec.x.to_i32()
+        let ry = rec.y.to_i32()
+        let rw = rec.width.to_i32()
+        let rh = rec.height.to_i32()
+        if rx < 0 || ry < 0 || rw <= 0 || rh <= 0 { return }
+        if rx.to_i64() + rw.to_i64() > texture.raw.width.to_i64() { return }
+        if ry.to_i64() + rh.to_i64() > texture.raw.height.to_i64() { return }
+        let needed = raylib.sys.Raw.get_pixel_data_size(rw, rh, texture.raw.format)
+        if needed <= 0 || pixels.len() < needed.to_u64() { return }
         raylib.sys.Raw.update_texture_rec(texture.raw, rec, .Some(pixels))
     }
     fn gen_texture_mipmaps(mut texture: Texture2D) {
@@ -1084,6 +1800,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     }
     fn load_render_texture(width: i32, height: i32) -> Option<RenderTexture2D> {
         validate_render_texture(raylib.sys.Raw.load_render_texture(width, height))
+    }
+    fn load_render_texture_ex(width: i32, height: i32, format: PixelFormat) -> Option<RenderTexture2D> {
+        validate_render_texture(raylib.sys.Raw.load_render_texture_ex(width, height, format.to_c()))
     }
     fn unload_render_texture(move target: RenderTexture2D) {
         raylib.sys.Raw.unload_render_texture(take_render_texture(move target))
@@ -1099,30 +1818,37 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
         validate_font(raw)
     }
     fn load_font_ex(file_name: str, font_size: i32, codepoints: Option<[i32]>) -> Option<Font> {
-        let count: i32 = match codepoints {
-            .Some(cps) => cps.len().to_i32()
-            .None => 0
-        }
         let raw = provide { std.mem.Arena } {
             let cs = cstr_of(file_name)
-            raylib.sys.Raw.load_font_ex(cs, font_size, codepoints, count)
+            match codepoints {
+                .Some(cps) if cps.len() > 0u64 => raylib.sys.Raw.load_font_ex(cs, font_size, .Some(cps), cps.len().to_i32())
+                _ => raylib.sys.Raw.load_font_ex(cs, font_size, .None, 0)
+            }
         }
         validate_font(raw)
     }
+    fn load_font_from_image(image: Image, key: raylib.sys.Color, first_char: i32) -> Option<Font> {
+        validate_font(raylib.sys.Raw.load_font_from_image(image.raw, key, first_char))
+    }
     fn load_font_from_memory(file_type: str, file_data: [u8], font_size: i32, codepoints: Option<[i32]>) -> Option<Font> {
         if file_data.len() == 0u64 { return .None }
-        let count: i32 = match codepoints {
-            .Some(cps) => cps.len().to_i32()
-            .None => 0
-        }
         let raw = provide { std.mem.Arena } {
             let ext = cstr_of(file_type)
-            raylib.sys.Raw.load_font_from_memory(ext, file_data, file_data.len().to_i32(), font_size, codepoints, count)
+            match codepoints {
+                .Some(cps) if cps.len() > 0u64 => raylib.sys.Raw.load_font_from_memory(ext, file_data, file_data.len().to_i32(), font_size, .Some(cps), cps.len().to_i32())
+                _ => raylib.sys.Raw.load_font_from_memory(ext, file_data, file_data.len().to_i32(), font_size, .None, 0)
+            }
         }
         validate_font(raw)
     }
     fn unload_font(move font: Font) {
         raylib.sys.Raw.unload_font(take_font(move font))
+    }
+    fn export_font_as_code(font: Font, file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_font_as_code(font.raw, cs)
+        }
     }
 
     // CPU Wave operations
@@ -1140,6 +1866,18 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             raylib.sys.Raw.load_wave_from_memory(ext, file_data, file_data.len().to_i32())
         }
         validate_wave(raw)
+    }
+    fn export_wave(wave: Wave, file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_wave(wave.raw, cs)
+        }
+    }
+    fn export_wave_as_code(wave: Wave, file_name: str) -> bool {
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_wave_as_code(wave.raw, cs)
+        }
     }
     fn wave_copy(wave: Wave) -> Option<Wave> {
         validate_wave(raylib.sys.Raw.wave_copy(wave.raw))

@@ -70,6 +70,15 @@ priv fn validate_sound(raw: raylib.sys.Sound) -> Option<Sound> needs { raylib.sy
     }
 }
 
+priv fn validate_sound_alias(raw: raylib.sys.Sound) -> Option<SoundAlias> needs { raylib.sys.Raw } {
+    if raylib.sys.Raw.is_sound_valid(raw) {
+        .Some(make_sound_alias(raw))
+    } else {
+        raylib.sys.Raw.unload_sound_alias(raw)
+        .None
+    }
+}
+
 priv fn validate_music(raw: raylib.sys.Music) -> Option<Music> needs { raylib.sys.Raw } {
     if raylib.sys.Raw.is_music_valid(raw) {
         .Some(make_music(raw))
@@ -103,6 +112,7 @@ pub service Audio {
     fn load_sound(file_name: str) -> Option<Sound>
     fn load_sound_from_wave(wave: Wave) -> Option<Sound>
     fn unload_sound(move sound: Sound)
+    fn update_sound(sound: Sound, data: [u8], frame_count: i32)
     fn play_sound(sound: Sound)
     fn stop_sound(sound: Sound)
     fn pause_sound(sound: Sound)
@@ -111,6 +121,18 @@ pub service Audio {
     fn set_sound_volume(sound: Sound, volume: f32)
     fn set_sound_pitch(sound: Sound, pitch: f32)
     fn set_sound_pan(sound: Sound, pan: f32)
+
+    // Sound aliases (share sample data with source `Sound`; must unload via `unload_sound_alias`)
+    fn load_sound_alias(source: Sound) -> Option<SoundAlias>
+    fn unload_sound_alias(move alias: SoundAlias)
+    fn play_sound_alias(alias: SoundAlias)
+    fn stop_sound_alias(alias: SoundAlias)
+    fn pause_sound_alias(alias: SoundAlias)
+    fn resume_sound_alias(alias: SoundAlias)
+    fn is_sound_alias_playing(alias: SoundAlias) -> bool
+    fn set_sound_alias_volume(alias: SoundAlias, volume: f32)
+    fn set_sound_alias_pitch(alias: SoundAlias, pitch: f32)
+    fn set_sound_alias_pan(alias: SoundAlias, pan: f32)
 
     // Music streaming
     fn load_music(file_name: str) -> Option<Music>
@@ -167,6 +189,13 @@ pub layer Audio.Live: Audio needs { raylib.sys.Raw } {
     fn unload_sound(move sound: Sound) {
         raylib.sys.Raw.unload_sound(take_sound(move sound))
     }
+    fn update_sound(sound: Sound, data: [u8], frame_count: i32) {
+        let bpf = (sound.raw.stream.sample_size.to_u64() / 8u64) * sound.raw.stream.channels.to_u64()
+        if frame_count <= 0 || bpf == 0u64 { return }
+        let fc = frame_count.to_u64()
+        if fc > sound.raw.frame_count.to_u64() || fc > data.len() / bpf { return }
+        raylib.sys.Raw.update_sound(sound.raw, .Some(data), frame_count)
+    }
     fn play_sound(sound: Sound) { raylib.sys.Raw.play_sound(sound.raw) }
     fn stop_sound(sound: Sound) { raylib.sys.Raw.stop_sound(sound.raw) }
     fn pause_sound(sound: Sound) { raylib.sys.Raw.pause_sound(sound.raw) }
@@ -175,6 +204,21 @@ pub layer Audio.Live: Audio needs { raylib.sys.Raw } {
     fn set_sound_volume(sound: Sound, volume: f32) { raylib.sys.Raw.set_sound_volume(sound.raw, volume) }
     fn set_sound_pitch(sound: Sound, pitch: f32) { raylib.sys.Raw.set_sound_pitch(sound.raw, pitch) }
     fn set_sound_pan(sound: Sound, pan: f32) { raylib.sys.Raw.set_sound_pan(sound.raw, pan) }
+
+    fn load_sound_alias(source: Sound) -> Option<SoundAlias> {
+        validate_sound_alias(raylib.sys.Raw.load_sound_alias(source.raw))
+    }
+    fn unload_sound_alias(move alias: SoundAlias) {
+        raylib.sys.Raw.unload_sound_alias(take_sound_alias(move alias))
+    }
+    fn play_sound_alias(alias: SoundAlias) { raylib.sys.Raw.play_sound(alias.raw) }
+    fn stop_sound_alias(alias: SoundAlias) { raylib.sys.Raw.stop_sound(alias.raw) }
+    fn pause_sound_alias(alias: SoundAlias) { raylib.sys.Raw.pause_sound(alias.raw) }
+    fn resume_sound_alias(alias: SoundAlias) { raylib.sys.Raw.resume_sound(alias.raw) }
+    fn is_sound_alias_playing(alias: SoundAlias) -> bool { raylib.sys.Raw.is_sound_playing(alias.raw) }
+    fn set_sound_alias_volume(alias: SoundAlias, volume: f32) { raylib.sys.Raw.set_sound_volume(alias.raw, volume) }
+    fn set_sound_alias_pitch(alias: SoundAlias, pitch: f32) { raylib.sys.Raw.set_sound_pitch(alias.raw, pitch) }
+    fn set_sound_alias_pan(alias: SoundAlias, pan: f32) { raylib.sys.Raw.set_sound_pan(alias.raw, pan) }
 
     fn load_music(file_name: str) -> Option<Music> {
         let raw = provide { std.mem.Arena } {
@@ -214,7 +258,9 @@ pub layer Audio.Live: Audio needs { raylib.sys.Raw } {
         raylib.sys.Raw.unload_audio_stream(take_audio_stream(move stream))
     }
     fn update_audio_stream(stream: AudioStream, data: [u8], frame_count: i32) {
-        if data.len() == 0u64 || frame_count <= 0 { return }
+        let bpf = (stream.raw.sample_size.to_u64() / 8u64) * stream.raw.channels.to_u64()
+        if frame_count <= 0 || bpf == 0u64 { return }
+        if frame_count.to_u64() > data.len() / bpf { return }
         raylib.sys.Raw.update_audio_stream(stream.raw, .Some(data), frame_count)
     }
     fn is_audio_stream_processed(stream: AudioStream) -> bool {

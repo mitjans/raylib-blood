@@ -964,3 +964,63 @@ pub fn NPatchLayout.from_c(raw: i32) -> Option<NPatchLayout> {
         _ => .None
     }
 }
+
+/// Cubemap layouts for `load_texture_cubemap`.
+@derive(Copy, Eq)
+pub enum CubemapLayout {
+    AutoDetect
+    LineVertical
+    LineHorizontal
+    CrossThreeByFour
+    CrossFourByThree
+}
+
+/// Convert `CubemapLayout` to its Raylib C value.
+pub fn CubemapLayout.to_c(l: CubemapLayout) -> i32 {
+    match l {
+        .AutoDetect => raylib.sys.CUBEMAP_LAYOUT_AUTO_DETECT
+        .LineVertical => raylib.sys.CUBEMAP_LAYOUT_LINE_VERTICAL
+        .LineHorizontal => raylib.sys.CUBEMAP_LAYOUT_LINE_HORIZONTAL
+        .CrossThreeByFour => raylib.sys.CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR
+        .CrossFourByThree => raylib.sys.CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE
+    }
+}
+
+/// Convert a Raylib C `CubemapLayout` integer value to `Option<CubemapLayout>`.
+pub fn CubemapLayout.from_c(raw: i32) -> Option<CubemapLayout> {
+    match raw {
+        0 => .Some(.AutoDetect)
+        1 => .Some(.LineVertical)
+        2 => .Some(.LineHorizontal)
+        3 => .Some(.CrossThreeByFour)
+        4 => .Some(.CrossFourByThree)
+        _ => .None
+    }
+}
+
+/// Font atlas generation method.
+@derive(Copy, Eq)
+pub enum FontType {
+    Default
+    Bitmap
+    Sdf
+}
+
+/// Convert `FontType` to its Raylib C value.
+pub fn FontType.to_c(t: FontType) -> i32 {
+    match t {
+        .Default => raylib.sys.FONT_DEFAULT
+        .Bitmap => raylib.sys.FONT_BITMAP
+        .Sdf => raylib.sys.FONT_SDF
+    }
+}
+
+/// Convert a Raylib C `FontType` integer value to `Option<FontType>`.
+pub fn FontType.from_c(raw: i32) -> Option<FontType> {
+    match raw {
+        0 => .Some(.Default)
+        1 => .Some(.Bitmap)
+        2 => .Some(.Sdf)
+        _ => .None
+    }
+}

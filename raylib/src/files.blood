@@ -1,0 +1,192 @@
+/// Internal Decision D4 safe file-system, `FilePathList`, DEFLATE compression, Base64,
+/// CRC32, and Unicode codepoint helpers (zero `std.Unsafe`).
+namespace raylib
+
+/// Copy every C string out of a Raylib 6.2 `FilePathList` into an owned `Vec<str>`.
+priv fn file_path_list_to_vec(list: raylib.sys.FilePathList) -> Vec<str> needs { raylib.sys.Raw } {
+    let count = list.count.to_u64()
+    let out: Vec<str> = Vec.with_capacity(count)
+    if list.paths == 0u64 || count == 0u64 {
+        return out
+    }
+    for i in 0..count {
+        let p_addr = raylib.sys.Raw.rl_blood_read_u64_at(list.paths, i)
+        if p_addr == 0u64 { continue }
+        let len = raylib.sys.Raw.rl_blood_cstr_len(p_addr)
+        let bytes = copy_from_c_addr(p_addr, len)
+        out.push(bytes.into_str_lossy())
+    }
+    out
+}
+
+priv fn fs_load_directory_files(dir_path: str) -> Vec<str> needs { raylib.sys.Raw } {
+    let list = provide { std.mem.Arena } {
+        let cs = cstr_of(dir_path)
+        raylib.sys.Raw.load_directory_files(cs)
+    }
+    defer raylib.sys.Raw.unload_directory_files(list)
+    file_path_list_to_vec(list)
+}
+
+priv fn fs_load_directory_files_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> Vec<str> needs { raylib.sys.Raw } {
+    let list = provide { std.mem.Arena } {
+        let base_cs = cstr_of(base_path)
+        let filter_cs: Option<std.ffi.CStr> = match filter {
+            .Some(f) => .Some(cstr_of(f))
+            .None => .None
+        }
+        raylib.sys.Raw.load_directory_files_ex(base_cs, filter_cs, scan_subdirs)
+    }
+    defer raylib.sys.Raw.unload_directory_files(list)
+    file_path_list_to_vec(list)
+}
+
+priv fn fs_load_dropped_files() -> Vec<str> needs { raylib.sys.Raw } {
+    let list = raylib.sys.Raw.load_dropped_files()
+    defer raylib.sys.Raw.unload_dropped_files(list)
+    file_path_list_to_vec(list)
+}
+
+priv fn fs_get_directory_file_count_ex(base_path: str, filter: Option<str>, scan_subdirs: bool) -> u32 needs { raylib.sys.Raw } {
+    provide { std.mem.Arena } {
+        let base_cs = cstr_of(base_path)
+        let filter_cs: Option<std.ffi.CStr> = match filter {
+            .Some(f) => .Some(cstr_of(f))
+            .None => .None
+        }
+        raylib.sys.Raw.get_directory_file_count_ex(base_cs, filter_cs, scan_subdirs)
+    }
+}
+
+priv fn fs_compress_data(data: [u8]) -> Option<std.bytes.Bytes> needs { raylib.sys.Raw } {
+    if data.len() == 0u64 {
+        return .None
+    }
+    let comp_size: i32 = 0
+    let .Some(ptr) = raylib.sys.Raw.compress_data(data, data.len().to_i32(), mut comp_size) else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+    if comp_size <= 0 {
+        return .None
+    }
+    .Some(copy_from_c_addr(addr, comp_size.to_u64()))
+}
+
+priv fn fs_decompress_data(comp_data: [u8]) -> Option<std.bytes.Bytes> needs { raylib.sys.Raw } {
+    if comp_data.len() == 0u64 {
+        return .None
+    }
+    let out_size: i32 = 0
+    let .Some(ptr) = raylib.sys.Raw.decompress_data(comp_data, comp_data.len().to_i32(), mut out_size) else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+    if out_size < 0 {
+        return .None
+    }
+    .Some(copy_from_c_addr(addr, out_size.to_u64()))
+}
+
+priv fn fs_encode_data_base64(data: [u8]) -> Option<str> needs { raylib.sys.Raw } {
+    if data.len() == 0u64 {
+        return .Some("")
+    }
+    let out_size: i32 = 0
+    let .Some(ptr) = raylib.sys.Raw.encode_data_base64(data, data.len().to_i32(), mut out_size) else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+    if out_size <= 0 {
+        return .None
+    }
+    let str_len = raylib.sys.Raw.rl_blood_cstr_len(addr)
+    let bytes = copy_from_c_addr(addr, str_len)
+    match (try bytes.into_str()) {
+        .Ok(s) => .Some(s)
+        .Err(_) => .None
+    }
+}
+
+priv fn fs_decode_data_base64(text: str) -> Option<std.bytes.Bytes> needs { raylib.sys.Raw } {
+    // Guard against Raylib 6.2 `DecodeDataBase64` reading `text[-1]` on empty,
+    // NUL-truncated, or all-'=' inputs (`rcore.c:3182-3184`).
+    if text.len() == 0u64 {
+        return .Some(std.bytes.Bytes.new())
+    }
+    let n = find_first_nul(text)
+    if n == 0u64 || n != text.len() || text.byte(0u64) == 61u8 {
+        return .None
+    }
+    let out_size: i32 = 0
+    let ptr_opt = provide { std.mem.Arena } {
+        let cs = cstr_of(text)
+        raylib.sys.Raw.decode_data_base64(cs, mut out_size)
+    }
+    let .Some(ptr) = ptr_opt else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+    if out_size < 0 {
+        return .None
+    }
+    .Some(copy_from_c_addr(addr, out_size.to_u64()))
+}
+
+priv fn fs_compute_crc32(data: [u8]) -> u32 needs { raylib.sys.Raw } {
+    if data.len() == 0u64 {
+        return 0u32
+    }
+    raylib.sys.Raw.compute_crc32(data, data.len().to_i32())
+}
+
+priv fn txt_load_codepoints(text: str) -> Vec<i32> needs { raylib.sys.Raw } {
+    if text.len() == 0u64 {
+        return []
+    }
+    let count: i32 = 0
+    let ptr_opt = provide { std.mem.Arena } {
+        let cs = cstr_of(text)
+        raylib.sys.Raw.load_codepoints(cs, mut count)
+    }
+    let .Some(ptr) = ptr_opt else { return [] }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_unload_codepoints(addr)
+    if count <= 0 {
+        return []
+    }
+    let n = count.to_u64()
+    let raw_bytes = copy_from_c_addr(addr, n * 4u64)
+    let view_bytes = raw_bytes.view_of()
+    let out: Vec<i32> = Vec.with_capacity(n)
+    for i in 0..n {
+        out.push(std.bytes.load_i32_le(view_bytes, i * 4u64))
+    }
+    out
+}
+
+priv fn txt_load_utf8(codepoints: [i32]) -> Option<str> needs { raylib.sys.Raw } {
+    if codepoints.len() == 0u64 {
+        return .Some("")
+    }
+    let .Some(ptr) = raylib.sys.Raw.load_utf8(codepoints, codepoints.len().to_i32()) else { return .None }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_unload_utf8(addr)
+    let len = raylib.sys.Raw.rl_blood_cstr_len(addr)
+    let bytes = copy_from_c_addr(addr, len)
+    match (try bytes.into_str()) {
+        .Ok(s) => .Some(s)
+        .Err(_) => .None
+    }
+}
+
+priv fn txt_codepoint_to_utf8(codepoint: i32) -> Option<str> needs { raylib.sys.Raw } {
+    if codepoint < 0 || codepoint > 0x10ffff {
+        return .None
+    }
+    let utf8_size: i32 = 0
+    let opt = raylib.sys.Raw.codepoint_to_utf8(codepoint, mut utf8_size)
+    if utf8_size <= 0 {
+        return .None
+    }
+    if codepoint == 0 {
+        return .Some("\0")
+    }
+    cstr_opt_to_str(opt)
+}

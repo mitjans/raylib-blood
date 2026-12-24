@@ -1,0 +1,1052 @@
+// AUTO-GENERATED from tools/raylib_api_6_2.json by tools/gen_raylib.py.
+// Verifies:
+//   1. Blood size_of<T>() / align_of<T>() parity with C11 abi_check.c for all 35 structs.
+//   2. Key constants, color literals, and enum discriminants.
+//   3. Live headless Raylib 6.2 FFI + shim.c runtime calls.
+//   4. Lowering call-coverage for EVERY extern service Raw op (chunked across tests).
+
+namespace raylib.sys
+
+// Private zero-initialized constructors for lowering call-coverage tests
+priv fn zero_vector2() -> Vector2 {
+    Vector2 { x: 0.0f32, y: 0.0f32 }
+}
+priv fn zero_vector3() -> Vector3 {
+    Vector3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }
+}
+priv fn zero_vector4() -> Vector4 {
+    Vector4 { x: 0.0f32, y: 0.0f32, z: 0.0f32, w: 0.0f32 }
+}
+priv fn zero_matrix() -> Matrix {
+    Matrix { m0: 0.0f32, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32, m1: 0.0f32, m5: 0.0f32, m9: 0.0f32, m13: 0.0f32, m2: 0.0f32, m6: 0.0f32, m10: 0.0f32, m14: 0.0f32, m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 0.0f32 }
+}
+priv fn zero_color() -> Color {
+    Color { r: 0u8, g: 0u8, b: 0u8, a: 0u8 }
+}
+priv fn zero_rectangle() -> Rectangle {
+    Rectangle { x: 0.0f32, y: 0.0f32, width: 0.0f32, height: 0.0f32 }
+}
+priv fn zero_image() -> Image {
+    Image { data: 0u64, width: 0i32, height: 0i32, mipmaps: 0i32, format: 0i32 }
+}
+priv fn zero_texture() -> Texture {
+    Texture { id: 0u32, width: 0i32, height: 0i32, mipmaps: 0i32, format: 0i32 }
+}
+priv fn zero_render_texture() -> RenderTexture {
+    RenderTexture { id: 0u32, texture: zero_texture(), depth: zero_texture() }
+}
+priv fn zero_npatch_info() -> NPatchInfo {
+    NPatchInfo { source: zero_rectangle(), left: 0i32, top: 0i32, right: 0i32, bottom: 0i32, layout: 0i32 }
+}
+priv fn zero_glyph_info() -> GlyphInfo {
+    GlyphInfo { value: 0i32, offset_x: 0i32, offset_y: 0i32, advance_x: 0i32, image: zero_image() }
+}
+priv fn zero_font() -> Font {
+    Font { base_size: 0i32, glyph_count: 0i32, glyph_padding: 0i32, texture: zero_texture(), recs: 0u64, glyphs: 0u64 }
+}
+priv fn zero_camera_3d() -> Camera3D {
+    Camera3D { position: zero_vector3(), target: zero_vector3(), up: zero_vector3(), fovy: 0.0f32, projection: 0i32 }
+}
+priv fn zero_camera_2d() -> Camera2D {
+    Camera2D { offset: zero_vector2(), target: zero_vector2(), rotation: 0.0f32, zoom: 0.0f32 }
+}
+priv fn zero_mesh() -> Mesh {
+    Mesh { vertex_count: 0i32, triangle_count: 0i32, vertices: 0u64, texcoords: 0u64, texcoords2: 0u64, normals: 0u64, tangents: 0u64, colors: 0u64, indices: 0u64, bone_count: 0i32, bone_indices: 0u64, bone_weights: 0u64, anim_vertices: 0u64, anim_normals: 0u64, vao_id: 0u32, vbo_id: 0u64 }
+}
+priv fn zero_shader() -> Shader {
+    Shader { id: 0u32, locs: 0u64 }
+}
+priv fn zero_material_map() -> MaterialMap {
+    MaterialMap { texture: zero_texture(), color: zero_color(), value: 0.0f32 }
+}
+priv fn zero_material() -> Material {
+    Material { shader: zero_shader(), maps: 0u64, params: [0.0f32; 4] }
+}
+priv fn zero_transform() -> Transform {
+    Transform { translation: zero_vector3(), rotation: zero_vector4(), scale: zero_vector3() }
+}
+priv fn zero_bone_info() -> BoneInfo {
+    BoneInfo { name: [0u8; 32], parent: 0i32 }
+}
+priv fn zero_model_skeleton() -> ModelSkeleton {
+    ModelSkeleton { bone_count: 0u32, bones: 0u64, bind_pose: 0u64 }
+}
+priv fn zero_model() -> Model {
+    Model { transform: zero_matrix(), mesh_count: 0i32, material_count: 0i32, meshes: 0u64, materials: 0u64, mesh_material: 0u64, skeleton: zero_model_skeleton(), current_pose: 0u64, bone_matrices: 0u64 }
+}
+priv fn zero_model_animation() -> ModelAnimation {
+    ModelAnimation { name: [0u8; 32], bone_count: 0u32, keyframe_count: 0i32, keyframe_poses: 0u64 }
+}
+priv fn zero_ray() -> Ray {
+    Ray { position: zero_vector3(), direction: zero_vector3() }
+}
+priv fn zero_ray_collision() -> RayCollision {
+    RayCollision { hit: false, distance: 0.0f32, point: zero_vector3(), normal: zero_vector3() }
+}
+priv fn zero_bounding_box() -> BoundingBox {
+    BoundingBox { min: zero_vector3(), max: zero_vector3() }
+}
+priv fn zero_wave() -> Wave {
+    Wave { frame_count: 0u32, sample_rate: 0u32, sample_size: 0u32, channels: 0u32, data: 0u64 }
+}
+priv fn zero_audio_stream() -> AudioStream {
+    AudioStream { buffer: 0u64, processor: 0u64, sample_rate: 0u32, sample_size: 0u32, channels: 0u32 }
+}
+priv fn zero_sound() -> Sound {
+    Sound { stream: zero_audio_stream(), frame_count: 0u32 }
+}
+priv fn zero_music() -> Music {
+    Music { stream: zero_audio_stream(), frame_count: 0u32, looping: false, ctx_type: 0i32, ctx_data: 0u64 }
+}
+priv fn zero_vr_device_info() -> VrDeviceInfo {
+    VrDeviceInfo { h_resolution: 0i32, v_resolution: 0i32, h_screen_size: 0.0f32, v_screen_size: 0.0f32, eye_to_screen_distance: 0.0f32, lens_separation_distance: 0.0f32, interpupillary_distance: 0.0f32, lens_distortion_values: [0.0f32; 4], chroma_ab_correction: [0.0f32; 4] }
+}
+priv fn zero_vr_stereo_config() -> VrStereoConfig {
+    VrStereoConfig { projection: [zero_matrix(); 2], view_offset: [zero_matrix(); 2], left_lens_center: [0.0f32; 2], right_lens_center: [0.0f32; 2], left_screen_center: [0.0f32; 2], right_screen_center: [0.0f32; 2], scale: [0.0f32; 2], scale_in: [0.0f32; 2] }
+}
+priv fn zero_file_path_list() -> FilePathList {
+    FilePathList { count: 0u32, paths: 0u64 }
+}
+priv fn zero_automation_event() -> AutomationEvent {
+    AutomationEvent { frame: 0u32, event_type: 0u32, params: [0i32; 4] }
+}
+priv fn zero_automation_event_list() -> AutomationEventList {
+    AutomationEventList { capacity: 0u32, count: 0u32, events: 0u64 }
+}
+
+priv extern service TestCbSyms {
+    @c_symbol("rl_blood_test_trace_cb")
+    fn trace_cb() -> std.ffi.CFn<fn(i32, std.ffi.CStr)>
+    fn reset_log_hits() = "rl_blood_test_reset_log_hits"
+    fn inc_log_hits() = "rl_blood_test_inc_log_hits"
+    fn get_log_hits() -> i32 = "rl_blood_test_get_log_hits"
+    fn abi_check_ok() -> i32 = "rl_blood_abi_check_ok"
+}
+
+@c_fn("rl_blood_test_trace_cb")
+pub fn test_trace_cb(level: i32, msg: std.ffi.CStr) {
+    if level >= 0 && msg.len() > 0 {
+        provide { TestCbSyms } {
+            TestCbSyms.inc_log_hits()
+        }
+    }
+}
+
+test "sys struct sizes and alignments match C ABI" {
+    assert std.mem.size_of<Vector2>() == 8u64
+    assert std.mem.align_of<Vector2>() == 4u64
+    assert std.mem.size_of<Vector3>() == 12u64
+    assert std.mem.align_of<Vector3>() == 4u64
+    assert std.mem.size_of<Vector4>() == 16u64
+    assert std.mem.align_of<Vector4>() == 4u64
+    assert std.mem.size_of<Matrix>() == 64u64
+    assert std.mem.align_of<Matrix>() == 4u64
+    assert std.mem.size_of<Color>() == 4u64
+    assert std.mem.align_of<Color>() == 1u64
+    assert std.mem.size_of<Rectangle>() == 16u64
+    assert std.mem.align_of<Rectangle>() == 4u64
+    assert std.mem.size_of<Image>() == 24u64
+    assert std.mem.align_of<Image>() == 8u64
+    assert std.mem.size_of<Texture>() == 20u64
+    assert std.mem.align_of<Texture>() == 4u64
+    assert std.mem.size_of<RenderTexture>() == 44u64
+    assert std.mem.align_of<RenderTexture>() == 4u64
+    assert std.mem.size_of<NPatchInfo>() == 36u64
+    assert std.mem.align_of<NPatchInfo>() == 4u64
+    assert std.mem.size_of<GlyphInfo>() == 40u64
+    assert std.mem.align_of<GlyphInfo>() == 8u64
+    assert std.mem.size_of<Font>() == 48u64
+    assert std.mem.align_of<Font>() == 8u64
+    assert std.mem.size_of<Camera3D>() == 44u64
+    assert std.mem.align_of<Camera3D>() == 4u64
+    assert std.mem.size_of<Camera2D>() == 24u64
+    assert std.mem.align_of<Camera2D>() == 4u64
+    assert std.mem.size_of<Mesh>() == 120u64
+    assert std.mem.align_of<Mesh>() == 8u64
+    assert std.mem.size_of<Shader>() == 16u64
+    assert std.mem.align_of<Shader>() == 8u64
+    assert std.mem.size_of<MaterialMap>() == 28u64
+    assert std.mem.align_of<MaterialMap>() == 4u64
+    assert std.mem.size_of<Material>() == 40u64
+    assert std.mem.align_of<Material>() == 8u64
+    assert std.mem.size_of<Transform>() == 40u64
+    assert std.mem.align_of<Transform>() == 4u64
+    assert std.mem.size_of<BoneInfo>() == 36u64
+    assert std.mem.align_of<BoneInfo>() == 4u64
+    assert std.mem.size_of<ModelSkeleton>() == 24u64
+    assert std.mem.align_of<ModelSkeleton>() == 8u64
+    assert std.mem.size_of<Model>() == 136u64
+    assert std.mem.align_of<Model>() == 8u64
+    assert std.mem.size_of<ModelAnimation>() == 48u64
+    assert std.mem.align_of<ModelAnimation>() == 8u64
+    assert std.mem.size_of<Ray>() == 24u64
+    assert std.mem.align_of<Ray>() == 4u64
+    assert std.mem.size_of<RayCollision>() == 32u64
+    assert std.mem.align_of<RayCollision>() == 4u64
+    assert std.mem.size_of<BoundingBox>() == 24u64
+    assert std.mem.align_of<BoundingBox>() == 4u64
+    assert std.mem.size_of<Wave>() == 24u64
+    assert std.mem.align_of<Wave>() == 8u64
+    assert std.mem.size_of<AudioStream>() == 32u64
+    assert std.mem.align_of<AudioStream>() == 8u64
+    assert std.mem.size_of<Sound>() == 40u64
+    assert std.mem.align_of<Sound>() == 8u64
+    assert std.mem.size_of<Music>() == 56u64
+    assert std.mem.align_of<Music>() == 8u64
+    assert std.mem.size_of<VrDeviceInfo>() == 60u64
+    assert std.mem.align_of<VrDeviceInfo>() == 4u64
+    assert std.mem.size_of<VrStereoConfig>() == 304u64
+    assert std.mem.align_of<VrStereoConfig>() == 4u64
+    assert std.mem.size_of<FilePathList>() == 16u64
+    assert std.mem.align_of<FilePathList>() == 8u64
+    assert std.mem.size_of<AutomationEvent>() == 24u64
+    assert std.mem.align_of<AutomationEvent>() == 4u64
+    assert std.mem.size_of<AutomationEventList>() == 16u64
+    assert std.mem.align_of<AutomationEventList>() == 8u64
+}
+
+test "sys version, color, and enum constants" {
+    assert RAYLIB_VERSION_MAJOR == 6
+    assert RAYLIB_VERSION_MINOR == 2
+    assert RAYLIB_VERSION_PATCH == 0
+    assert RAYLIB_VERSION == "6.2"
+    assert RED.r == 230u8 && RED.g == 41u8 && RED.b == 55u8 && RED.a == 255u8
+    assert RAYWHITE.r == 245u8 && RAYWHITE.g == 245u8 && RAYWHITE.b == 245u8 && RAYWHITE.a == 255u8
+    assert BLANK.a == 0u8
+    assert KEY_SPACE == 32
+    assert KEY_ESCAPE == 256
+    assert FLAG_VSYNC_HINT == 0x00000040u32
+    assert FLAG_WINDOW_RESIZABLE == 0x00000004u32
+    assert MOUSE_LEFT_BUTTON == MOUSE_BUTTON_LEFT
+    assert MATERIAL_MAP_DIFFUSE == MATERIAL_MAP_ALBEDO
+}
+
+test "sys headless live Raylib 6.2 and shim calls" {
+    provide { Raw, TestCbSyms } {
+        // Color (4B integer ABI)
+        let red_int = Raw.color_to_int(RED)
+        let red_back = Raw.get_color(red_int.cast_unsigned())
+        assert red_back == RED
+        let faded = Raw.fade(RED, 0.5f32)
+        assert faded.r == RED.r && faded.a == 127u8
+        let norm = Raw.color_normalize(WHITE)
+        assert norm.x == 1.0f32 && norm.y == 1.0f32 && norm.z == 1.0f32 && norm.w == 1.0f32
+        assert Raw.color_from_normalized(norm) == WHITE
+
+        // HFA structs (Vector2 8B, Rectangle 16B)
+        let r1 = Rectangle { x: 0.0f32, y: 0.0f32, width: 10.0f32, height: 10.0f32 }
+        let r2 = Rectangle { x: 5.0f32, y: 5.0f32, width: 10.0f32, height: 10.0f32 }
+        assert Raw.check_collision_recs(r1, r2)
+        let ov = Raw.get_collision_rec(r1, r2)
+        assert ov.x == 5.0f32 && ov.y == 5.0f32 && ov.width == 5.0f32 && ov.height == 5.0f32
+        assert Raw.check_collision_point_rec(Vector2 { x: 2.0f32, y: 3.0f32 }, r1)
+
+        // >16B structs by value & mut Image (Option 1 u64 data ptr -> BitExact)
+        let img = Raw.gen_image_color(4, 4, RED)
+        assert Raw.is_image_valid(img)
+        assert img.width == 4 && img.height == 4 && img.data != 0u64
+        assert Raw.get_image_color(img, 0, 0) == RED
+        Raw.image_color_invert(mut img)
+        let inv = Raw.get_image_color(img, 0, 0)
+        assert inv.r == 25u8 && inv.g == 214u8 && inv.b == 200u8 && inv.a == 255u8
+        // Verify Decision D4 shim copy & unload helpers on LoadImageColors + copy_to_addr
+        let px: [u8; 4] = [0u8; 4]
+        Raw.rl_blood_copy_from_addr(img.data, mut px, 4u64)
+        assert px[0] == 25u8 && px[1] == 214u8 && px[2] == 200u8 && px[3] == 255u8
+        let colors_opt = Raw.load_image_colors(img)
+        let .Some(colors_ptr) = colors_opt else {
+            assert false
+            return
+        }
+        let c_addr = colors_ptr.raw()
+        assert c_addr != 0u64
+        let c_px: [u8; 4] = [0u8; 4]
+        Raw.rl_blood_copy_from_addr(c_addr, mut c_px, 4u64)
+        assert c_px[0] == 25u8 && c_px[1] == 214u8 && c_px[2] == 200u8 && c_px[3] == 255u8
+        let patch: [u8; 4] = [1u8, 2u8, 3u8, 4u8]
+        Raw.rl_blood_copy_to_addr(c_addr, patch, 4u64)
+        let c_px2: [u8; 4] = [0u8; 4]
+        Raw.rl_blood_copy_from_addr(c_addr, mut c_px2, 4u64)
+        assert c_px2[0] == 1u8 && c_px2[1] == 2u8 && c_px2[2] == 3u8 && c_px2[3] == 4u8
+        Raw.rl_blood_unload_image_colors(c_addr)
+        Raw.unload_image(img)
+
+        // Verify LoadUTF8 + rl_blood_cstr_len + rl_blood_unload_utf8 + GetFileModTime (CLong)
+        let cps: [i32; 3] = [65i32, 66i32, 67i32]
+        let utf8_opt = Raw.load_utf8(cps, 3)
+        let .Some(utf8_ptr) = utf8_opt else {
+            assert false
+            return
+        }
+        let u_addr = utf8_ptr.raw()
+        assert Raw.rl_blood_cstr_len(u_addr) == 3u64
+        let u_bytes: [u8; 3] = [0u8; 3]
+        Raw.rl_blood_copy_from_addr(u_addr, mut u_bytes, 3u64)
+        assert u_bytes[0] == 65u8 && u_bytes[1] == 66u8 && u_bytes[2] == 67u8
+        Raw.rl_blood_unload_utf8(u_addr)
+        let _ = Raw.get_file_mod_time(c"nonexistent_raylib_probe_path").to_i64()
+
+        // Camera2D (24B) -> Matrix (64B sret) & Vector2 (8B HFA)
+        let cam = Camera2D {
+            offset: Vector2 { x: 100.0f32, y: 50.0f32 },
+            target: Vector2 { x: 10.0f32, y: 20.0f32 },
+            rotation: 0.0f32,
+            zoom: 2.0f32,
+        }
+        let mat = Raw.get_camera_matrix_2d(cam)
+        assert mat.m0 == 2.0f32 && mat.m5 == 2.0f32
+        let scr = Raw.get_world_to_screen_2d(Vector2 { x: 15.0f32, y: 25.0f32 }, cam)
+        assert scr.x == 110.0f32 && scr.y == 60.0f32
+
+        // Pixel size & CRC32 over Blood slice (@ptr [u8])
+        assert Raw.get_pixel_data_size(4, 4, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) == 64
+        let sample: [u8; 4] = [1u8, 2u8, 3u8, 4u8]
+        assert Raw.compute_crc32(sample, 4) != 0u32
+
+        // TextFormat variadic check
+        let fmt_res = Raw.text_format_i32(c"val=%d", 42)
+        assert fmt_res is .Some(_)
+
+        // Verify C11 abi_check.c compiled & linked cleanly
+        assert TestCbSyms.abi_check_ok() == 1
+
+        // TraceLog + TraceLogCallback via shim.c trampoline
+        TestCbSyms.reset_log_hits()
+        Raw.set_trace_log_level(LOG_INFO)
+        Raw.rl_blood_set_trace_log_cb(.Some(TestCbSyms.trace_cb()))
+        Raw.trace_log(LOG_INFO, c"raylib.sys smoke test")
+        Raw.rl_blood_set_trace_log_cb(.None)
+        assert TestCbSyms.get_log_hits() >= 1
+    }
+}
+
+test "sys lowering coverage batch 1 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_image_arr: [Image; 1] = [zero_image()]
+            Raw.init_window(0i32, 0i32, c"")
+            Raw.close_window()
+            let _ = Raw.window_should_close()
+            let _ = Raw.is_window_ready()
+            let _ = Raw.is_window_fullscreen()
+            let _ = Raw.is_window_hidden()
+            let _ = Raw.is_window_minimized()
+            let _ = Raw.is_window_maximized()
+            let _ = Raw.is_window_focused()
+            let _ = Raw.is_window_resized()
+            let _ = Raw.is_window_state(0u32)
+            Raw.set_window_state(0u32)
+            Raw.clear_window_state(0u32)
+            Raw.toggle_fullscreen()
+            Raw.toggle_borderless_windowed()
+            Raw.maximize_window()
+            Raw.minimize_window()
+            Raw.restore_window()
+            Raw.set_window_icon(zero_image())
+            Raw.set_window_icons(dummy_image_arr, 0i32)
+            Raw.set_window_title(c"")
+            Raw.set_window_position(0i32, 0i32)
+            Raw.set_window_monitor(0i32)
+            Raw.set_window_min_size(0i32, 0i32)
+            Raw.set_window_max_size(0i32, 0i32)
+            Raw.set_window_size(0i32, 0i32)
+            Raw.set_window_opacity(0.0f32)
+            Raw.set_window_focused()
+            let _ = Raw.get_window_handle()
+            let _ = Raw.get_screen_width()
+            let _ = Raw.get_screen_height()
+            let _ = Raw.get_render_width()
+            let _ = Raw.get_render_height()
+            let _ = Raw.get_monitor_count()
+            let _ = Raw.get_current_monitor()
+            let _ = Raw.get_monitor_position(0i32)
+            let _ = Raw.get_monitor_width(0i32)
+            let _ = Raw.get_monitor_height(0i32)
+            let _ = Raw.get_monitor_physical_width(0i32)
+            let _ = Raw.get_monitor_physical_height(0i32)
+            let _ = Raw.get_monitor_refresh_rate(0i32)
+            let _ = Raw.get_window_position()
+            let _ = Raw.get_window_scale_dpi()
+            let _ = Raw.get_monitor_name(0i32)
+            Raw.set_clipboard_text(.None)
+            let _ = Raw.get_clipboard_text()
+            let _ = Raw.get_clipboard_image()
+            Raw.enable_event_waiting()
+            Raw.disable_event_waiting()
+            Raw.show_cursor()
+            Raw.hide_cursor()
+            let _ = Raw.is_cursor_hidden()
+            Raw.enable_cursor()
+            Raw.disable_cursor()
+            let _ = Raw.is_cursor_on_screen()
+            Raw.clear_background(zero_color())
+            Raw.begin_drawing()
+            Raw.end_drawing()
+            Raw.begin_mode_2d(zero_camera_2d())
+            Raw.end_mode_2d()
+            Raw.begin_mode_3d(zero_camera_3d())
+            Raw.end_mode_3d()
+            Raw.begin_texture_mode(zero_render_texture())
+            Raw.end_texture_mode()
+            Raw.begin_shader_mode(zero_shader())
+            Raw.end_shader_mode()
+            Raw.begin_blend_mode(0i32)
+            Raw.end_blend_mode()
+            Raw.begin_scissor_mode(0i32, 0i32, 0i32, 0i32)
+            Raw.end_scissor_mode()
+            Raw.begin_vr_stereo_mode(zero_vr_stereo_config())
+            Raw.end_vr_stereo_mode()
+            let _ = Raw.load_vr_stereo_config(zero_vr_device_info())
+            Raw.unload_vr_stereo_config(zero_vr_stereo_config())
+            let _ = Raw.load_shader(.None, .None)
+            let _ = Raw.load_shader_from_memory(.None, .None)
+            let _ = Raw.is_shader_valid(zero_shader())
+            let _ = Raw.get_shader_location(zero_shader(), c"")
+            let _ = Raw.get_shader_location_attrib(zero_shader(), c"")
+            Raw.set_shader_value(zero_shader(), 0i32, .None, 0i32)
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 2 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_i32: i32 = 0i32
+            Raw.set_shader_value_v(zero_shader(), 0i32, .None, 0i32, 0i32)
+            Raw.set_shader_value_matrix(zero_shader(), 0i32, zero_matrix())
+            Raw.set_shader_value_texture(zero_shader(), 0i32, zero_texture())
+            Raw.unload_shader(zero_shader())
+            let _ = Raw.get_screen_to_world_ray(zero_vector2(), zero_camera_3d())
+            let _ = Raw.get_screen_to_world_ray_ex(zero_vector2(), zero_camera_3d(), 0i32, 0i32)
+            let _ = Raw.get_world_to_screen(zero_vector3(), zero_camera_3d())
+            let _ = Raw.get_world_to_screen_ex(zero_vector3(), zero_camera_3d(), 0i32, 0i32)
+            let _ = Raw.get_world_to_screen_2d(zero_vector2(), zero_camera_2d())
+            let _ = Raw.get_screen_to_world_2d(zero_vector2(), zero_camera_2d())
+            let _ = Raw.get_camera_matrix(zero_camera_3d())
+            let _ = Raw.get_camera_matrix_2d(zero_camera_2d())
+            Raw.set_target_fps(0i32)
+            let _ = Raw.get_frame_time()
+            let _ = Raw.get_time()
+            let _ = Raw.get_fps()
+            Raw.swap_screen_buffer()
+            Raw.poll_input_events()
+            Raw.wait_time(0.0f64)
+            Raw.set_random_seed(0u32)
+            let _ = Raw.get_random_value(0i32, 0i32)
+            let _ = Raw.load_random_sequence(0u32, 0i32, 0i32)
+            Raw.unload_random_sequence(.None)
+            Raw.take_screenshot(c"")
+            Raw.set_config_flags(0u32)
+            Raw.open_url(c"")
+            Raw.set_trace_log_level(0i32)
+            Raw.trace_log(0i32, c"")
+            let _ = Raw.mem_alloc(0u32)
+            let _ = Raw.mem_realloc(.None, 0u32)
+            Raw.mem_free(.None)
+            let _ = Raw.load_file_data(c"", mut dummy_i32)
+            Raw.unload_file_data(.None)
+            let _ = Raw.save_file_data(c"", .None, 0i32)
+            let _ = Raw.export_data_as_code(dummy_u8_arr, 0i32, c"")
+            let _ = Raw.load_file_text(c"")
+            Raw.unload_file_text(.None)
+            let _ = Raw.save_file_text(c"", c"")
+            Raw.set_load_file_data_callback(.None)
+            Raw.set_save_file_data_callback(.None)
+            Raw.set_load_file_text_callback(.None)
+            Raw.set_save_file_text_callback(.None)
+            let _ = Raw.file_rename(c"", c"")
+            let _ = Raw.file_remove(c"")
+            let _ = Raw.file_copy(c"", c"")
+            let _ = Raw.file_move(c"", c"")
+            let _ = Raw.file_text_replace(c"", c"", c"")
+            let _ = Raw.file_text_find_index(c"", c"")
+            let _ = Raw.file_exists(c"")
+            let _ = Raw.directory_exists(c"")
+            let _ = Raw.is_file_extension(c"", c"")
+            let _ = Raw.is_file_hidden(c"")
+            let _ = Raw.get_file_length(c"")
+            let _ = Raw.get_file_mod_time(c"")
+            let _ = Raw.get_file_extension(c"")
+            let _ = Raw.get_file_name(c"")
+            let _ = Raw.get_file_name_without_ext(c"")
+            let _ = Raw.get_directory_path(c"")
+            let _ = Raw.get_prev_directory_path(c"")
+            let _ = Raw.get_working_directory()
+            let _ = Raw.get_application_directory()
+            let _ = Raw.make_directory(c"")
+            let _ = Raw.change_directory(c"")
+            let _ = Raw.is_path_file(c"")
+            let _ = Raw.is_path_directory(c"")
+            let _ = Raw.is_path_absolute(c"")
+            let _ = Raw.is_file_name_valid(c"")
+            let _ = Raw.load_directory_files(c"")
+            let _ = Raw.load_directory_files_ex(c"", .None, false)
+            Raw.unload_directory_files(zero_file_path_list())
+            let _ = Raw.is_file_dropped()
+            let _ = Raw.load_dropped_files()
+            Raw.unload_dropped_files(zero_file_path_list())
+            let _ = Raw.get_directory_file_count(c"")
+            let _ = Raw.get_directory_file_count_ex(c"", .None, false)
+            let _ = Raw.compress_data(dummy_u8_arr, 0i32, mut dummy_i32)
+            let _ = Raw.decompress_data(dummy_u8_arr, 0i32, mut dummy_i32)
+            let _ = Raw.encode_data_base64(dummy_u8_arr, 0i32, mut dummy_i32)
+            let _ = Raw.decode_data_base64(c"", mut dummy_i32)
+            let _ = Raw.compute_crc32(dummy_u8_arr, 0i32)
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 3 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_camera_3d: Camera3D = zero_camera_3d()
+            let dummy_automation_event_list: AutomationEventList = zero_automation_event_list()
+            let _ = Raw.compute_md5(dummy_u8_arr, 0i32)
+            let _ = Raw.compute_sha1(dummy_u8_arr, 0i32)
+            let _ = Raw.compute_sha256(dummy_u8_arr, 0i32)
+            let _ = Raw.load_automation_event_list(.None)
+            Raw.unload_automation_event_list(zero_automation_event_list())
+            let _ = Raw.export_automation_event_list(zero_automation_event_list(), c"")
+            Raw.set_automation_event_list(mut dummy_automation_event_list)
+            Raw.set_automation_event_base_frame(0i32)
+            Raw.start_automation_event_recording()
+            Raw.stop_automation_event_recording()
+            Raw.play_automation_event(zero_automation_event())
+            let _ = Raw.is_key_pressed(0i32)
+            let _ = Raw.is_key_pressed_repeat(0i32)
+            let _ = Raw.is_key_down(0i32)
+            let _ = Raw.is_key_released(0i32)
+            let _ = Raw.is_key_up(0i32)
+            let _ = Raw.get_key_pressed()
+            let _ = Raw.get_char_pressed()
+            let _ = Raw.get_key_name(0i32)
+            Raw.set_exit_key(0i32)
+            let _ = Raw.is_gamepad_available(0i32)
+            let _ = Raw.get_gamepad_name(0i32)
+            let _ = Raw.is_gamepad_button_pressed(0i32, 0i32)
+            let _ = Raw.is_gamepad_button_down(0i32, 0i32)
+            let _ = Raw.is_gamepad_button_released(0i32, 0i32)
+            let _ = Raw.is_gamepad_button_up(0i32, 0i32)
+            let _ = Raw.get_gamepad_button_pressed()
+            let _ = Raw.get_gamepad_axis_count(0i32)
+            let _ = Raw.get_gamepad_axis_movement(0i32, 0i32)
+            let _ = Raw.set_gamepad_mappings(c"")
+            Raw.set_gamepad_vibration(0i32, 0.0f32, 0.0f32, 0.0f32)
+            let _ = Raw.is_mouse_button_pressed(0i32)
+            let _ = Raw.is_mouse_button_down(0i32)
+            let _ = Raw.is_mouse_button_released(0i32)
+            let _ = Raw.is_mouse_button_up(0i32)
+            let _ = Raw.get_mouse_x()
+            let _ = Raw.get_mouse_y()
+            let _ = Raw.get_mouse_position()
+            let _ = Raw.get_mouse_delta()
+            Raw.set_mouse_position(0i32, 0i32)
+            Raw.set_mouse_offset(0i32, 0i32)
+            Raw.set_mouse_scale(0.0f32, 0.0f32)
+            let _ = Raw.get_mouse_wheel_move()
+            let _ = Raw.get_mouse_wheel_move_v()
+            Raw.set_mouse_cursor(0i32)
+            let _ = Raw.get_touch_x()
+            let _ = Raw.get_touch_y()
+            let _ = Raw.get_touch_position(0i32)
+            let _ = Raw.get_touch_point_id(0i32)
+            let _ = Raw.get_touch_point_count()
+            Raw.set_gestures_enabled(0u32)
+            let _ = Raw.is_gesture_detected(0u32)
+            let _ = Raw.get_gesture_detected()
+            let _ = Raw.get_gesture_hold_duration()
+            let _ = Raw.get_gesture_drag_vector()
+            let _ = Raw.get_gesture_drag_angle()
+            let _ = Raw.get_gesture_pinch_vector()
+            let _ = Raw.get_gesture_pinch_angle()
+            Raw.update_camera(mut dummy_camera_3d, 0i32)
+            Raw.update_camera_pro(mut dummy_camera_3d, zero_vector3(), zero_vector3(), 0.0f32)
+            Raw.set_shapes_texture(zero_texture(), zero_rectangle())
+            let _ = Raw.get_shapes_texture()
+            let _ = Raw.get_shapes_texture_rectangle()
+            Raw.draw_pixel(0i32, 0i32, zero_color())
+            Raw.draw_pixel_v(zero_vector2(), zero_color())
+            Raw.draw_line(0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.draw_line_v(zero_vector2(), zero_vector2(), zero_color())
+            Raw.draw_line_ex(zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_line_strip(.None, 0i32, zero_color())
+            Raw.draw_line_bezier(zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_line_dashed(zero_vector2(), zero_vector2(), 0i32, 0i32, zero_color())
+            Raw.draw_triangle(zero_vector2(), zero_vector2(), zero_vector2(), zero_color())
+            Raw.draw_triangle_gradient(zero_vector2(), zero_vector2(), zero_vector2(), zero_color(), zero_color(), zero_color())
+            Raw.draw_triangle_lines(zero_vector2(), zero_vector2(), zero_vector2(), zero_color())
+            Raw.draw_triangle_lines_ex(zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_triangle_fan(.None, 0i32, zero_color())
+            Raw.draw_triangle_strip(.None, 0i32, zero_color())
+            Raw.draw_rectangle(0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.draw_rectangle_v(zero_vector2(), zero_vector2(), zero_color())
+            Raw.draw_rectangle_rec(zero_rectangle(), zero_color())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 4 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_i32: i32 = 0i32
+            let dummy_vector2: Vector2 = zero_vector2()
+            Raw.draw_rectangle_pro(zero_rectangle(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_rectangle_gradient_v(0i32, 0i32, 0i32, 0i32, zero_color(), zero_color())
+            Raw.draw_rectangle_gradient_h(0i32, 0i32, 0i32, 0i32, zero_color(), zero_color())
+            Raw.draw_rectangle_gradient_ex(zero_rectangle(), zero_color(), zero_color(), zero_color(), zero_color())
+            Raw.draw_rectangle_lines(0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.draw_rectangle_lines_ex(zero_rectangle(), 0.0f32, zero_color())
+            Raw.draw_rectangle_rounded(zero_rectangle(), 0.0f32, 0i32, zero_color())
+            Raw.draw_rectangle_rounded_lines(zero_rectangle(), 0.0f32, 0i32, zero_color())
+            Raw.draw_rectangle_rounded_lines_ex(zero_rectangle(), 0.0f32, 0i32, 0.0f32, zero_color())
+            Raw.draw_poly(zero_vector2(), 0i32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_poly_lines(zero_vector2(), 0i32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_poly_lines_ex(zero_vector2(), 0i32, 0.0f32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_circle(0i32, 0i32, 0.0f32, zero_color())
+            Raw.draw_circle_v(zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_circle_gradient(zero_vector2(), 0.0f32, zero_color(), zero_color())
+            Raw.draw_circle_sector(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_circle_sector_lines(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_circle_sector_lines_ex(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0i32, 0.0f32, zero_color())
+            Raw.draw_circle_lines(0i32, 0i32, 0.0f32, zero_color())
+            Raw.draw_circle_lines_v(zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_circle_lines_ex(zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ellipse(0i32, 0i32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ellipse_v(zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ellipse_lines(0i32, 0i32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ellipse_lines_v(zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ellipse_lines_ex(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_ring(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_ring_lines(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_ring_lines_ex(zero_vector2(), 0.0f32, 0.0f32, 0.0f32, 0.0f32, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_linear(.None, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_basis(.None, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_catmull_rom(.None, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_bezier_quadratic(.None, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_bezier_cubic(.None, 0i32, 0.0f32, zero_color())
+            Raw.draw_spline_segment_linear(zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_spline_segment_basis(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_spline_segment_catmull_rom(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_spline_segment_bezier_quadratic(zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_spline_segment_bezier_cubic(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            let _ = Raw.get_spline_point_linear(zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.get_spline_point_basis(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.get_spline_point_catmull_rom(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.get_spline_point_bezier_quadratic(zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.get_spline_point_bezier_cubic(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.check_collision_recs(zero_rectangle(), zero_rectangle())
+            let _ = Raw.check_collision_circles(zero_vector2(), 0.0f32, zero_vector2(), 0.0f32)
+            let _ = Raw.check_collision_circle_rec(zero_vector2(), 0.0f32, zero_rectangle())
+            let _ = Raw.check_collision_circle_line(zero_vector2(), 0.0f32, zero_vector2(), zero_vector2())
+            let _ = Raw.check_collision_point_rec(zero_vector2(), zero_rectangle())
+            let _ = Raw.check_collision_point_circle(zero_vector2(), zero_vector2(), 0.0f32)
+            let _ = Raw.check_collision_point_triangle(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2())
+            let _ = Raw.check_collision_point_line(zero_vector2(), zero_vector2(), zero_vector2(), 0i32)
+            let _ = Raw.check_collision_point_poly(zero_vector2(), .None, 0i32)
+            let _ = Raw.check_collision_lines(zero_vector2(), zero_vector2(), zero_vector2(), zero_vector2(), mut dummy_vector2)
+            let _ = Raw.get_collision_rec(zero_rectangle(), zero_rectangle())
+            let _ = Raw.load_image(c"")
+            let _ = Raw.load_image_raw(c"", 0i32, 0i32, 0i32, 0i32)
+            let _ = Raw.load_image_anim(c"", mut dummy_i32)
+            let _ = Raw.load_image_anim_from_memory(c"", dummy_u8_arr, 0i32, mut dummy_i32)
+            let _ = Raw.load_image_from_memory(c"", dummy_u8_arr, 0i32)
+            let _ = Raw.load_image_from_texture(zero_texture())
+            let _ = Raw.load_image_from_screen()
+            let _ = Raw.is_image_valid(zero_image())
+            Raw.unload_image(zero_image())
+            let _ = Raw.export_image(zero_image(), c"")
+            let _ = Raw.export_image_to_memory(zero_image(), c"", mut dummy_i32)
+            let _ = Raw.export_image_as_code(zero_image(), c"")
+            let _ = Raw.gen_image_color(0i32, 0i32, zero_color())
+            let _ = Raw.gen_image_gradient_linear(0i32, 0i32, 0i32, zero_color(), zero_color())
+            let _ = Raw.gen_image_gradient_radial(0i32, 0i32, 0.0f32, zero_color(), zero_color())
+            let _ = Raw.gen_image_gradient_square(0i32, 0i32, 0.0f32, zero_color(), zero_color())
+            let _ = Raw.gen_image_checked(0i32, 0i32, 0i32, 0i32, zero_color(), zero_color())
+            let _ = Raw.gen_image_white_noise(0i32, 0i32, 0.0f32)
+            let _ = Raw.gen_image_perlin_noise(0i32, 0i32, 0i32, 0i32, 0.0f32)
+            let _ = Raw.gen_image_cellular(0i32, 0i32, 0i32)
+            let _ = Raw.gen_image_text(0i32, 0i32, c"")
+            let _ = Raw.image_copy(zero_image())
+            let _ = Raw.image_from_image(zero_image(), zero_rectangle())
+            let _ = Raw.image_from_channel(zero_image(), 0i32)
+            let _ = Raw.image_text(c"", 0i32, zero_color())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 5 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_f32_arr: [f32; 4] = [0.0f32; 4]
+            let dummy_i32: i32 = 0i32
+            let dummy_image: Image = zero_image()
+            let dummy_texture: Texture = zero_texture()
+            let _ = Raw.image_text_ex(zero_font(), c"", 0.0f32, 0.0f32, zero_color())
+            Raw.image_format(mut dummy_image, 0i32)
+            Raw.image_to_pot(mut dummy_image, zero_color())
+            Raw.image_crop(mut dummy_image, zero_rectangle())
+            Raw.image_alpha_crop(mut dummy_image, 0.0f32)
+            Raw.image_alpha_clear(mut dummy_image, zero_color(), 0.0f32)
+            Raw.image_alpha_mask(mut dummy_image, zero_image())
+            Raw.image_alpha_premultiply(mut dummy_image)
+            Raw.image_blur_gaussian(mut dummy_image, 0i32)
+            Raw.image_kernel_convolution(mut dummy_image, dummy_f32_arr, 0i32)
+            Raw.image_resize(mut dummy_image, 0i32, 0i32)
+            Raw.image_resize_nn(mut dummy_image, 0i32, 0i32)
+            Raw.image_resize_canvas(mut dummy_image, 0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_mipmaps(mut dummy_image)
+            Raw.image_dither(mut dummy_image, 0i32, 0i32, 0i32, 0i32)
+            Raw.image_flip_vertical(mut dummy_image)
+            Raw.image_flip_horizontal(mut dummy_image)
+            Raw.image_rotate(mut dummy_image, 0i32)
+            Raw.image_rotate_cw(mut dummy_image)
+            Raw.image_rotate_ccw(mut dummy_image)
+            Raw.image_color_tint(mut dummy_image, zero_color())
+            Raw.image_color_invert(mut dummy_image)
+            Raw.image_color_grayscale(mut dummy_image)
+            Raw.image_color_contrast(mut dummy_image, 0i32)
+            Raw.image_color_brightness(mut dummy_image, 0i32)
+            Raw.image_color_replace(mut dummy_image, zero_color(), zero_color())
+            let _ = Raw.load_image_colors(zero_image())
+            let _ = Raw.load_image_palette(zero_image(), 0i32, mut dummy_i32)
+            Raw.unload_image_colors(.None)
+            Raw.unload_image_palette(.None)
+            let _ = Raw.get_image_alpha_border(zero_image(), 0.0f32)
+            let _ = Raw.get_image_color(zero_image(), 0i32, 0i32)
+            Raw.image_clear_background(mut dummy_image, zero_color())
+            Raw.image_draw_pixel(mut dummy_image, 0i32, 0i32, zero_color())
+            Raw.image_draw_pixel_v(mut dummy_image, zero_vector2(), zero_color())
+            Raw.image_draw_line(mut dummy_image, 0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_line_v(mut dummy_image, zero_vector2(), zero_vector2(), zero_color())
+            Raw.image_draw_line_ex(mut dummy_image, zero_vector2(), zero_vector2(), 0i32, zero_color())
+            Raw.image_draw_line_strip(mut dummy_image, .None, 0i32, zero_color())
+            Raw.image_draw_triangle(mut dummy_image, zero_vector2(), zero_vector2(), zero_vector2(), zero_color())
+            Raw.image_draw_triangle_gradient(mut dummy_image, zero_vector2(), zero_vector2(), zero_vector2(), zero_color(), zero_color(), zero_color())
+            Raw.image_draw_triangle_lines(mut dummy_image, zero_vector2(), zero_vector2(), zero_vector2(), zero_color())
+            Raw.image_draw_triangle_fan(mut dummy_image, .None, 0i32, zero_color())
+            Raw.image_draw_triangle_strip(mut dummy_image, .None, 0i32, zero_color())
+            Raw.image_draw_rectangle(mut dummy_image, 0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_rectangle_v(mut dummy_image, zero_vector2(), zero_vector2(), zero_color())
+            Raw.image_draw_rectangle_rec(mut dummy_image, zero_rectangle(), zero_color())
+            Raw.image_draw_rectangle_pro(mut dummy_image, zero_rectangle(), zero_vector2(), 0.0f32, zero_color())
+            Raw.image_draw_rectangle_lines(mut dummy_image, 0i32, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_rectangle_lines_ex(mut dummy_image, zero_rectangle(), 0i32, zero_color())
+            Raw.image_draw_rectangle_gradient_ex(mut dummy_image, zero_rectangle(), zero_color(), zero_color(), zero_color(), zero_color())
+            Raw.image_draw_circle(mut dummy_image, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_circle_v(mut dummy_image, zero_vector2(), 0i32, zero_color())
+            Raw.image_draw_circle_lines(mut dummy_image, 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_circle_lines_v(mut dummy_image, zero_vector2(), 0i32, zero_color())
+            Raw.image_draw_circle_gradient(mut dummy_image, zero_vector2(), 0.0f32, zero_color(), zero_color())
+            Raw.image_draw_image(mut dummy_image, zero_image(), 0i32, 0i32, zero_color())
+            Raw.image_draw_image_ex(mut dummy_image, zero_image(), zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.image_draw_image_rec(mut dummy_image, zero_image(), zero_rectangle(), zero_vector2(), zero_color())
+            Raw.image_draw_image_pro(mut dummy_image, zero_image(), zero_rectangle(), zero_rectangle(), zero_vector2(), 0.0f32, zero_color())
+            Raw.image_draw_text(mut dummy_image, c"", 0i32, 0i32, 0i32, zero_color())
+            Raw.image_draw_text_ex(mut dummy_image, zero_font(), c"", zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.image_draw_text_pro(mut dummy_image, zero_font(), c"", zero_vector2(), zero_vector2(), 0.0f32, 0.0f32, 0.0f32, zero_color())
+            let _ = Raw.load_texture(c"")
+            let _ = Raw.load_texture_from_image(zero_image())
+            let _ = Raw.load_texture_cubemap(zero_image(), 0i32)
+            let _ = Raw.load_render_texture(0i32, 0i32)
+            let _ = Raw.load_render_texture_ex(0i32, 0i32, 0i32)
+            let _ = Raw.is_texture_valid(zero_texture())
+            Raw.unload_texture(zero_texture())
+            let _ = Raw.is_render_texture_valid(zero_render_texture())
+            Raw.unload_render_texture(zero_render_texture())
+            Raw.update_texture(zero_texture(), .None)
+            Raw.update_texture_rec(zero_texture(), zero_rectangle(), .None)
+            Raw.gen_texture_mipmaps(mut dummy_texture)
+            Raw.set_texture_filter(zero_texture(), 0i32)
+            Raw.set_texture_wrap(zero_texture(), 0i32)
+            Raw.draw_texture(zero_texture(), 0i32, 0i32, zero_color())
+            Raw.draw_texture_v(zero_texture(), zero_vector2(), zero_color())
+            Raw.draw_texture_ex(zero_texture(), zero_vector2(), 0.0f32, 0.0f32, zero_color())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 6 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_i32_arr: [i32; 4] = [0i32; 4]
+            let dummy_i32: i32 = 0i32
+            let dummy_u64: u64 = 0u64
+            Raw.draw_texture_rec(zero_texture(), zero_rectangle(), zero_vector2(), zero_color())
+            Raw.draw_texture_pro(zero_texture(), zero_rectangle(), zero_rectangle(), zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_texture_npatch(zero_texture(), zero_npatch_info(), zero_rectangle(), zero_vector2(), 0.0f32, zero_color())
+            let _ = Raw.color_is_equal(zero_color(), zero_color())
+            let _ = Raw.fade(zero_color(), 0.0f32)
+            let _ = Raw.color_to_int(zero_color())
+            let _ = Raw.color_normalize(zero_color())
+            let _ = Raw.color_from_normalized(zero_vector4())
+            let _ = Raw.color_to_hsv(zero_color())
+            let _ = Raw.color_from_hsv(0.0f32, 0.0f32, 0.0f32)
+            let _ = Raw.color_tint(zero_color(), zero_color())
+            let _ = Raw.color_brightness(zero_color(), 0.0f32)
+            let _ = Raw.color_contrast(zero_color(), 0.0f32)
+            let _ = Raw.color_alpha(zero_color(), 0.0f32)
+            let _ = Raw.color_alpha_blend(zero_color(), zero_color(), zero_color())
+            let _ = Raw.color_lerp(zero_color(), zero_color(), 0.0f32)
+            let _ = Raw.get_color(0u32)
+            let _ = Raw.get_pixel_color(dummy_u8_arr, 0i32)
+            Raw.set_pixel_color(mut dummy_u8_arr, zero_color(), 0i32)
+            let _ = Raw.get_pixel_data_size(0i32, 0i32, 0i32)
+            let _ = Raw.get_font_default()
+            let _ = Raw.load_font(c"")
+            let _ = Raw.load_font_ex(c"", 0i32, .None, 0i32)
+            let _ = Raw.load_font_from_image(zero_image(), zero_color(), 0i32)
+            let _ = Raw.load_font_from_memory(c"", dummy_u8_arr, 0i32, 0i32, .None, 0i32)
+            let _ = Raw.is_font_valid(zero_font())
+            let _ = Raw.load_font_data(dummy_u8_arr, 0i32, 0i32, .None, 0i32, 0i32, mut dummy_i32)
+            let _ = Raw.gen_image_font_atlas(.None, mut dummy_u64, 0i32, 0i32, 0i32, 0i32)
+            Raw.unload_font_data(.None, 0i32)
+            Raw.unload_font(zero_font())
+            let _ = Raw.export_font_as_code(zero_font(), c"")
+            Raw.draw_fps(0i32, 0i32)
+            Raw.draw_text(c"", 0i32, 0i32, 0i32, zero_color())
+            Raw.draw_text_ex(zero_font(), c"", zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.draw_text_pro(zero_font(), c"", zero_vector2(), zero_vector2(), 0.0f32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_text_codepoint(zero_font(), 0i32, zero_vector2(), 0.0f32, zero_color())
+            Raw.draw_text_codepoints(zero_font(), dummy_i32_arr, 0i32, zero_vector2(), 0.0f32, 0.0f32, zero_color())
+            Raw.set_text_line_spacing(0i32)
+            let _ = Raw.measure_text(c"", 0i32)
+            let _ = Raw.measure_text_ex(zero_font(), c"", 0.0f32, 0.0f32)
+            let _ = Raw.measure_text_codepoints(zero_font(), dummy_i32_arr, 0i32, 0.0f32, 0.0f32)
+            let _ = Raw.get_glyph_index(zero_font(), 0i32)
+            let _ = Raw.get_glyph_info(zero_font(), 0i32)
+            let _ = Raw.get_glyph_atlas_rec(zero_font(), 0i32)
+            let _ = Raw.load_utf8(dummy_i32_arr, 0i32)
+            Raw.unload_utf8(.None)
+            let _ = Raw.load_codepoints(c"", mut dummy_i32)
+            Raw.unload_codepoints(.None)
+            let _ = Raw.get_codepoint_count(c"")
+            let _ = Raw.get_codepoint(c"", mut dummy_i32)
+            let _ = Raw.get_codepoint_next(c"", mut dummy_i32)
+            let _ = Raw.get_codepoint_previous(c"", mut dummy_i32)
+            let _ = Raw.codepoint_to_utf8(0i32, mut dummy_i32)
+            let _ = Raw.load_text_lines(c"", mut dummy_i32)
+            Raw.unload_text_lines(.None, 0i32)
+            let _ = Raw.text_copy(mut dummy_u8_arr, c"")
+            let _ = Raw.text_is_equal(c"", c"")
+            let _ = Raw.text_length(c"")
+            let _ = Raw.text_format_i32(c"%d", 0i32)
+            let _ = Raw.text_subtext(c"", 0i32, 0i32)
+            let _ = Raw.text_remove_spaces(c"")
+            let _ = Raw.get_text_between(c"", c"", c"")
+            let _ = Raw.text_replace(c"", c"", c"")
+            let _ = Raw.text_replace_alloc(c"", c"", c"")
+            let _ = Raw.text_replace_between(c"", c"", c"", c"")
+            let _ = Raw.text_replace_between_alloc(c"", c"", c"", c"")
+            let _ = Raw.text_insert(c"", c"", 0i32)
+            let _ = Raw.text_insert_alloc(c"", c"", 0i32)
+            let _ = Raw.text_join(.None, 0i32, c"")
+            let _ = Raw.text_split(c"", 0u8, mut dummy_i32)
+            Raw.text_append(mut dummy_u8_arr, c"", mut dummy_i32)
+            let _ = Raw.text_find_index(c"", c"")
+            let _ = Raw.text_to_upper(c"")
+            let _ = Raw.text_to_lower(c"")
+            let _ = Raw.text_to_pascal(c"")
+            let _ = Raw.text_to_snake(c"")
+            let _ = Raw.text_to_camel(c"")
+            let _ = Raw.text_to_integer(c"")
+            let _ = Raw.text_to_float(c"")
+            Raw.draw_line_3d(zero_vector3(), zero_vector3(), zero_color())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 7 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_i32: i32 = 0i32
+            let dummy_matrix_arr: [Matrix; 1] = [zero_matrix()]
+            let dummy_mesh: Mesh = zero_mesh()
+            let dummy_material: Material = zero_material()
+            let dummy_model: Model = zero_model()
+            Raw.draw_point_3d(zero_vector3(), zero_color())
+            Raw.draw_circle_3d(zero_vector3(), 0.0f32, zero_vector3(), 0.0f32, zero_color())
+            Raw.draw_triangle_3d(zero_vector3(), zero_vector3(), zero_vector3(), zero_color())
+            Raw.draw_triangle_strip_3d(.None, 0i32, zero_color())
+            Raw.draw_cube(zero_vector3(), 0.0f32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_cube_v(zero_vector3(), zero_vector3(), zero_color())
+            Raw.draw_cube_wires(zero_vector3(), 0.0f32, 0.0f32, 0.0f32, zero_color())
+            Raw.draw_cube_wires_v(zero_vector3(), zero_vector3(), zero_color())
+            Raw.draw_sphere(zero_vector3(), 0.0f32, zero_color())
+            Raw.draw_sphere_ex(zero_vector3(), 0.0f32, 0i32, 0i32, zero_color())
+            Raw.draw_sphere_wires(zero_vector3(), 0.0f32, 0i32, 0i32, zero_color())
+            Raw.draw_cylinder(zero_vector3(), 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_cylinder_ex(zero_vector3(), zero_vector3(), 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_cylinder_wires(zero_vector3(), 0.0f32, 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_cylinder_wires_ex(zero_vector3(), zero_vector3(), 0.0f32, 0.0f32, 0i32, zero_color())
+            Raw.draw_capsule(zero_vector3(), zero_vector3(), 0.0f32, 0i32, 0i32, zero_color())
+            Raw.draw_capsule_wires(zero_vector3(), zero_vector3(), 0.0f32, 0i32, 0i32, zero_color())
+            Raw.draw_plane(zero_vector3(), zero_vector2(), zero_color())
+            Raw.draw_ray(zero_ray(), zero_color())
+            Raw.draw_grid(0i32, 0.0f32)
+            let _ = Raw.load_model(c"")
+            let _ = Raw.load_model_from_mesh(zero_mesh())
+            let _ = Raw.is_model_valid(zero_model())
+            Raw.unload_model(zero_model())
+            let _ = Raw.get_model_bounding_box(zero_model())
+            Raw.draw_model(zero_model(), zero_vector3(), 0.0f32, zero_color())
+            Raw.draw_model_ex(zero_model(), zero_vector3(), zero_vector3(), 0.0f32, zero_vector3(), zero_color())
+            Raw.draw_model_wires(zero_model(), zero_vector3(), 0.0f32, zero_color())
+            Raw.draw_model_wires_ex(zero_model(), zero_vector3(), zero_vector3(), 0.0f32, zero_vector3(), zero_color())
+            Raw.draw_bounding_box(zero_bounding_box(), zero_color())
+            Raw.draw_billboard(zero_camera_3d(), zero_texture(), zero_vector3(), 0.0f32, zero_color())
+            Raw.draw_billboard_rec(zero_camera_3d(), zero_texture(), zero_rectangle(), zero_vector3(), zero_vector2(), zero_color())
+            Raw.draw_billboard_pro(zero_camera_3d(), zero_texture(), zero_rectangle(), zero_vector3(), zero_vector3(), zero_vector2(), zero_vector2(), 0.0f32, zero_color())
+            Raw.upload_mesh(mut dummy_mesh, false)
+            Raw.update_mesh_buffer(zero_mesh(), 0i32, .None, 0i32, 0i32)
+            Raw.unload_mesh(zero_mesh())
+            Raw.draw_mesh(zero_mesh(), zero_material(), zero_matrix())
+            Raw.draw_mesh_instanced(zero_mesh(), zero_material(), dummy_matrix_arr, 0i32)
+            let _ = Raw.get_mesh_bounding_box(zero_mesh())
+            Raw.gen_mesh_tangents(mut dummy_mesh)
+            let _ = Raw.export_mesh(zero_mesh(), c"")
+            let _ = Raw.export_mesh_as_code(zero_mesh(), c"")
+            let _ = Raw.gen_mesh_poly(0i32, 0.0f32)
+            let _ = Raw.gen_mesh_plane(0.0f32, 0.0f32, 0i32, 0i32)
+            let _ = Raw.gen_mesh_cube(0.0f32, 0.0f32, 0.0f32)
+            let _ = Raw.gen_mesh_sphere(0.0f32, 0i32, 0i32)
+            let _ = Raw.gen_mesh_hemi_sphere(0.0f32, 0i32, 0i32)
+            let _ = Raw.gen_mesh_cylinder(0.0f32, 0.0f32, 0i32)
+            let _ = Raw.gen_mesh_cone(0.0f32, 0.0f32, 0i32)
+            let _ = Raw.gen_mesh_torus(0.0f32, 0.0f32, 0i32, 0i32)
+            let _ = Raw.gen_mesh_knot(0.0f32, 0.0f32, 0i32, 0i32)
+            let _ = Raw.gen_mesh_heightmap(zero_image(), zero_vector3())
+            let _ = Raw.gen_mesh_cubicmap(zero_image(), zero_vector3())
+            let _ = Raw.load_materials(c"", mut dummy_i32)
+            let _ = Raw.load_material_default()
+            let _ = Raw.is_material_valid(zero_material())
+            Raw.unload_material(zero_material())
+            Raw.set_material_texture(mut dummy_material, 0i32, zero_texture())
+            Raw.set_model_mesh_material(mut dummy_model, 0i32, 0i32)
+            let _ = Raw.load_model_animations(c"", mut dummy_i32)
+            Raw.update_model_animation(zero_model(), zero_model_animation(), 0.0f32)
+            Raw.update_model_animation_ex(zero_model(), zero_model_animation(), 0.0f32, zero_model_animation(), 0.0f32, 0.0f32)
+            Raw.unload_model_animations(.None, 0i32)
+            let _ = Raw.is_model_animation_valid(zero_model(), zero_model_animation())
+            let _ = Raw.check_collision_spheres(zero_vector3(), 0.0f32, zero_vector3(), 0.0f32)
+            let _ = Raw.check_collision_boxes(zero_bounding_box(), zero_bounding_box())
+            let _ = Raw.check_collision_box_sphere(zero_bounding_box(), zero_vector3(), 0.0f32)
+            let _ = Raw.get_ray_collision_sphere(zero_ray(), zero_vector3(), 0.0f32)
+            let _ = Raw.get_ray_collision_box(zero_ray(), zero_bounding_box())
+            let _ = Raw.get_ray_collision_mesh(zero_ray(), zero_mesh(), zero_matrix())
+            let _ = Raw.get_ray_collision_triangle(zero_ray(), zero_vector3(), zero_vector3(), zero_vector3())
+            let _ = Raw.get_ray_collision_quad(zero_ray(), zero_vector3(), zero_vector3(), zero_vector3(), zero_vector3())
+            Raw.init_audio_device()
+            Raw.close_audio_device()
+            let _ = Raw.is_audio_device_ready()
+            Raw.set_master_volume(0.0f32)
+            let _ = Raw.get_master_volume()
+            let _ = Raw.load_wave(c"")
+            let _ = Raw.load_wave_from_memory(c"", dummy_u8_arr, 0i32)
+            let _ = Raw.is_wave_valid(zero_wave())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 8 of 8" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_wave: Wave = zero_wave()
+            let _ = Raw.load_sound(c"")
+            let _ = Raw.load_sound_from_wave(zero_wave())
+            let _ = Raw.load_sound_alias(zero_sound())
+            let _ = Raw.is_sound_valid(zero_sound())
+            Raw.update_sound(zero_sound(), .None, 0i32)
+            Raw.unload_wave(zero_wave())
+            Raw.unload_sound(zero_sound())
+            Raw.unload_sound_alias(zero_sound())
+            let _ = Raw.export_wave(zero_wave(), c"")
+            let _ = Raw.export_wave_as_code(zero_wave(), c"")
+            Raw.play_sound(zero_sound())
+            Raw.stop_sound(zero_sound())
+            Raw.pause_sound(zero_sound())
+            Raw.resume_sound(zero_sound())
+            let _ = Raw.is_sound_playing(zero_sound())
+            Raw.set_sound_volume(zero_sound(), 0.0f32)
+            Raw.set_sound_pitch(zero_sound(), 0.0f32)
+            Raw.set_sound_pan(zero_sound(), 0.0f32)
+            let _ = Raw.wave_copy(zero_wave())
+            Raw.wave_crop(mut dummy_wave, 0i32, 0i32)
+            Raw.wave_format(mut dummy_wave, 0i32, 0i32, 0i32)
+            let _ = Raw.load_wave_samples(zero_wave())
+            Raw.unload_wave_samples(.None)
+            let _ = Raw.load_music_stream(c"")
+            let _ = Raw.load_music_stream_from_memory(c"", dummy_u8_arr, 0i32)
+            let _ = Raw.is_music_valid(zero_music())
+            Raw.unload_music_stream(zero_music())
+            Raw.play_music_stream(zero_music())
+            let _ = Raw.is_music_stream_playing(zero_music())
+            Raw.update_music_stream(zero_music())
+            Raw.stop_music_stream(zero_music())
+            Raw.pause_music_stream(zero_music())
+            Raw.resume_music_stream(zero_music())
+            Raw.seek_music_stream(zero_music(), 0.0f32)
+            Raw.set_music_volume(zero_music(), 0.0f32)
+            Raw.set_music_pitch(zero_music(), 0.0f32)
+            Raw.set_music_pan(zero_music(), 0.0f32)
+            let _ = Raw.get_music_time_length(zero_music())
+            let _ = Raw.get_music_time_played(zero_music())
+            let _ = Raw.load_audio_stream(0u32, 0u32, 0u32)
+            let _ = Raw.is_audio_stream_valid(zero_audio_stream())
+            Raw.unload_audio_stream(zero_audio_stream())
+            Raw.update_audio_stream(zero_audio_stream(), .None, 0i32)
+            let _ = Raw.is_audio_stream_processed(zero_audio_stream())
+            Raw.play_audio_stream(zero_audio_stream())
+            Raw.pause_audio_stream(zero_audio_stream())
+            Raw.resume_audio_stream(zero_audio_stream())
+            let _ = Raw.is_audio_stream_playing(zero_audio_stream())
+            Raw.stop_audio_stream(zero_audio_stream())
+            Raw.set_audio_stream_volume(zero_audio_stream(), 0.0f32)
+            Raw.set_audio_stream_pitch(zero_audio_stream(), 0.0f32)
+            Raw.set_audio_stream_pan(zero_audio_stream(), 0.0f32)
+            Raw.set_audio_stream_buffer_size_default(0i32)
+            Raw.set_audio_stream_callback(zero_audio_stream(), .None)
+            Raw.attach_audio_stream_processor(zero_audio_stream(), .None)
+            Raw.detach_audio_stream_processor(zero_audio_stream(), .None)
+            Raw.attach_audio_mixed_processor(.None)
+            Raw.detach_audio_mixed_processor(.None)
+            Raw.rl_blood_trace_log(0i32, c"")
+            Raw.rl_blood_set_trace_log_cb(.None)
+            Raw.rl_blood_copy_from_addr(0u64, mut dummy_u8_arr, 0u64)
+            Raw.rl_blood_copy_to_addr(0u64, dummy_u8_arr, 0u64)
+            let _ = Raw.rl_blood_cstr_len(0u64)
+            let _ = Raw.rl_blood_read_u64_at(0u64, 0u64)
+            Raw.rl_blood_free_raylib_mem(0u64)
+            Raw.rl_blood_unload_file_data(0u64)
+            Raw.rl_blood_unload_file_text(0u64)
+            Raw.rl_blood_unload_image_colors(0u64)
+            Raw.rl_blood_unload_image_palette(0u64)
+            Raw.rl_blood_unload_wave_samples(0u64)
+            Raw.rl_blood_unload_codepoints(0u64)
+            Raw.rl_blood_unload_utf8(0u64)
+            Raw.rl_blood_unload_font_data(0u64, 0i32)
+            Raw.rl_blood_unload_text_lines(0u64, 0i32)
+        }
+        assert !run_flag
+    }
+}

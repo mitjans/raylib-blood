@@ -1,0 +1,211 @@
+/// Native headless tests exercising the safe `raylib` 2D + Audio MVP wrapper (zero `std.Unsafe`).
+namespace raylib
+
+test "safe Image linear lifecycle, Raylib 6.2 circle gradient, and Decision D4 color readback" {
+    provide { Live } {
+        Raylib.set_trace_log_level(.Warning)
+        let .Some(img) = Raylib.gen_image_color(16, 16, RED) else {
+            assert false
+            return
+        }
+        defer Raylib.unload_image(move img)
+        assert img.width() == 16 && img.height() == 16
+        assert img.format() is .Some(f) && f == PixelFormat.UncompressedR8G8B8A8
+        assert Raylib.image_get_color(img, 0, 0) == RED
+
+        Raylib.image_color_invert(mut img)
+        let inv = Raylib.image_get_color(img, 0, 0)
+        assert inv.r == 25u8 && inv.g == 214u8 && inv.b == 200u8 && inv.a == 255u8
+
+        // Draw Raylib 6.2 Vector2-based circle gradient directly onto CPU Image
+        Raylib.image_draw_circle_gradient(mut img, raylib.math.vec2(8.0f32, 8.0f32), 6.0f32, WHITE, BLUE)
+        let center_px = Raylib.image_get_color(img, 8, 8)
+        assert center_px.r > 200u8 && center_px.g > 200u8 && center_px.b > 200u8
+
+        // Decision D4 safe copy via shim.c -> Vec<Color>
+        let colors = Raylib.image_load_colors(img)
+        assert colors.len() == 256u64
+        assert colors[0] == inv
+        assert colors[8u64 * 16u64 + 8u64] == center_px
+
+        // Copy + resize + flip lifecycle
+        let .Some(copy_img) = Raylib.image_copy(img) else {
+            assert false
+            return
+        }
+        defer Raylib.unload_image(move copy_img)
+        Raylib.image_resize(mut copy_img, 8, 8)
+        Raylib.image_color_contrast(mut copy_img, 10)
+        Raylib.image_flip_horizontal(mut copy_img)
+        Raylib.image_flip_vertical(mut copy_img)
+        assert copy_img.width() == 8 && copy_img.height() == 8
+    }
+}
+
+test "procedural build_sine_wav -> Wave -> load_wave_samples round-trip" {
+    provide { Live } {
+        Raylib.set_trace_log_level(.Warning)
+        let wav_bytes = build_sine_wav(44100u32, 440.0f32, 0.05f32, 0.5f32)
+        let .Some(wave) = Raylib.load_wave_from_memory(".wav", wav_bytes.view_of()) else {
+            assert false
+            return
+        }
+        defer Raylib.unload_wave(move wave)
+        assert wave.sample_rate() == 44100u32
+        assert wave.channels() == 1u32
+        assert wave.sample_size() == 16u32
+        assert wave.frame_count() == 2205u32
+
+        let samples = Raylib.load_wave_samples(wave)
+        assert samples.len() == 2205u64
+        let max_s: f32 = 0.0f32
+        let min_s: f32 = 0.0f32
+        for s in samples {
+            if s > max_s { max_s = s }
+            if s < min_s { min_s = s }
+        }
+        assert max_s > 0.45f32 && max_s <= 0.55f32
+        assert min_s < -0.45f32 && min_s >= -0.55f32
+
+        // Wave copy, crop, and format
+        let .Some(cropped) = Raylib.wave_copy(wave) else {
+            assert false
+            return
+        }
+        defer Raylib.unload_wave(move cropped)
+        Raylib.wave_crop(mut cropped, 0, 1000)
+        assert cropped.frame_count() == 1000u32
+        Raylib.wave_format(mut cropped, 22050, 16, 1)
+        assert cropped.sample_rate() == 22050u32
+    }
+}
+
+test "2D camera transforms and 2D collisions" {
+    provide { Live } {
+        let cam = raylib.sys.Camera2D {
+            offset: raylib.math.vec2(400.0f32, 225.0f32),
+            target: raylib.math.vec2(100.0f32, 50.0f32),
+            rotation: 0.0f32,
+            zoom: 2.0f32,
+        }
+        let mat = Raylib.camera_matrix_2d(cam)
+        assert raylib.math.float_equals(mat.m0, 2.0f32)
+        assert raylib.math.float_equals(mat.m5, 2.0f32)
+
+        let world_pt = raylib.math.vec2(125.0f32, 75.0f32)
+        let screen_pt = Raylib.world_to_screen_2d(world_pt, cam)
+        assert raylib.math.vec2_equals(screen_pt, raylib.math.vec2(450.0f32, 275.0f32))
+        let back = Raylib.screen_to_world_2d(screen_pt, cam)
+        assert raylib.math.vec2_equals(back, world_pt)
+
+        let r1 = raylib.math.rect(0.0f32, 0.0f32, 20.0f32, 20.0f32)
+        let r2 = raylib.math.rect(10.0f32, 10.0f32, 20.0f32, 20.0f32)
+        assert Raylib.check_collision_recs(r1, r2)
+        let inter = Raylib.get_collision_rec(r1, r2)
+        assert raylib.math.float_equals(inter.x, 10.0f32) && raylib.math.float_equals(inter.width, 10.0f32)
+
+        assert Raylib.check_collision_circles(raylib.math.vec2(0.0f32, 0.0f32), 5.0f32, raylib.math.vec2(8.0f32, 0.0f32), 5.0f32)
+        assert Raylib.check_collision_circle_rec(raylib.math.vec2(22.0f32, 10.0f32), 4.0f32, r1)
+        assert Raylib.check_collision_point_rec(raylib.math.vec2(5.0f32, 5.0f32), r1)
+        assert Raylib.check_collision_point_circle(raylib.math.vec2(3.0f32, 4.0f32), raylib.math.vec2(0.0f32, 0.0f32), 6.0f32)
+        assert Raylib.check_collision_point_triangle(
+            raylib.math.vec2(2.0f32, 2.0f32),
+            raylib.math.vec2(0.0f32, 0.0f32),
+            raylib.math.vec2(10.0f32, 0.0f32),
+            raylib.math.vec2(0.0f32, 10.0f32)
+        )
+        let cross = Raylib.check_collision_lines(
+            raylib.math.vec2(0.0f32, 0.0f32),
+            raylib.math.vec2(10.0f32, 10.0f32),
+            raylib.math.vec2(0.0f32, 10.0f32),
+            raylib.math.vec2(10.0f32, 0.0f32)
+        )
+        assert cross is .Some(hit) && raylib.math.vec2_equals(hit, raylib.math.vec2(5.0f32, 5.0f32))
+        let parallel = Raylib.check_collision_lines(
+            raylib.math.vec2(0.0f32, 0.0f32),
+            raylib.math.vec2(10.0f32, 0.0f32),
+            raylib.math.vec2(0.0f32, 5.0f32),
+            raylib.math.vec2(10.0f32, 5.0f32)
+        )
+        assert parallel is .None
+    }
+}
+
+test "Decision D4 safe file data/text helpers and interior-NUL string safety" {
+    provide { std.sys.Host, Live } {
+        Raylib.set_trace_log_level(.Warning)
+        let tmp = std.r#test.TempDir.with_prefix("raylib_blood")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let bin_path = tmp.join("sample.bin")?
+        let empty_path = tmp.join("empty.bin")?
+        let txt_path = tmp.join("hello.txt")?
+
+        let payload: [u8; 4] = [0xdeu8, 0xadu8, 0xbeu8, 0xefu8]
+        assert Raylib.save_file_data(bin_path, payload)
+        assert Raylib.file_exists(bin_path)
+        let .Some(loaded_bin) = Raylib.load_file_data(bin_path) else {
+            assert false
+            return
+        }
+        assert loaded_bin.len() == 4u64
+        assert loaded_bin.byte(0u64) == 0xdeu8 && loaded_bin.byte(3u64) == 0xefu8
+
+        // Empty slice must never pass NULL to C fwrite (C99 UB)
+        let empty_buf: Vec<u8> = []
+        assert Raylib.save_file_data(empty_path, empty_buf.view_of())
+        assert Raylib.file_exists(empty_path)
+
+        assert Raylib.save_file_text(txt_path, "Hello Blood Raylib 6.2!")
+        let .Some(loaded_txt) = Raylib.load_file_text(txt_path) else {
+            assert false
+            return
+        }
+        assert loaded_txt == "Hello Blood Raylib 6.2!"
+
+        assert Raylib.load_file_data(tmp.join("missing.bin")?) is .None
+        assert Raylib.load_file_text(tmp.join("missing.txt")?) is .None
+
+        // Safe trace_log including embedded NUL truncation and static CStr path
+        Raylib.trace_log(.Debug, "headless log test")
+        Raylib.trace_log(.Debug, "truncated\0ignored")
+        Raylib.trace_log_cstr(.Debug, c"static cstr log")
+    }
+}
+
+test "scoped draw/window/audio layers compile and lower cleanly" {
+    provide { Live } {
+        let should_run = false
+        if should_run {
+            let cfg = WindowConfig { width: 320, height: 240, title: "Smoke" }
+            provide { Window.Live(cfg), Audio.Live } {
+                let cam = raylib.sys.Camera2D {
+                    offset: raylib.math.vec2_zero(),
+                    target: raylib.math.vec2_zero(),
+                    rotation: 0.0f32,
+                    zoom: 1.0f32,
+                }
+                draw { mut d =>
+                    d.clear(RAYWHITE)
+                    d.mode_2d(cam) { mut w =>
+                        w.circle(10, 10, 5.0f32, RED)
+                    }
+                    d.scissor_mode(0, 0, 100, 100) { mut s =>
+                        s.rectangle(0, 0, 50, 50, BLUE)
+                    }
+                    d.blend_mode(.Additive) { mut b =>
+                        b.fps(4, 4)
+                    }
+                }
+                if Raylib.load_render_texture(64, 64) is .Some(rt) {
+                    defer Raylib.unload_render_texture(move rt)
+                    texture_mode(mut rt) { mut td =>
+                        td.clear(BLANK)
+                    }
+                }
+                let _ = Window.should_close()
+                let _ = Audio.is_ready()
+            }
+        }
+        assert !should_run
+    }
+}

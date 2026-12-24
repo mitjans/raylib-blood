@@ -1,0 +1,79 @@
+Package {
+    name: "raylib"
+    version: "0.1.0"
+    ffi: Ffi {
+        symbols: ["*"]
+        common: Link {
+            c_sources: [
+                "native/raylib/rcore.c"
+                "native/raylib/rshapes.c"
+                "native/raylib/rtextures.c"
+                "native/raylib/rtext.c"
+                "native/raylib/rmodels.c"
+                "native/raylib/raudio.c"
+                "native/shim.c"
+                "native/abi_check.c"
+            ]
+            include_dirs: [
+                "native"
+                "native/raylib"
+                "native/raylib/external/glfw/include"
+            ]
+            c_flags: [
+                "-std=c99"
+                "-DPLATFORM_DESKTOP"
+                "-DGRAPHICS_API_OPENGL_33"
+                "-fno-strict-aliasing"
+                "-Wno-missing-braces"
+            ]
+        }
+        macos: Link {
+            c_sources: [
+                "native/raylib/rglfw_macos.m"
+            ]
+            c_flags: [
+                "-DGL_SILENCE_DEPRECATION"
+            ]
+            frameworks: [
+                "OpenGL"
+                "Cocoa"
+                "IOKit"
+                "CoreAudio"
+                "CoreVideo"
+                "QuartzCore"
+            ]
+        }
+        linux: Link {
+            c_sources: [
+                "native/raylib/rglfw.c"
+            ]
+            c_flags: [
+                "-D_DEFAULT_SOURCE"
+                "-D_GLFW_X11"
+                "-fPIC"
+            ]
+            libs: [
+                "GL"
+                "m"
+                "pthread"
+                "dl"
+                "rt"
+                "X11"
+            ]
+        }
+        windows: Link {
+            c_sources: [
+                "native/raylib/rglfw.c"
+            ]
+            c_flags: [
+                "-DUNICODE"
+            ]
+            libs: [
+                "opengl32"
+                "gdi32"
+                "winmm"
+                "shell32"
+            ]
+        }
+    }
+}

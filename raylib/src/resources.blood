@@ -1,0 +1,211 @@
+/// Leak-proof `linear struct` GPU/CPU/audio resource handles sealed to `namespace raylib`.
+namespace raylib
+
+/// CPU-side image handle; must be explicitly unloaded via `Raylib.unload_image(move img)`.
+pub linear struct Image {
+    priv raw: raylib.sys.Image
+}
+
+/// GPU-side 2D texture handle; must be explicitly unloaded via `Raylib.unload_texture(move tex)`.
+pub linear struct Texture2D {
+    priv raw: raylib.sys.Texture
+}
+
+/// Offscreen render target framebuffer; must be unloaded via `Raylib.unload_render_texture(move rt)`.
+pub linear struct RenderTexture2D {
+    priv raw: raylib.sys.RenderTexture
+}
+
+/// Owned GPU font handle; must be explicitly unloaded via `Raylib.unload_font(move font)`.
+pub linear struct Font {
+    priv raw: raylib.sys.Font
+}
+
+/// Borrowed non-owning reference to Raylib's built-in default font (never unloaded).
+@derive(Copy)
+pub struct DefaultFont {
+    priv raw: raylib.sys.Font
+}
+
+/// CPU-side PCM audio wave; must be explicitly unloaded via `Raylib.unload_wave(move wave)`.
+pub linear struct Wave {
+    priv raw: raylib.sys.Wave
+}
+
+/// Loaded audio sound effect; must be explicitly unloaded via `Audio.unload_sound(move sound)`.
+pub linear struct Sound {
+    priv raw: raylib.sys.Sound
+}
+
+/// Streaming music handle; must be explicitly unloaded via `Audio.unload_music(move music)`.
+pub linear struct Music {
+    priv raw: raylib.sys.Music
+}
+
+/// Custom PCM audio stream; must be explicitly unloaded via `Audio.unload_audio_stream(move stream)`.
+pub linear struct AudioStream {
+    priv raw: raylib.sys.AudioStream
+}
+
+// ---------------------------------------------------------------------------
+// Read-Only Metadata Accessors
+// ---------------------------------------------------------------------------
+
+/// Image width in pixels.
+pub fn Image.width(img: Image) -> i32 { img.raw.width }
+
+/// Image height in pixels.
+pub fn Image.height(img: Image) -> i32 { img.raw.height }
+
+/// Number of mipmap levels.
+pub fn Image.mipmaps(img: Image) -> i32 { img.raw.mipmaps }
+
+/// Raw Raylib `PixelFormat` code.
+pub fn Image.format_raw(img: Image) -> i32 { img.raw.format }
+
+/// Typed `PixelFormat` if recognized.
+pub fn Image.format(img: Image) -> Option<PixelFormat> { PixelFormat.from_c(img.raw.format) }
+
+/// OpenGL texture object id.
+pub fn Texture2D.id(tex: Texture2D) -> u32 { tex.raw.id }
+
+/// Texture width in pixels.
+pub fn Texture2D.width(tex: Texture2D) -> i32 { tex.raw.width }
+
+/// Texture height in pixels.
+pub fn Texture2D.height(tex: Texture2D) -> i32 { tex.raw.height }
+
+/// Number of mipmap levels.
+pub fn Texture2D.mipmaps(tex: Texture2D) -> i32 { tex.raw.mipmaps }
+
+/// Typed `PixelFormat` if recognized.
+pub fn Texture2D.format(tex: Texture2D) -> Option<PixelFormat> { PixelFormat.from_c(tex.raw.format) }
+
+/// OpenGL framebuffer object id.
+pub fn RenderTexture2D.id(rt: RenderTexture2D) -> u32 { rt.raw.id }
+
+/// Color attachment texture id.
+pub fn RenderTexture2D.texture_id(rt: RenderTexture2D) -> u32 { rt.raw.texture.id }
+
+/// Color attachment width in pixels.
+pub fn RenderTexture2D.width(rt: RenderTexture2D) -> i32 { rt.raw.texture.width }
+
+/// Color attachment height in pixels.
+pub fn RenderTexture2D.height(rt: RenderTexture2D) -> i32 { rt.raw.texture.height }
+
+/// Font base character height in pixels.
+pub fn Font.base_size(font: Font) -> i32 { font.raw.base_size }
+
+/// Number of glyphs loaded in the font.
+pub fn Font.glyph_count(font: Font) -> i32 { font.raw.glyph_count }
+
+/// Padding around glyph characters in the font atlas.
+pub fn Font.glyph_padding(font: Font) -> i32 { font.raw.glyph_padding }
+
+/// Default font base character height in pixels.
+pub fn DefaultFont.base_size(font: DefaultFont) -> i32 { font.raw.base_size }
+
+/// Number of glyphs in the built-in default font.
+pub fn DefaultFont.glyph_count(font: DefaultFont) -> i32 { font.raw.glyph_count }
+
+/// Total frame count of the wave.
+pub fn Wave.frame_count(wave: Wave) -> u32 { wave.raw.frame_count }
+
+/// Sample rate in Hz.
+pub fn Wave.sample_rate(wave: Wave) -> u32 { wave.raw.sample_rate }
+
+/// Bit depth per sample (8, 16, or 32).
+pub fn Wave.sample_size(wave: Wave) -> u32 { wave.raw.sample_size }
+
+/// Channel count (1 = mono, 2 = stereo).
+pub fn Wave.channels(wave: Wave) -> u32 { wave.raw.channels }
+
+/// Total frame count of the sound.
+pub fn Sound.frame_count(sound: Sound) -> u32 { sound.raw.frame_count }
+
+/// Sound sample rate in Hz.
+pub fn Sound.sample_rate(sound: Sound) -> u32 { sound.raw.stream.sample_rate }
+
+/// Sound sample bit depth.
+pub fn Sound.sample_size(sound: Sound) -> u32 { sound.raw.stream.sample_size }
+
+/// Sound channel count.
+pub fn Sound.channels(sound: Sound) -> u32 { sound.raw.stream.channels }
+
+/// Total frame count of the music stream.
+pub fn Music.frame_count(music: Music) -> u32 { music.raw.frame_count }
+
+/// Music sample rate in Hz.
+pub fn Music.sample_rate(music: Music) -> u32 { music.raw.stream.sample_rate }
+
+/// Music channel count.
+pub fn Music.channels(music: Music) -> u32 { music.raw.stream.channels }
+
+/// Whether the music stream is configured to loop.
+pub fn Music.is_looping(music: Music) -> bool { music.raw.looping }
+
+/// Enable or disable looping on the music stream.
+pub fn Music.set_looping(mut music: Music, looping: bool) { music.raw.looping = looping }
+
+/// Audio stream sample rate in Hz.
+pub fn AudioStream.sample_rate(stream: AudioStream) -> u32 { stream.raw.sample_rate }
+
+/// Audio stream sample bit depth.
+pub fn AudioStream.sample_size(stream: AudioStream) -> u32 { stream.raw.sample_size }
+
+/// Audio stream channel count.
+pub fn AudioStream.channels(stream: AudioStream) -> u32 { stream.raw.channels }
+
+// ---------------------------------------------------------------------------
+// Package-Private Constructors & Unpackers (sealed to `namespace raylib`)
+// ---------------------------------------------------------------------------
+
+priv fn make_image(raw: raylib.sys.Image) -> Image { Image { raw } }
+priv fn take_image(move img: Image) -> raylib.sys.Image {
+    let Image { raw } = img
+    raw
+}
+
+priv fn make_texture(raw: raylib.sys.Texture) -> Texture2D { Texture2D { raw } }
+priv fn take_texture(move tex: Texture2D) -> raylib.sys.Texture {
+    let Texture2D { raw } = tex
+    raw
+}
+
+priv fn make_render_texture(raw: raylib.sys.RenderTexture) -> RenderTexture2D { RenderTexture2D { raw } }
+priv fn take_render_texture(move rt: RenderTexture2D) -> raylib.sys.RenderTexture {
+    let RenderTexture2D { raw } = rt
+    raw
+}
+
+priv fn make_font(raw: raylib.sys.Font) -> Font { Font { raw } }
+priv fn take_font(move font: Font) -> raylib.sys.Font {
+    let Font { raw } = font
+    raw
+}
+
+priv fn make_default_font(raw: raylib.sys.Font) -> DefaultFont { DefaultFont { raw } }
+
+priv fn make_wave(raw: raylib.sys.Wave) -> Wave { Wave { raw } }
+priv fn take_wave(move wave: Wave) -> raylib.sys.Wave {
+    let Wave { raw } = wave
+    raw
+}
+
+priv fn make_sound(raw: raylib.sys.Sound) -> Sound { Sound { raw } }
+priv fn take_sound(move sound: Sound) -> raylib.sys.Sound {
+    let Sound { raw } = sound
+    raw
+}
+
+priv fn make_music(raw: raylib.sys.Music) -> Music { Music { raw } }
+priv fn take_music(move music: Music) -> raylib.sys.Music {
+    let Music { raw } = music
+    raw
+}
+
+priv fn make_audio_stream(raw: raylib.sys.AudioStream) -> AudioStream { AudioStream { raw } }
+priv fn take_audio_stream(move stream: AudioStream) -> raylib.sys.AudioStream {
+    let AudioStream { raw } = stream
+    raw
+}

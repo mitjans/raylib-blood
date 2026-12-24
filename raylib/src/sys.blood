@@ -1,0 +1,2572 @@
+// AUTO-GENERATED from tools/raylib_api_6_2.json by tools/gen_raylib.py.
+// Do not hand-edit; re-run `python3 tools/gen_raylib.py` to regenerate.
+// Target: Official Raylib 6.2.0 (Option 1: u64 raw pointer fields in @repr(C) structs).
+
+namespace raylib.sys
+
+// ---------------------------------------------------------------------------
+// Version & Math Constants
+// ---------------------------------------------------------------------------
+
+pub const RAYLIB_VERSION_MAJOR: i32 = 6
+pub const RAYLIB_VERSION_MINOR: i32 = 2
+pub const RAYLIB_VERSION_PATCH: i32 = 0
+pub const RAYLIB_VERSION: str = "6.2"
+pub const PI: f32 = 3.14159265358979311600
+pub const DEG2RAD: f32 = 0.01745329251994329547
+pub const RAD2DEG: f32 = 57.29577951308232286465
+
+// ---------------------------------------------------------------------------
+// Raylib 6.2 @repr(C) Structs (35 structs; raw C pointer fields use u64)
+// ---------------------------------------------------------------------------
+
+/// Vector2, 2 components
+@repr(C)
+@derive(Copy, Eq)
+pub struct Vector2 {
+    /// Vector x component
+    pub x: f32
+    /// Vector y component
+    pub y: f32
+}
+
+/// Vector3, 3 components
+@repr(C)
+@derive(Copy, Eq)
+pub struct Vector3 {
+    /// Vector x component
+    pub x: f32
+    /// Vector y component
+    pub y: f32
+    /// Vector z component
+    pub z: f32
+}
+
+/// Vector4, 4 components
+/// C typedef alias(es): Quaternion.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Vector4 {
+    /// Vector x component
+    pub x: f32
+    /// Vector y component
+    pub y: f32
+    /// Vector z component
+    pub z: f32
+    /// Vector w component
+    pub w: f32
+}
+
+/// Matrix, 4x4 components, column major, OpenGL style, right-handed
+@repr(C)
+@derive(Copy, Eq)
+pub struct Matrix {
+    /// Matrix first row (4 components)
+    pub m0: f32
+    /// Matrix first row (4 components)
+    pub m4: f32
+    /// Matrix first row (4 components)
+    pub m8: f32
+    /// Matrix first row (4 components)
+    pub m12: f32
+    /// Matrix second row (4 components)
+    pub m1: f32
+    /// Matrix second row (4 components)
+    pub m5: f32
+    /// Matrix second row (4 components)
+    pub m9: f32
+    /// Matrix second row (4 components)
+    pub m13: f32
+    /// Matrix third row (4 components)
+    pub m2: f32
+    /// Matrix third row (4 components)
+    pub m6: f32
+    /// Matrix third row (4 components)
+    pub m10: f32
+    /// Matrix third row (4 components)
+    pub m14: f32
+    /// Matrix fourth row (4 components)
+    pub m3: f32
+    /// Matrix fourth row (4 components)
+    pub m7: f32
+    /// Matrix fourth row (4 components)
+    pub m11: f32
+    /// Matrix fourth row (4 components)
+    pub m15: f32
+}
+
+/// Color, 4 components, R8G8B8A8 (32bit)
+@repr(C)
+@derive(Copy, Eq)
+pub struct Color {
+    /// Color red value
+    pub r: u8
+    /// Color green value
+    pub g: u8
+    /// Color blue value
+    pub b: u8
+    /// Color alpha value
+    pub a: u8
+}
+
+/// Rectangle, 4 components
+@repr(C)
+@derive(Copy, Eq)
+pub struct Rectangle {
+    /// Rectangle top-left corner position x
+    pub x: f32
+    /// Rectangle top-left corner position y
+    pub y: f32
+    /// Rectangle width
+    pub width: f32
+    /// Rectangle height
+    pub height: f32
+}
+
+/// Image, pixel data stored in CPU memory (RAM)
+@repr(C)
+@derive(Copy, Eq)
+pub struct Image {
+    /// C `void *` — Image raw data
+    pub data: u64
+    /// Image base width
+    pub width: i32
+    /// Image base height
+    pub height: i32
+    /// Mipmap levels, 1 by default
+    pub mipmaps: i32
+    /// Data format (PixelFormat type)
+    pub format: i32
+}
+
+/// Texture, tex data stored in GPU memory (VRAM)
+/// C typedef alias(es): Texture2D, TextureCubemap.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Texture {
+    /// OpenGL texture id
+    pub id: u32
+    /// Texture base width
+    pub width: i32
+    /// Texture base height
+    pub height: i32
+    /// Mipmap levels, 1 by default
+    pub mipmaps: i32
+    /// Data format (PixelFormat type)
+    pub format: i32
+}
+
+/// RenderTexture, fbo for texture rendering
+/// C typedef alias(es): RenderTexture2D.
+@repr(C)
+@derive(Copy, Eq)
+pub struct RenderTexture {
+    /// OpenGL framebuffer object id
+    pub id: u32
+    /// Color buffer attachment texture
+    pub texture: Texture
+    /// Depth buffer attachment texture
+    pub depth: Texture
+}
+
+/// NPatchInfo, n-patch layout info
+@repr(C)
+@derive(Copy, Eq)
+pub struct NPatchInfo {
+    /// Texture source rectangle
+    pub source: Rectangle
+    /// Left border offset
+    pub left: i32
+    /// Top border offset
+    pub top: i32
+    /// Right border offset
+    pub right: i32
+    /// Bottom border offset
+    pub bottom: i32
+    /// Layout of the n-patch: 3x3, 1x3 or 3x1
+    pub layout: i32
+}
+
+/// GlyphInfo, font characters glyphs info
+@repr(C)
+@derive(Copy, Eq)
+pub struct GlyphInfo {
+    /// Character value (Unicode)
+    pub value: i32
+    /// Character offset X when drawing
+    pub offset_x: i32
+    /// Character offset Y when drawing
+    pub offset_y: i32
+    /// Character advance position X
+    pub advance_x: i32
+    /// Character image data
+    pub image: Image
+}
+
+/// Font, font texture and GlyphInfo array data
+@repr(C)
+@derive(Copy, Eq)
+pub struct Font {
+    /// Base size (default chars height)
+    pub base_size: i32
+    /// Number of glyph characters
+    pub glyph_count: i32
+    /// Padding around the glyph characters
+    pub glyph_padding: i32
+    /// C `Texture2D` — Texture atlas containing the glyphs
+    pub texture: Texture
+    /// C `Rectangle *` — Rectangles in texture for the glyphs
+    pub recs: u64
+    /// C `GlyphInfo *` — Glyphs info data
+    pub glyphs: u64
+}
+
+/// Camera, defines position/orientation in 3d space
+/// C typedef alias(es): Camera.
+@repr(C)
+@derive(Copy, Eq)
+pub struct Camera3D {
+    /// Camera position
+    pub position: Vector3
+    /// Camera target it looks-at
+    pub target: Vector3
+    /// Camera up vector (rotation over its axis)
+    pub up: Vector3
+    /// Camera field-of-view aperture in Y (degrees) in perspective, used as near plane height in world units in orthographic
+    pub fovy: f32
+    /// Camera projection: CAMERA_PERSPECTIVE or CAMERA_ORTHOGRAPHIC
+    pub projection: i32
+}
+
+/// Camera2D, defines position/orientation in 2d space
+@repr(C)
+@derive(Copy, Eq)
+pub struct Camera2D {
+    /// Camera offset (screen space offset from window origin, unscaled by DPI, real pixel size)
+    pub offset: Vector2
+    /// Camera target (world space target point that is mapped to screen space offset)
+    pub target: Vector2
+    /// Camera rotation in degrees (pivots around target)
+    pub rotation: f32
+    /// Camera zoom (scaling around target), must not be set to 0, set to 1.0f for no scale
+    pub zoom: f32
+}
+
+/// Mesh, vertex data and vao/vbo
+@repr(C)
+@derive(Eq)
+pub struct Mesh {
+    /// Number of vertices stored in arrays
+    pub vertex_count: i32
+    /// Number of triangles stored (indexed or not)
+    pub triangle_count: i32
+    /// C `float *` — Vertex position (XYZ - 3 components per vertex) (shader-location = 0)
+    pub vertices: u64
+    /// C `float *` — Vertex texture coordinates (UV - 2 components per vertex) (shader-location = 1)
+    pub texcoords: u64
+    /// C `float *` — Vertex texture second coordinates (UV - 2 components per vertex) (shader-location = 5)
+    pub texcoords2: u64
+    /// C `float *` — Vertex normals (XYZ - 3 components per vertex) (shader-location = 2)
+    pub normals: u64
+    /// C `float *` — Vertex tangents (XYZW - 4 components per vertex) (shader-location = 4)
+    pub tangents: u64
+    /// C `unsigned char *` — Vertex colors (RGBA - 4 components per vertex) (shader-location = 3)
+    pub colors: u64
+    /// C `unsigned short *` — Vertex indices (in case vertex data comes indexed)
+    pub indices: u64
+    /// Number of bones (MAX: 256 bones)
+    pub bone_count: i32
+    /// C `unsigned char *` — Vertex bone indices, up to 4 bones influence by vertex (skinning) (shader-location = 6)
+    pub bone_indices: u64
+    /// C `float *` — Vertex bone weight, up to 4 bones influence by vertex (skinning) (shader-location = 7)
+    pub bone_weights: u64
+    /// C `float *` — Animated vertex positions (after bones transformations)
+    pub anim_vertices: u64
+    /// C `float *` — Animated normals (after bones transformations)
+    pub anim_normals: u64
+    /// OpenGL Vertex Array Object id
+    pub vao_id: u32
+    /// C `unsigned int *` — OpenGL Vertex Buffer Objects id (default vertex data)
+    pub vbo_id: u64
+}
+
+/// Shader
+@repr(C)
+@derive(Copy, Eq)
+pub struct Shader {
+    /// Shader program id
+    pub id: u32
+    /// C `int *` — Shader locations array (RL_MAX_SHADER_LOCATIONS)
+    pub locs: u64
+}
+
+/// MaterialMap
+@repr(C)
+@derive(Copy, Eq)
+pub struct MaterialMap {
+    /// C `Texture2D` — Material map texture
+    pub texture: Texture
+    /// Material map color
+    pub color: Color
+    /// Material map value
+    pub value: f32
+}
+
+/// Material, includes shader and maps
+@repr(C)
+@derive(Copy)
+pub struct Material {
+    /// Material shader
+    pub shader: Shader
+    /// C `MaterialMap *` — Material maps array (MAX_MATERIAL_MAPS)
+    pub maps: u64
+    /// Material generic parameters (if required)
+    pub params: [f32; 4]
+}
+
+/// Transform, vertex transformation data
+@repr(C)
+@derive(Copy, Eq)
+pub struct Transform {
+    /// Translation
+    pub translation: Vector3
+    /// C `Quaternion` — Rotation
+    pub rotation: Vector4
+    /// Scale
+    pub scale: Vector3
+}
+
+/// Bone, skeletal animation bone
+@repr(C)
+@derive(Copy)
+pub struct BoneInfo {
+    /// Bone name
+    pub name: [u8; 32]
+    /// Bone parent
+    pub parent: i32
+}
+
+/// Skeleton, animation bones hierarchy
+@repr(C)
+@derive(Copy, Eq)
+pub struct ModelSkeleton {
+    /// Number of bones
+    pub bone_count: u32
+    /// C `BoneInfo *` — Bones information (skeleton)
+    pub bones: u64
+    /// C `ModelAnimPose` (Transform *) — Bones base transformation (Transform[])
+    pub bind_pose: u64
+}
+
+/// Model, meshes, materials and animation data
+@repr(C)
+@derive(Eq)
+pub struct Model {
+    /// Local transform matrix
+    pub transform: Matrix
+    /// Number of meshes
+    pub mesh_count: i32
+    /// Number of materials
+    pub material_count: i32
+    /// C `Mesh *` — Meshes array
+    pub meshes: u64
+    /// C `Material *` — Materials array
+    pub materials: u64
+    /// C `int *` — Mesh material number
+    pub mesh_material: u64
+    /// Skeleton for animation
+    pub skeleton: ModelSkeleton
+    /// C `ModelAnimPose` (Transform *) — Current animation pose (Transform[])
+    pub current_pose: u64
+    /// C `Matrix *` — Bones animated transformation matrices
+    pub bone_matrices: u64
+}
+
+/// ModelAnimation, contains a full animation sequence
+@repr(C)
+@derive(Copy)
+pub struct ModelAnimation {
+    /// Animation name
+    pub name: [u8; 32]
+    /// Number of bones (per pose)
+    pub bone_count: u32
+    /// Number of animation key frames
+    pub keyframe_count: i32
+    /// C `ModelAnimPose *` — Animation sequence keyframe poses [keyframe][pose]
+    pub keyframe_poses: u64
+}
+
+/// Ray, ray for raycasting
+@repr(C)
+@derive(Copy, Eq)
+pub struct Ray {
+    /// Ray position (origin)
+    pub position: Vector3
+    /// Ray direction (normalized)
+    pub direction: Vector3
+}
+
+/// RayCollision, ray hit information
+@repr(C)
+@derive(Copy, Eq)
+pub struct RayCollision {
+    /// Did the ray hit something?
+    pub hit: bool
+    /// Distance to the nearest hit
+    pub distance: f32
+    /// Point of the nearest hit
+    pub point: Vector3
+    /// Surface normal of hit
+    pub normal: Vector3
+}
+
+/// BoundingBox
+@repr(C)
+@derive(Copy, Eq)
+pub struct BoundingBox {
+    /// Minimum vertex box-corner
+    pub min: Vector3
+    /// Maximum vertex box-corner
+    pub max: Vector3
+}
+
+/// Wave, audio wave data
+@repr(C)
+@derive(Copy, Eq)
+pub struct Wave {
+    /// Total number of frames (considering channels)
+    pub frame_count: u32
+    /// Frequency (samples per second)
+    pub sample_rate: u32
+    /// Bit depth (bits per sample): 8, 16, 32 (24 not supported)
+    pub sample_size: u32
+    /// Number of channels (1-mono, 2-stereo, ...)
+    pub channels: u32
+    /// C `void *` — Buffer data pointer
+    pub data: u64
+}
+
+/// AudioStream, custom audio stream
+@repr(C)
+@derive(Copy, Eq)
+pub struct AudioStream {
+    /// C `rAudioBuffer *` — Pointer to internal data used by the audio system
+    pub buffer: u64
+    /// C `rAudioProcessor *` — Pointer to internal data processor, useful for audio effects
+    pub processor: u64
+    /// Frequency (samples per second)
+    pub sample_rate: u32
+    /// Bit depth (bits per sample): 8, 16, 32 (24 not supported)
+    pub sample_size: u32
+    /// Number of channels (1-mono, 2-stereo, ...)
+    pub channels: u32
+}
+
+/// Sound
+@repr(C)
+@derive(Copy, Eq)
+pub struct Sound {
+    /// Audio stream
+    pub stream: AudioStream
+    /// Total number of frames (considering channels)
+    pub frame_count: u32
+}
+
+/// Music, audio stream, anything longer than ~10 seconds should be streamed
+@repr(C)
+@derive(Copy, Eq)
+pub struct Music {
+    /// Audio stream
+    pub stream: AudioStream
+    /// Total number of frames (considering channels)
+    pub frame_count: u32
+    /// Music looping enable
+    pub looping: bool
+    /// Type of music context (audio filetype)
+    pub ctx_type: i32
+    /// C `void *` — Audio context data, depends on type
+    pub ctx_data: u64
+}
+
+/// VrDeviceInfo, Head-Mounted-Display device parameters
+@repr(C)
+@derive(Copy)
+pub struct VrDeviceInfo {
+    /// Horizontal resolution in pixels
+    pub h_resolution: i32
+    /// Vertical resolution in pixels
+    pub v_resolution: i32
+    /// Horizontal size in meters
+    pub h_screen_size: f32
+    /// Vertical size in meters
+    pub v_screen_size: f32
+    /// Distance between eye and display in meters
+    pub eye_to_screen_distance: f32
+    /// Lens separation distance in meters
+    pub lens_separation_distance: f32
+    /// IPD (distance between pupils) in meters
+    pub interpupillary_distance: f32
+    /// Lens distortion constant parameters
+    pub lens_distortion_values: [f32; 4]
+    /// Chromatic aberration correction parameters
+    pub chroma_ab_correction: [f32; 4]
+}
+
+/// VrStereoConfig, VR stereo rendering configuration for simulator
+@repr(C)
+pub struct VrStereoConfig {
+    /// VR projection matrices (per eye)
+    pub projection: [Matrix; 2]
+    /// VR view offset matrices (per eye)
+    pub view_offset: [Matrix; 2]
+    /// VR left lens center
+    pub left_lens_center: [f32; 2]
+    /// VR right lens center
+    pub right_lens_center: [f32; 2]
+    /// VR left screen center
+    pub left_screen_center: [f32; 2]
+    /// VR right screen center
+    pub right_screen_center: [f32; 2]
+    /// VR distortion scale
+    pub scale: [f32; 2]
+    /// VR distortion scale in
+    pub scale_in: [f32; 2]
+}
+
+/// File path list
+@repr(C)
+@derive(Copy, Eq)
+pub struct FilePathList {
+    /// Filepaths entries count
+    pub count: u32
+    /// C `char **` — Filepaths entries
+    pub paths: u64
+}
+
+/// Automation event
+@repr(C)
+@derive(Copy)
+pub struct AutomationEvent {
+    /// Event frame
+    pub frame: u32
+    /// Event type (AutomationEventType)
+    pub event_type: u32
+    /// Event parameters (if required)
+    pub params: [i32; 4]
+}
+
+/// Automation event list
+@repr(C)
+@derive(Copy, Eq)
+pub struct AutomationEventList {
+    /// Events max entries (MAX_AUTOMATION_EVENTS)
+    pub capacity: u32
+    /// Events entries count
+    pub count: u32
+    /// C `AutomationEvent *` — Events entries
+    pub events: u64
+}
+
+// ---------------------------------------------------------------------------
+// Standard Raylib Color Constants (26 compound literals)
+// ---------------------------------------------------------------------------
+
+/// Light Gray
+pub const LIGHTGRAY: Color = Color { r: 200, g: 200, b: 200, a: 255 }
+/// Gray
+pub const GRAY: Color = Color { r: 130, g: 130, b: 130, a: 255 }
+/// Dark Gray
+pub const DARKGRAY: Color = Color { r: 80, g: 80, b: 80, a: 255 }
+/// Yellow
+pub const YELLOW: Color = Color { r: 253, g: 249, b: 0, a: 255 }
+/// Gold
+pub const GOLD: Color = Color { r: 255, g: 203, b: 0, a: 255 }
+/// Orange
+pub const ORANGE: Color = Color { r: 255, g: 161, b: 0, a: 255 }
+/// Pink
+pub const PINK: Color = Color { r: 255, g: 109, b: 194, a: 255 }
+/// Red
+pub const RED: Color = Color { r: 230, g: 41, b: 55, a: 255 }
+/// Maroon
+pub const MAROON: Color = Color { r: 190, g: 33, b: 55, a: 255 }
+/// Green
+pub const GREEN: Color = Color { r: 0, g: 228, b: 48, a: 255 }
+/// Lime
+pub const LIME: Color = Color { r: 0, g: 158, b: 47, a: 255 }
+/// Dark Green
+pub const DARKGREEN: Color = Color { r: 0, g: 117, b: 44, a: 255 }
+/// Sky Blue
+pub const SKYBLUE: Color = Color { r: 102, g: 191, b: 255, a: 255 }
+/// Blue
+pub const BLUE: Color = Color { r: 0, g: 121, b: 241, a: 255 }
+/// Dark Blue
+pub const DARKBLUE: Color = Color { r: 0, g: 82, b: 172, a: 255 }
+/// Purple
+pub const PURPLE: Color = Color { r: 200, g: 122, b: 255, a: 255 }
+/// Violet
+pub const VIOLET: Color = Color { r: 135, g: 60, b: 190, a: 255 }
+/// Dark Purple
+pub const DARKPURPLE: Color = Color { r: 112, g: 31, b: 126, a: 255 }
+/// Beige
+pub const BEIGE: Color = Color { r: 211, g: 176, b: 131, a: 255 }
+/// Brown
+pub const BROWN: Color = Color { r: 127, g: 106, b: 79, a: 255 }
+/// Dark Brown
+pub const DARKBROWN: Color = Color { r: 76, g: 63, b: 47, a: 255 }
+/// White
+pub const WHITE: Color = Color { r: 255, g: 255, b: 255, a: 255 }
+/// Black
+pub const BLACK: Color = Color { r: 0, g: 0, b: 0, a: 255 }
+/// Blank (Transparent)
+pub const BLANK: Color = Color { r: 0, g: 0, b: 0, a: 0 }
+/// Magenta
+pub const MAGENTA: Color = Color { r: 255, g: 0, b: 255, a: 255 }
+/// My own White (raylib logo)
+pub const RAYWHITE: Color = Color { r: 245, g: 245, b: 245, a: 255 }
+
+// ---------------------------------------------------------------------------
+// Raylib 6.2 Enum Constants (21 enums; ConfigFlags & Gesture are u32)
+// ---------------------------------------------------------------------------
+
+// ConfigFlags: System/Window config flags
+/// Set to try enabling V-Sync on GPU
+pub const FLAG_VSYNC_HINT: u32 = 0x00000040
+/// Set to run program in fullscreen
+pub const FLAG_FULLSCREEN_MODE: u32 = 0x00000002
+/// Set to allow resizable window
+pub const FLAG_WINDOW_RESIZABLE: u32 = 0x00000004
+/// Set to disable window decoration (frame and buttons)
+pub const FLAG_WINDOW_UNDECORATED: u32 = 0x00000008
+/// Set to hide window
+pub const FLAG_WINDOW_HIDDEN: u32 = 0x00000080
+/// Set to minimize window (iconify)
+pub const FLAG_WINDOW_MINIMIZED: u32 = 0x00000200
+/// Set to maximize window (expanded to monitor)
+pub const FLAG_WINDOW_MAXIMIZED: u32 = 0x00000400
+/// Set to window non focused
+pub const FLAG_WINDOW_UNFOCUSED: u32 = 0x00000800
+/// Set to window always on top
+pub const FLAG_WINDOW_TOPMOST: u32 = 0x00001000
+/// Set to allow windows running while minimized
+pub const FLAG_WINDOW_ALWAYS_RUN: u32 = 0x00000100
+/// Set to allow transparent framebuffer
+pub const FLAG_WINDOW_TRANSPARENT: u32 = 0x00000010
+/// Set to support HighDPI
+pub const FLAG_WINDOW_HIGHDPI: u32 = 0x00002000
+/// Set to support mouse passthrough, only supported when FLAG_WINDOW_UNDECORATED
+pub const FLAG_WINDOW_MOUSE_PASSTHROUGH: u32 = 0x00004000
+/// Set to run program in borderless windowed mode
+pub const FLAG_BORDERLESS_WINDOWED_MODE: u32 = 0x00008000
+/// Set to try enabling MSAA 4X
+pub const FLAG_MSAA_4X_HINT: u32 = 0x00000020
+/// Set to try enabling interlaced video format (for V3D)
+pub const FLAG_INTERLACED_HINT: u32 = 0x00010000
+
+// TraceLogLevel: Trace log level
+/// Display all logs
+pub const LOG_ALL: i32 = 0
+/// Trace logging, intended for internal use only
+pub const LOG_TRACE: i32 = 1
+/// Debug logging, used for internal debugging, it should be disabled on release builds
+pub const LOG_DEBUG: i32 = 2
+/// Info logging, used for program execution info
+pub const LOG_INFO: i32 = 3
+/// Warning logging, used on recoverable failures
+pub const LOG_WARNING: i32 = 4
+/// Error logging, used on unrecoverable failures
+pub const LOG_ERROR: i32 = 5
+/// Fatal logging, used to abort program: exit(EXIT_FAILURE)
+pub const LOG_FATAL: i32 = 6
+/// Disable logging
+pub const LOG_NONE: i32 = 7
+
+// KeyboardKey: Keyboard keys (US keyboard layout)
+/// Key: NULL, used for no key pressed
+pub const KEY_NULL: i32 = 0
+/// Key: '
+pub const KEY_APOSTROPHE: i32 = 39
+/// Key: ,
+pub const KEY_COMMA: i32 = 44
+/// Key: -
+pub const KEY_MINUS: i32 = 45
+/// Key: .
+pub const KEY_PERIOD: i32 = 46
+/// Key: /
+pub const KEY_SLASH: i32 = 47
+/// Key: 0
+pub const KEY_ZERO: i32 = 48
+/// Key: 1
+pub const KEY_ONE: i32 = 49
+/// Key: 2
+pub const KEY_TWO: i32 = 50
+/// Key: 3
+pub const KEY_THREE: i32 = 51
+/// Key: 4
+pub const KEY_FOUR: i32 = 52
+/// Key: 5
+pub const KEY_FIVE: i32 = 53
+/// Key: 6
+pub const KEY_SIX: i32 = 54
+/// Key: 7
+pub const KEY_SEVEN: i32 = 55
+/// Key: 8
+pub const KEY_EIGHT: i32 = 56
+/// Key: 9
+pub const KEY_NINE: i32 = 57
+/// Key: ;
+pub const KEY_SEMICOLON: i32 = 59
+/// Key: =
+pub const KEY_EQUAL: i32 = 61
+/// Key: A | a
+pub const KEY_A: i32 = 65
+/// Key: B | b
+pub const KEY_B: i32 = 66
+/// Key: C | c
+pub const KEY_C: i32 = 67
+/// Key: D | d
+pub const KEY_D: i32 = 68
+/// Key: E | e
+pub const KEY_E: i32 = 69
+/// Key: F | f
+pub const KEY_F: i32 = 70
+/// Key: G | g
+pub const KEY_G: i32 = 71
+/// Key: H | h
+pub const KEY_H: i32 = 72
+/// Key: I | i
+pub const KEY_I: i32 = 73
+/// Key: J | j
+pub const KEY_J: i32 = 74
+/// Key: K | k
+pub const KEY_K: i32 = 75
+/// Key: L | l
+pub const KEY_L: i32 = 76
+/// Key: M | m
+pub const KEY_M: i32 = 77
+/// Key: N | n
+pub const KEY_N: i32 = 78
+/// Key: O | o
+pub const KEY_O: i32 = 79
+/// Key: P | p
+pub const KEY_P: i32 = 80
+/// Key: Q | q
+pub const KEY_Q: i32 = 81
+/// Key: R | r
+pub const KEY_R: i32 = 82
+/// Key: S | s
+pub const KEY_S: i32 = 83
+/// Key: T | t
+pub const KEY_T: i32 = 84
+/// Key: U | u
+pub const KEY_U: i32 = 85
+/// Key: V | v
+pub const KEY_V: i32 = 86
+/// Key: W | w
+pub const KEY_W: i32 = 87
+/// Key: X | x
+pub const KEY_X: i32 = 88
+/// Key: Y | y
+pub const KEY_Y: i32 = 89
+/// Key: Z | z
+pub const KEY_Z: i32 = 90
+/// Key: [
+pub const KEY_LEFT_BRACKET: i32 = 91
+/// Key: '\'
+pub const KEY_BACKSLASH: i32 = 92
+/// Key: ]
+pub const KEY_RIGHT_BRACKET: i32 = 93
+/// Key: `
+pub const KEY_GRAVE: i32 = 96
+/// Key: Space
+pub const KEY_SPACE: i32 = 32
+/// Key: Esc
+pub const KEY_ESCAPE: i32 = 256
+/// Key: Enter
+pub const KEY_ENTER: i32 = 257
+/// Key: Tab
+pub const KEY_TAB: i32 = 258
+/// Key: Backspace
+pub const KEY_BACKSPACE: i32 = 259
+/// Key: Ins
+pub const KEY_INSERT: i32 = 260
+/// Key: Del
+pub const KEY_DELETE: i32 = 261
+/// Key: Cursor right
+pub const KEY_RIGHT: i32 = 262
+/// Key: Cursor left
+pub const KEY_LEFT: i32 = 263
+/// Key: Cursor down
+pub const KEY_DOWN: i32 = 264
+/// Key: Cursor up
+pub const KEY_UP: i32 = 265
+/// Key: Page up
+pub const KEY_PAGE_UP: i32 = 266
+/// Key: Page down
+pub const KEY_PAGE_DOWN: i32 = 267
+/// Key: Home
+pub const KEY_HOME: i32 = 268
+/// Key: End
+pub const KEY_END: i32 = 269
+/// Key: Caps lock
+pub const KEY_CAPS_LOCK: i32 = 280
+/// Key: Scroll down
+pub const KEY_SCROLL_LOCK: i32 = 281
+/// Key: Num lock
+pub const KEY_NUM_LOCK: i32 = 282
+/// Key: Print screen
+pub const KEY_PRINT_SCREEN: i32 = 283
+/// Key: Pause
+pub const KEY_PAUSE: i32 = 284
+/// Key: F1
+pub const KEY_F1: i32 = 290
+/// Key: F2
+pub const KEY_F2: i32 = 291
+/// Key: F3
+pub const KEY_F3: i32 = 292
+/// Key: F4
+pub const KEY_F4: i32 = 293
+/// Key: F5
+pub const KEY_F5: i32 = 294
+/// Key: F6
+pub const KEY_F6: i32 = 295
+/// Key: F7
+pub const KEY_F7: i32 = 296
+/// Key: F8
+pub const KEY_F8: i32 = 297
+/// Key: F9
+pub const KEY_F9: i32 = 298
+/// Key: F10
+pub const KEY_F10: i32 = 299
+/// Key: F11
+pub const KEY_F11: i32 = 300
+/// Key: F12
+pub const KEY_F12: i32 = 301
+/// Key: Shift left
+pub const KEY_LEFT_SHIFT: i32 = 340
+/// Key: Control left
+pub const KEY_LEFT_CONTROL: i32 = 341
+/// Key: Alt left
+pub const KEY_LEFT_ALT: i32 = 342
+/// Key: Super left
+pub const KEY_LEFT_SUPER: i32 = 343
+/// Key: Shift right
+pub const KEY_RIGHT_SHIFT: i32 = 344
+/// Key: Control right
+pub const KEY_RIGHT_CONTROL: i32 = 345
+/// Key: Alt right
+pub const KEY_RIGHT_ALT: i32 = 346
+/// Key: Super right
+pub const KEY_RIGHT_SUPER: i32 = 347
+/// Key: KB menu
+pub const KEY_KB_MENU: i32 = 348
+/// Key: Keypad 0
+pub const KEY_KP_0: i32 = 320
+/// Key: Keypad 1
+pub const KEY_KP_1: i32 = 321
+/// Key: Keypad 2
+pub const KEY_KP_2: i32 = 322
+/// Key: Keypad 3
+pub const KEY_KP_3: i32 = 323
+/// Key: Keypad 4
+pub const KEY_KP_4: i32 = 324
+/// Key: Keypad 5
+pub const KEY_KP_5: i32 = 325
+/// Key: Keypad 6
+pub const KEY_KP_6: i32 = 326
+/// Key: Keypad 7
+pub const KEY_KP_7: i32 = 327
+/// Key: Keypad 8
+pub const KEY_KP_8: i32 = 328
+/// Key: Keypad 9
+pub const KEY_KP_9: i32 = 329
+/// Key: Keypad .
+pub const KEY_KP_DECIMAL: i32 = 330
+/// Key: Keypad /
+pub const KEY_KP_DIVIDE: i32 = 331
+/// Key: Keypad *
+pub const KEY_KP_MULTIPLY: i32 = 332
+/// Key: Keypad -
+pub const KEY_KP_SUBTRACT: i32 = 333
+/// Key: Keypad +
+pub const KEY_KP_ADD: i32 = 334
+/// Key: Keypad Enter
+pub const KEY_KP_ENTER: i32 = 335
+/// Key: Keypad =
+pub const KEY_KP_EQUAL: i32 = 336
+/// Key: Android back button
+pub const KEY_BACK: i32 = 4
+/// Key: Android menu button
+pub const KEY_MENU: i32 = 5
+/// Key: Android volume up button
+pub const KEY_VOLUME_UP: i32 = 24
+/// Key: Android volume down button
+pub const KEY_VOLUME_DOWN: i32 = 25
+
+// MouseButton: Mouse buttons
+/// Mouse button left
+pub const MOUSE_BUTTON_LEFT: i32 = 0
+/// Mouse button right
+pub const MOUSE_BUTTON_RIGHT: i32 = 1
+/// Mouse button middle (pressed wheel)
+pub const MOUSE_BUTTON_MIDDLE: i32 = 2
+/// Mouse button side (advanced mouse device)
+pub const MOUSE_BUTTON_SIDE: i32 = 3
+/// Mouse button extra (advanced mouse device)
+pub const MOUSE_BUTTON_EXTRA: i32 = 4
+/// Mouse button forward (advanced mouse device)
+pub const MOUSE_BUTTON_FORWARD: i32 = 5
+/// Mouse button back (advanced mouse device)
+pub const MOUSE_BUTTON_BACK: i32 = 6
+
+// MouseCursor: Mouse cursor
+/// Default pointer shape
+pub const MOUSE_CURSOR_DEFAULT: i32 = 0
+/// Arrow shape
+pub const MOUSE_CURSOR_ARROW: i32 = 1
+/// Text writing cursor shape
+pub const MOUSE_CURSOR_IBEAM: i32 = 2
+/// Cross shape
+pub const MOUSE_CURSOR_CROSSHAIR: i32 = 3
+/// Pointing hand cursor
+pub const MOUSE_CURSOR_POINTING_HAND: i32 = 4
+/// Horizontal resize/move arrow shape
+pub const MOUSE_CURSOR_RESIZE_EW: i32 = 5
+/// Vertical resize/move arrow shape
+pub const MOUSE_CURSOR_RESIZE_NS: i32 = 6
+/// Top-left to bottom-right diagonal resize/move arrow shape
+pub const MOUSE_CURSOR_RESIZE_NWSE: i32 = 7
+/// The top-right to bottom-left diagonal resize/move arrow shape
+pub const MOUSE_CURSOR_RESIZE_NESW: i32 = 8
+/// The omnidirectional resize/move cursor shape
+pub const MOUSE_CURSOR_RESIZE_ALL: i32 = 9
+/// The operation-not-allowed shape
+pub const MOUSE_CURSOR_NOT_ALLOWED: i32 = 10
+
+// GamepadButton: Gamepad buttons
+/// Unknown button, for error checking
+pub const GAMEPAD_BUTTON_UNKNOWN: i32 = 0
+/// Gamepad left DPAD up button
+pub const GAMEPAD_BUTTON_LEFT_FACE_UP: i32 = 1
+/// Gamepad left DPAD right button
+pub const GAMEPAD_BUTTON_LEFT_FACE_RIGHT: i32 = 2
+/// Gamepad left DPAD down button
+pub const GAMEPAD_BUTTON_LEFT_FACE_DOWN: i32 = 3
+/// Gamepad left DPAD left button
+pub const GAMEPAD_BUTTON_LEFT_FACE_LEFT: i32 = 4
+/// Gamepad right button up (i.e. PS3: Triangle, Xbox: Y)
+pub const GAMEPAD_BUTTON_RIGHT_FACE_UP: i32 = 5
+/// Gamepad right button right (i.e. PS3: Circle, Xbox: B)
+pub const GAMEPAD_BUTTON_RIGHT_FACE_RIGHT: i32 = 6
+/// Gamepad right button down (i.e. PS3: Cross, Xbox: A)
+pub const GAMEPAD_BUTTON_RIGHT_FACE_DOWN: i32 = 7
+/// Gamepad right button left (i.e. PS3: Square, Xbox: X)
+pub const GAMEPAD_BUTTON_RIGHT_FACE_LEFT: i32 = 8
+/// Gamepad top/back trigger left (first), it could be a trailing button
+pub const GAMEPAD_BUTTON_LEFT_TRIGGER_1: i32 = 9
+/// Gamepad top/back trigger left (second), it could be a trailing button
+pub const GAMEPAD_BUTTON_LEFT_TRIGGER_2: i32 = 10
+/// Gamepad top/back trigger right (first), it could be a trailing button
+pub const GAMEPAD_BUTTON_RIGHT_TRIGGER_1: i32 = 11
+/// Gamepad top/back trigger right (second), it could be a trailing button
+pub const GAMEPAD_BUTTON_RIGHT_TRIGGER_2: i32 = 12
+/// Gamepad center buttons, left one (i.e. PS3: Select)
+pub const GAMEPAD_BUTTON_MIDDLE_LEFT: i32 = 13
+/// Gamepad center buttons, middle one (i.e. PS3: PS, Xbox: XBOX)
+pub const GAMEPAD_BUTTON_MIDDLE: i32 = 14
+/// Gamepad center buttons, right one (i.e. PS3: Start)
+pub const GAMEPAD_BUTTON_MIDDLE_RIGHT: i32 = 15
+/// Gamepad joystick pressed button left
+pub const GAMEPAD_BUTTON_LEFT_THUMB: i32 = 16
+/// Gamepad joystick pressed button right
+pub const GAMEPAD_BUTTON_RIGHT_THUMB: i32 = 17
+
+// GamepadAxis: Gamepad axes
+/// Gamepad left stick X axis
+pub const GAMEPAD_AXIS_LEFT_X: i32 = 0
+/// Gamepad left stick Y axis
+pub const GAMEPAD_AXIS_LEFT_Y: i32 = 1
+/// Gamepad right stick X axis
+pub const GAMEPAD_AXIS_RIGHT_X: i32 = 2
+/// Gamepad right stick Y axis
+pub const GAMEPAD_AXIS_RIGHT_Y: i32 = 3
+/// Gamepad back trigger left, pressure level: [1..-1]
+pub const GAMEPAD_AXIS_LEFT_TRIGGER: i32 = 4
+/// Gamepad back trigger right, pressure level: [1..-1]
+pub const GAMEPAD_AXIS_RIGHT_TRIGGER: i32 = 5
+
+// MaterialMapIndex: Material map index
+/// Albedo material (same as: MATERIAL_MAP_DIFFUSE)
+pub const MATERIAL_MAP_ALBEDO: i32 = 0
+/// Metalness material (same as: MATERIAL_MAP_SPECULAR)
+pub const MATERIAL_MAP_METALNESS: i32 = 1
+/// Normal material
+pub const MATERIAL_MAP_NORMAL: i32 = 2
+/// Roughness material
+pub const MATERIAL_MAP_ROUGHNESS: i32 = 3
+/// Ambient occlusion material
+pub const MATERIAL_MAP_OCCLUSION: i32 = 4
+/// Emission material
+pub const MATERIAL_MAP_EMISSION: i32 = 5
+/// Heightmap material
+pub const MATERIAL_MAP_HEIGHT: i32 = 6
+/// Cubemap material (NOTE: Uses GL_TEXTURE_CUBE_MAP)
+pub const MATERIAL_MAP_CUBEMAP: i32 = 7
+/// Irradiance material (NOTE: Uses GL_TEXTURE_CUBE_MAP)
+pub const MATERIAL_MAP_IRRADIANCE: i32 = 8
+/// Prefilter material (NOTE: Uses GL_TEXTURE_CUBE_MAP)
+pub const MATERIAL_MAP_PREFILTER: i32 = 9
+/// Brdf material
+pub const MATERIAL_MAP_BRDF: i32 = 10
+
+// ShaderLocationIndex: Shader location index
+/// Shader location: vertex attribute: position
+pub const SHADER_LOC_VERTEX_POSITION: i32 = 0
+/// Shader location: vertex attribute: texcoord01
+pub const SHADER_LOC_VERTEX_TEXCOORD01: i32 = 1
+/// Shader location: vertex attribute: texcoord02
+pub const SHADER_LOC_VERTEX_TEXCOORD02: i32 = 2
+/// Shader location: vertex attribute: normal
+pub const SHADER_LOC_VERTEX_NORMAL: i32 = 3
+/// Shader location: vertex attribute: tangent
+pub const SHADER_LOC_VERTEX_TANGENT: i32 = 4
+/// Shader location: vertex attribute: color
+pub const SHADER_LOC_VERTEX_COLOR: i32 = 5
+/// Shader location: matrix uniform: model-view-projection
+pub const SHADER_LOC_MATRIX_MVP: i32 = 6
+/// Shader location: matrix uniform: view (camera transform)
+pub const SHADER_LOC_MATRIX_VIEW: i32 = 7
+/// Shader location: matrix uniform: projection
+pub const SHADER_LOC_MATRIX_PROJECTION: i32 = 8
+/// Shader location: matrix uniform: model (transform)
+pub const SHADER_LOC_MATRIX_MODEL: i32 = 9
+/// Shader location: matrix uniform: normal
+pub const SHADER_LOC_MATRIX_NORMAL: i32 = 10
+/// Shader location: vector uniform: view
+pub const SHADER_LOC_VECTOR_VIEW: i32 = 11
+/// Shader location: vector uniform: diffuse color
+pub const SHADER_LOC_COLOR_DIFFUSE: i32 = 12
+/// Shader location: vector uniform: specular color
+pub const SHADER_LOC_COLOR_SPECULAR: i32 = 13
+/// Shader location: vector uniform: ambient color
+pub const SHADER_LOC_COLOR_AMBIENT: i32 = 14
+/// Shader location: sampler2d texture: albedo (same as: SHADER_LOC_MAP_DIFFUSE)
+pub const SHADER_LOC_MAP_ALBEDO: i32 = 15
+/// Shader location: sampler2d texture: metalness (same as: SHADER_LOC_MAP_SPECULAR)
+pub const SHADER_LOC_MAP_METALNESS: i32 = 16
+/// Shader location: sampler2d texture: normal
+pub const SHADER_LOC_MAP_NORMAL: i32 = 17
+/// Shader location: sampler2d texture: roughness
+pub const SHADER_LOC_MAP_ROUGHNESS: i32 = 18
+/// Shader location: sampler2d texture: occlusion
+pub const SHADER_LOC_MAP_OCCLUSION: i32 = 19
+/// Shader location: sampler2d texture: emission
+pub const SHADER_LOC_MAP_EMISSION: i32 = 20
+/// Shader location: sampler2d texture: heightmap
+pub const SHADER_LOC_MAP_HEIGHT: i32 = 21
+/// Shader location: samplerCube texture: cubemap
+pub const SHADER_LOC_MAP_CUBEMAP: i32 = 22
+/// Shader location: samplerCube texture: irradiance
+pub const SHADER_LOC_MAP_IRRADIANCE: i32 = 23
+/// Shader location: samplerCube texture: prefilter
+pub const SHADER_LOC_MAP_PREFILTER: i32 = 24
+/// Shader location: sampler2d texture: brdf
+pub const SHADER_LOC_MAP_BRDF: i32 = 25
+/// Shader location: vertex attribute: bone indices
+pub const SHADER_LOC_VERTEX_BONEIDS: i32 = 26
+/// Shader location: vertex attribute: bone weights
+pub const SHADER_LOC_VERTEX_BONEWEIGHTS: i32 = 27
+/// Shader location: matrix attribute: bone transforms (animation)
+pub const SHADER_LOC_MATRIX_BONETRANSFORMS: i32 = 28
+/// Shader location: vertex attribute: instance transforms
+pub const SHADER_LOC_VERTEX_INSTANCETRANSFORM: i32 = 29
+
+// ShaderUniformDataType: Shader uniform data type
+/// Shader uniform type: float
+pub const SHADER_UNIFORM_FLOAT: i32 = 0
+/// Shader uniform type: vec2 (2 float)
+pub const SHADER_UNIFORM_VEC2: i32 = 1
+/// Shader uniform type: vec3 (3 float)
+pub const SHADER_UNIFORM_VEC3: i32 = 2
+/// Shader uniform type: vec4 (4 float)
+pub const SHADER_UNIFORM_VEC4: i32 = 3
+/// Shader uniform type: int
+pub const SHADER_UNIFORM_INT: i32 = 4
+/// Shader uniform type: ivec2 (2 int)
+pub const SHADER_UNIFORM_IVEC2: i32 = 5
+/// Shader uniform type: ivec3 (3 int)
+pub const SHADER_UNIFORM_IVEC3: i32 = 6
+/// Shader uniform type: ivec4 (4 int)
+pub const SHADER_UNIFORM_IVEC4: i32 = 7
+/// Shader uniform type: unsigned int
+pub const SHADER_UNIFORM_UINT: i32 = 8
+/// Shader uniform type: uivec2 (2 unsigned int)
+pub const SHADER_UNIFORM_UIVEC2: i32 = 9
+/// Shader uniform type: uivec3 (3 unsigned int)
+pub const SHADER_UNIFORM_UIVEC3: i32 = 10
+/// Shader uniform type: uivec4 (4 unsigned int)
+pub const SHADER_UNIFORM_UIVEC4: i32 = 11
+/// Shader uniform type: sampler2d
+pub const SHADER_UNIFORM_SAMPLER2D: i32 = 12
+
+// ShaderAttributeDataType: Shader attribute data types
+/// Shader attribute type: float
+pub const SHADER_ATTRIB_FLOAT: i32 = 0
+/// Shader attribute type: vec2 (2 float)
+pub const SHADER_ATTRIB_VEC2: i32 = 1
+/// Shader attribute type: vec3 (3 float)
+pub const SHADER_ATTRIB_VEC3: i32 = 2
+/// Shader attribute type: vec4 (4 float)
+pub const SHADER_ATTRIB_VEC4: i32 = 3
+
+// PixelFormat: Pixel formats
+/// 8 bit per pixel (no alpha)
+pub const PIXELFORMAT_UNCOMPRESSED_GRAYSCALE: i32 = 1
+/// 8*2 bpp (2 channels)
+pub const PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA: i32 = 2
+/// 16 bpp
+pub const PIXELFORMAT_UNCOMPRESSED_R5G6B5: i32 = 3
+/// 24 bpp
+pub const PIXELFORMAT_UNCOMPRESSED_R8G8B8: i32 = 4
+/// 16 bpp (1 bit alpha)
+pub const PIXELFORMAT_UNCOMPRESSED_R5G5B5A1: i32 = 5
+/// 16 bpp (4 bit alpha)
+pub const PIXELFORMAT_UNCOMPRESSED_R4G4B4A4: i32 = 6
+/// 32 bpp
+pub const PIXELFORMAT_UNCOMPRESSED_R8G8B8A8: i32 = 7
+/// 32 bpp (1 channel - float)
+pub const PIXELFORMAT_UNCOMPRESSED_R32: i32 = 8
+/// 32*3 bpp (3 channels - float)
+pub const PIXELFORMAT_UNCOMPRESSED_R32G32B32: i32 = 9
+/// 32*4 bpp (4 channels - float)
+pub const PIXELFORMAT_UNCOMPRESSED_R32G32B32A32: i32 = 10
+/// 16 bpp (1 channel - half float)
+pub const PIXELFORMAT_UNCOMPRESSED_R16: i32 = 11
+/// 16*3 bpp (3 channels - half float)
+pub const PIXELFORMAT_UNCOMPRESSED_R16G16B16: i32 = 12
+/// 16*4 bpp (4 channels - half float)
+pub const PIXELFORMAT_UNCOMPRESSED_R16G16B16A16: i32 = 13
+/// 4 bpp (no alpha)
+pub const PIXELFORMAT_COMPRESSED_DXT1_RGB: i32 = 14
+/// 4 bpp (1 bit alpha)
+pub const PIXELFORMAT_COMPRESSED_DXT1_RGBA: i32 = 15
+/// 8 bpp
+pub const PIXELFORMAT_COMPRESSED_DXT3_RGBA: i32 = 16
+/// 8 bpp
+pub const PIXELFORMAT_COMPRESSED_DXT5_RGBA: i32 = 17
+/// 4 bpp
+pub const PIXELFORMAT_COMPRESSED_ETC1_RGB: i32 = 18
+/// 4 bpp
+pub const PIXELFORMAT_COMPRESSED_ETC2_RGB: i32 = 19
+/// 8 bpp
+pub const PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA: i32 = 20
+/// 4 bpp
+pub const PIXELFORMAT_COMPRESSED_PVRT_RGB: i32 = 21
+/// 4 bpp
+pub const PIXELFORMAT_COMPRESSED_PVRT_RGBA: i32 = 22
+/// 8 bpp
+pub const PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA: i32 = 23
+/// 2 bpp
+pub const PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA: i32 = 24
+
+// TextureFilter: Texture parameters: filter mode
+/// No filter, pixel approximation
+pub const TEXTURE_FILTER_POINT: i32 = 0
+/// Linear filtering
+pub const TEXTURE_FILTER_BILINEAR: i32 = 1
+/// Trilinear filtering (linear with mipmaps)
+pub const TEXTURE_FILTER_TRILINEAR: i32 = 2
+/// Anisotropic filtering 4x
+pub const TEXTURE_FILTER_ANISOTROPIC_4X: i32 = 3
+/// Anisotropic filtering 8x
+pub const TEXTURE_FILTER_ANISOTROPIC_8X: i32 = 4
+/// Anisotropic filtering 16x
+pub const TEXTURE_FILTER_ANISOTROPIC_16X: i32 = 5
+
+// TextureWrap: Texture parameters: wrap mode
+/// Repeats texture in tiled mode
+pub const TEXTURE_WRAP_REPEAT: i32 = 0
+/// Clamps texture to edge pixel in tiled mode
+pub const TEXTURE_WRAP_CLAMP: i32 = 1
+/// Mirrors and repeats the texture in tiled mode
+pub const TEXTURE_WRAP_MIRROR_REPEAT: i32 = 2
+/// Mirrors and clamps to border the texture in tiled mode
+pub const TEXTURE_WRAP_MIRROR_CLAMP: i32 = 3
+
+// CubemapLayout: Cubemap layouts
+/// Automatically detect layout type
+pub const CUBEMAP_LAYOUT_AUTO_DETECT: i32 = 0
+/// Layout is defined by a vertical line with faces
+pub const CUBEMAP_LAYOUT_LINE_VERTICAL: i32 = 1
+/// Layout is defined by a horizontal line with faces
+pub const CUBEMAP_LAYOUT_LINE_HORIZONTAL: i32 = 2
+/// Layout is defined by a 3x4 cross with cubemap faces
+pub const CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR: i32 = 3
+/// Layout is defined by a 4x3 cross with cubemap faces
+pub const CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE: i32 = 4
+
+// FontType: Font type, defines generation method
+/// Default font generation, anti-aliased
+pub const FONT_DEFAULT: i32 = 0
+/// Bitmap font generation, no anti-aliasing
+pub const FONT_BITMAP: i32 = 1
+/// SDF font generation, requires external shader
+pub const FONT_SDF: i32 = 2
+
+// BlendMode: Color blending modes (pre-defined)
+/// Blend textures considering alpha (default)
+pub const BLEND_ALPHA: i32 = 0
+/// Blend textures adding colors
+pub const BLEND_ADDITIVE: i32 = 1
+/// Blend textures multiplying colors
+pub const BLEND_MULTIPLIED: i32 = 2
+/// Blend textures adding colors (alternative)
+pub const BLEND_ADD_COLORS: i32 = 3
+/// Blend textures subtracting colors (alternative)
+pub const BLEND_SUBTRACT_COLORS: i32 = 4
+/// Blend premultiplied textures considering alpha
+pub const BLEND_ALPHA_PREMULTIPLY: i32 = 5
+/// Blend textures using custom src/dst factors (use rlSetBlendFactors())
+pub const BLEND_CUSTOM: i32 = 6
+/// Blend textures using custom rgb/alpha separate src/dst factors (use rlSetBlendFactorsSeparate())
+pub const BLEND_CUSTOM_SEPARATE: i32 = 7
+
+// Gesture: Gesture
+/// No gesture
+pub const GESTURE_NONE: u32 = 0
+/// Tap gesture
+pub const GESTURE_TAP: u32 = 1
+/// Double tap gesture
+pub const GESTURE_DOUBLETAP: u32 = 2
+/// Hold gesture
+pub const GESTURE_HOLD: u32 = 4
+/// Drag gesture
+pub const GESTURE_DRAG: u32 = 8
+/// Swipe right gesture
+pub const GESTURE_SWIPE_RIGHT: u32 = 16
+/// Swipe left gesture
+pub const GESTURE_SWIPE_LEFT: u32 = 32
+/// Swipe up gesture
+pub const GESTURE_SWIPE_UP: u32 = 64
+/// Swipe down gesture
+pub const GESTURE_SWIPE_DOWN: u32 = 128
+/// Pinch in gesture
+pub const GESTURE_PINCH_IN: u32 = 256
+/// Pinch out gesture
+pub const GESTURE_PINCH_OUT: u32 = 512
+
+// CameraMode: Camera system modes
+/// Camera custom, controlled by user (UpdateCamera() does nothing)
+pub const CAMERA_CUSTOM: i32 = 0
+/// Camera free mode
+pub const CAMERA_FREE: i32 = 1
+/// Camera orbital, around target, zoom supported
+pub const CAMERA_ORBITAL: i32 = 2
+/// Camera first person
+pub const CAMERA_FIRST_PERSON: i32 = 3
+/// Camera third person
+pub const CAMERA_THIRD_PERSON: i32 = 4
+
+// CameraProjection: Camera projection
+/// Perspective projection
+pub const CAMERA_PERSPECTIVE: i32 = 0
+/// Orthographic projection
+pub const CAMERA_ORTHOGRAPHIC: i32 = 1
+
+// NPatchLayout: N-patch layout
+/// Npatch layout: 3x3 tiles
+pub const NPATCH_NINE_PATCH: i32 = 0
+/// Npatch layout: 1x3 tiles
+pub const NPATCH_THREE_PATCH_VERTICAL: i32 = 1
+/// Npatch layout: 3x1 tiles
+pub const NPATCH_THREE_PATCH_HORIZONTAL: i32 = 2
+
+// Backwards-compatibility enum constant aliases
+pub const MOUSE_LEFT_BUTTON: i32 = MOUSE_BUTTON_LEFT
+pub const MOUSE_RIGHT_BUTTON: i32 = MOUSE_BUTTON_RIGHT
+pub const MOUSE_MIDDLE_BUTTON: i32 = MOUSE_BUTTON_MIDDLE
+pub const MATERIAL_MAP_DIFFUSE: i32 = MATERIAL_MAP_ALBEDO
+pub const MATERIAL_MAP_SPECULAR: i32 = MATERIAL_MAP_METALNESS
+pub const SHADER_LOC_MAP_DIFFUSE: i32 = SHADER_LOC_MAP_ALBEDO
+pub const SHADER_LOC_MAP_SPECULAR: i32 = SHADER_LOC_MAP_METALNESS
+
+// ---------------------------------------------------------------------------
+// Raw C FFI Service (`raylib.sys.Raw`)
+// ---------------------------------------------------------------------------
+
+/// Raw 1:1 C FFI bindings for Raylib 6.2.0 and Layer 0 `shim.c` helpers.
+pub shareable extern service Raw {
+    /// Initialize window and OpenGL context
+    fn init_window(width: i32, height: i32, title: std.ffi.CStr) = "InitWindow"
+    /// Close window and unload OpenGL context
+    fn close_window() = "CloseWindow"
+    /// Check if application should close (KEY_ESCAPE pressed or windows close icon clicked)
+    fn window_should_close() -> bool = "WindowShouldClose"
+    /// Check if window has been initialized successfully
+    fn is_window_ready() -> bool = "IsWindowReady"
+    /// Check if window is currently fullscreen
+    fn is_window_fullscreen() -> bool = "IsWindowFullscreen"
+    /// Check if window is currently hidden
+    fn is_window_hidden() -> bool = "IsWindowHidden"
+    /// Check if window is currently minimized
+    fn is_window_minimized() -> bool = "IsWindowMinimized"
+    /// Check if window is currently maximized
+    fn is_window_maximized() -> bool = "IsWindowMaximized"
+    /// Check if window is currently focused
+    fn is_window_focused() -> bool = "IsWindowFocused"
+    /// Check if window has been resized last frame
+    fn is_window_resized() -> bool = "IsWindowResized"
+    /// Check if one specific window flag is enabled
+    fn is_window_state(flag: u32) -> bool = "IsWindowState"
+    /// Set window configuration state using flags
+    fn set_window_state(flags: u32) = "SetWindowState"
+    /// Clear window configuration state flags
+    fn clear_window_state(flags: u32) = "ClearWindowState"
+    /// Toggle window state: fullscreen/windowed, resizes monitor to match window resolution
+    fn toggle_fullscreen() = "ToggleFullscreen"
+    /// Toggle window state: borderless windowed, resizes window to match monitor resolution
+    fn toggle_borderless_windowed() = "ToggleBorderlessWindowed"
+    /// Set window state: maximized, if resizable
+    fn maximize_window() = "MaximizeWindow"
+    /// Set window state: minimized, if resizable
+    fn minimize_window() = "MinimizeWindow"
+    /// Restore window from being minimized/maximized
+    fn restore_window() = "RestoreWindow"
+    /// Set icon for window (single image, RGBA 32bit)
+    fn set_window_icon(move image: Image) = "SetWindowIcon"
+    /// Set icon for window (multiple images, RGBA 32bit)
+    fn set_window_icons(@ptr images: [Image], count: i32) = "SetWindowIcons"
+    /// Set title for window
+    fn set_window_title(title: std.ffi.CStr) = "SetWindowTitle"
+    /// Set window position on screen
+    fn set_window_position(x: i32, y: i32) = "SetWindowPosition"
+    /// Set monitor for the current window
+    fn set_window_monitor(monitor: i32) = "SetWindowMonitor"
+    /// Set window minimum dimensions (for FLAG_WINDOW_RESIZABLE)
+    fn set_window_min_size(width: i32, height: i32) = "SetWindowMinSize"
+    /// Set window maximum dimensions (for FLAG_WINDOW_RESIZABLE)
+    fn set_window_max_size(width: i32, height: i32) = "SetWindowMaxSize"
+    /// Set window dimensions
+    fn set_window_size(width: i32, height: i32) = "SetWindowSize"
+    /// Set window opacity [0.0f..1.0f]
+    fn set_window_opacity(opacity: f32) = "SetWindowOpacity"
+    /// Set window focused
+    fn set_window_focused() = "SetWindowFocused"
+    /// Get native window handle
+    fn get_window_handle() -> Option<std.ffi.MutPtr<()>> = "GetWindowHandle"
+    /// Get current screen width
+    fn get_screen_width() -> i32 = "GetScreenWidth"
+    /// Get current screen height
+    fn get_screen_height() -> i32 = "GetScreenHeight"
+    /// Get current render width (it considers HiDPI)
+    fn get_render_width() -> i32 = "GetRenderWidth"
+    /// Get current render height (it considers HiDPI)
+    fn get_render_height() -> i32 = "GetRenderHeight"
+    /// Get number of connected monitors
+    fn get_monitor_count() -> i32 = "GetMonitorCount"
+    /// Get current monitor where window is placed
+    fn get_current_monitor() -> i32 = "GetCurrentMonitor"
+    /// Get specified monitor position
+    fn get_monitor_position(monitor: i32) -> Vector2 = "GetMonitorPosition"
+    /// Get specified monitor width (current video mode used by monitor)
+    fn get_monitor_width(monitor: i32) -> i32 = "GetMonitorWidth"
+    /// Get specified monitor height (current video mode used by monitor)
+    fn get_monitor_height(monitor: i32) -> i32 = "GetMonitorHeight"
+    /// Get specified monitor physical width in millimetres
+    fn get_monitor_physical_width(monitor: i32) -> i32 = "GetMonitorPhysicalWidth"
+    /// Get specified monitor physical height in millimetres
+    fn get_monitor_physical_height(monitor: i32) -> i32 = "GetMonitorPhysicalHeight"
+    /// Get specified monitor refresh rate
+    fn get_monitor_refresh_rate(monitor: i32) -> i32 = "GetMonitorRefreshRate"
+    /// Get window position XY on monitor
+    fn get_window_position() -> Vector2 = "GetWindowPosition"
+    /// Get window scale DPI factor
+    fn get_window_scale_dpi() -> Vector2 = "GetWindowScaleDPI"
+    /// Get the human-readable, UTF-8 encoded name of the specified monitor
+    fn get_monitor_name(monitor: i32) -> Option<std.ffi.CStr> = "GetMonitorName"
+    /// Set clipboard text content
+    fn set_clipboard_text(text: Option<std.ffi.CStr>) = "SetClipboardText"
+    /// Get clipboard text content
+    fn get_clipboard_text() -> Option<std.ffi.CStr> = "GetClipboardText"
+    /// Get clipboard image content
+    fn get_clipboard_image() -> Image = "GetClipboardImage"
+    /// Enable waiting for events on EndDrawing(), no automatic event polling
+    fn enable_event_waiting() = "EnableEventWaiting"
+    /// Disable waiting for events on EndDrawing(), automatic events polling
+    fn disable_event_waiting() = "DisableEventWaiting"
+    /// Show cursor
+    fn show_cursor() = "ShowCursor"
+    /// Hide cursor
+    fn hide_cursor() = "HideCursor"
+    /// Check if cursor is not visible
+    fn is_cursor_hidden() -> bool = "IsCursorHidden"
+    /// Enable cursor (unlock cursor)
+    fn enable_cursor() = "EnableCursor"
+    /// Disable cursor (lock cursor)
+    fn disable_cursor() = "DisableCursor"
+    /// Check if cursor is on the screen
+    fn is_cursor_on_screen() -> bool = "IsCursorOnScreen"
+    /// Clear background (framebuffer) to color
+    fn clear_background(move color: Color) = "ClearBackground"
+    /// Begin canvas (framebuffer) drawing
+    fn begin_drawing() = "BeginDrawing"
+    /// End canvas (framebuffer) drawing and swap buffers (double buffering)
+    fn end_drawing() = "EndDrawing"
+    /// Begin 2D mode with custom camera (2D)
+    fn begin_mode_2d(move camera: Camera2D) = "BeginMode2D"
+    /// End 2D mode with custom camera
+    fn end_mode_2d() = "EndMode2D"
+    /// Begin 3D mode with custom camera (3D)
+    fn begin_mode_3d(move camera: Camera3D) = "BeginMode3D"
+    /// End 3D mode and returns to default 2D orthographic mode
+    fn end_mode_3d() = "EndMode3D"
+    /// Begin drawing to render texture
+    fn begin_texture_mode(move target: RenderTexture) = "BeginTextureMode"
+    /// End drawing to render texture
+    fn end_texture_mode() = "EndTextureMode"
+    /// Begin custom shader drawing
+    fn begin_shader_mode(move shader: Shader) = "BeginShaderMode"
+    /// End custom shader drawing (use default shader)
+    fn end_shader_mode() = "EndShaderMode"
+    /// Begin blending mode (alpha, additive, multiplied, subtract, custom)
+    fn begin_blend_mode(mode: i32) = "BeginBlendMode"
+    /// End blending mode (reset to default: alpha blending)
+    fn end_blend_mode() = "EndBlendMode"
+    /// Begin scissor mode (define screen area for following drawing)
+    fn begin_scissor_mode(x: i32, y: i32, width: i32, height: i32) = "BeginScissorMode"
+    /// End scissor mode
+    fn end_scissor_mode() = "EndScissorMode"
+    /// Begin stereo rendering (requires VR simulator)
+    fn begin_vr_stereo_mode(move config: VrStereoConfig) = "BeginVrStereoMode"
+    /// End stereo rendering (requires VR simulator)
+    fn end_vr_stereo_mode() = "EndVrStereoMode"
+    /// Load VR stereo config for VR simulator device parameters
+    fn load_vr_stereo_config(move device: VrDeviceInfo) -> VrStereoConfig = "LoadVrStereoConfig"
+    /// Unload VR stereo config
+    fn unload_vr_stereo_config(move config: VrStereoConfig) = "UnloadVrStereoConfig"
+    /// Load shader from files and bind default locations
+    fn load_shader(vs_file_name: Option<std.ffi.CStr>, fs_file_name: Option<std.ffi.CStr>) -> Shader = "LoadShader"
+    /// Load shader from code strings and bind default locations
+    fn load_shader_from_memory(vs_code: Option<std.ffi.CStr>, fs_code: Option<std.ffi.CStr>) -> Shader = "LoadShaderFromMemory"
+    /// Check if shader is valid (loaded on GPU)
+    fn is_shader_valid(move shader: Shader) -> bool = "IsShaderValid"
+    /// Get shader uniform location
+    fn get_shader_location(move shader: Shader, uniform_name: std.ffi.CStr) -> i32 = "GetShaderLocation"
+    /// Get shader attribute location
+    fn get_shader_location_attrib(move shader: Shader, attrib_name: std.ffi.CStr) -> i32 = "GetShaderLocationAttrib"
+    /// Set shader uniform value
+    fn set_shader_value(move shader: Shader, loc_index: i32, @ptr value: Option<[u8]>, uniform_type: i32) = "SetShaderValue"
+    /// Set shader uniform value vector
+    fn set_shader_value_v(move shader: Shader, loc_index: i32, @ptr value: Option<[u8]>, uniform_type: i32, count: i32) = "SetShaderValueV"
+    /// Set shader uniform value (matrix 4x4)
+    fn set_shader_value_matrix(move shader: Shader, loc_index: i32, move mat: Matrix) = "SetShaderValueMatrix"
+    /// Set shader uniform value and bind the texture (sampler2d)
+    fn set_shader_value_texture(move shader: Shader, loc_index: i32, move texture: Texture) = "SetShaderValueTexture"
+    /// Unload shader from GPU memory (VRAM)
+    fn unload_shader(move shader: Shader) = "UnloadShader"
+    /// Get a ray trace from screen position (i.e mouse)
+    fn get_screen_to_world_ray(move position: Vector2, move camera: Camera3D) -> Ray = "GetScreenToWorldRay"
+    /// Get a ray trace from screen position (i.e mouse) in a viewport
+    fn get_screen_to_world_ray_ex(move position: Vector2, move camera: Camera3D, width: i32, height: i32) -> Ray = "GetScreenToWorldRayEx"
+    /// Get screen space position for a 3d world space position
+    fn get_world_to_screen(move position: Vector3, move camera: Camera3D) -> Vector2 = "GetWorldToScreen"
+    /// Get sized screen space position for a 3d world space position
+    fn get_world_to_screen_ex(move position: Vector3, move camera: Camera3D, width: i32, height: i32) -> Vector2 = "GetWorldToScreenEx"
+    /// Get screen space position for a 2d camera world space position
+    fn get_world_to_screen_2d(move position: Vector2, move camera: Camera2D) -> Vector2 = "GetWorldToScreen2D"
+    /// Get world space position for a 2d camera screen space position
+    fn get_screen_to_world_2d(move position: Vector2, move camera: Camera2D) -> Vector2 = "GetScreenToWorld2D"
+    /// Get camera transform matrix (view matrix)
+    fn get_camera_matrix(move camera: Camera3D) -> Matrix = "GetCameraMatrix"
+    /// Get camera 2d transform matrix
+    fn get_camera_matrix_2d(move camera: Camera2D) -> Matrix = "GetCameraMatrix2D"
+    /// Set target FPS (maximum)
+    fn set_target_fps(fps: i32) = "SetTargetFPS"
+    /// Get time in seconds for last frame drawn (delta time)
+    fn get_frame_time() -> f32 = "GetFrameTime"
+    /// Get elapsed time in seconds since InitWindow()
+    fn get_time() -> f64 = "GetTime"
+    /// Get current FPS
+    fn get_fps() -> i32 = "GetFPS"
+    /// Swap back buffer with front buffer (screen drawing)
+    fn swap_screen_buffer() = "SwapScreenBuffer"
+    /// Register all input events
+    fn poll_input_events() = "PollInputEvents"
+    /// Wait for some time (halt program execution)
+    fn wait_time(seconds: f64) = "WaitTime"
+    /// Set the seed for the random number generator
+    fn set_random_seed(seed: u32) = "SetRandomSeed"
+    /// Get a random value between min and max (both included)
+    fn get_random_value(min: i32, max: i32) -> i32 = "GetRandomValue"
+    /// Load random values sequence, no values repeated
+    fn load_random_sequence(count: u32, min: i32, max: i32) -> Option<std.ffi.MutPtr<i32>> = "LoadRandomSequence"
+    /// Unload random values sequence
+    fn unload_random_sequence(sequence: Option<std.ffi.MutPtr<i32>>) = "UnloadRandomSequence"
+    /// Takes a screenshot of current screen (filename extension defines format)
+    fn take_screenshot(file_name: std.ffi.CStr) = "TakeScreenshot"
+    /// Set init configuration flags (view FLAGS)
+    fn set_config_flags(flags: u32) = "SetConfigFlags"
+    /// Open URL with default system browser (if available)
+    fn open_url(url: std.ffi.CStr) = "OpenURL"
+    /// Set the current threshold (minimum) log level
+    fn set_trace_log_level(log_level: i32) = "SetTraceLogLevel"
+    /// Show trace log message (safe non-variadic shim wrapper over TraceLog).
+    fn trace_log(log_level: i32, msg: std.ffi.CStr) = "rl_blood_trace_log"
+    // Note: C SetTraceLogCallback takes va_list (unportable across C ABIs);
+    // use `rl_blood_set_trace_log_cb` below instead.
+    /// Internal memory allocator
+    fn mem_alloc(size: u32) -> Option<std.ffi.MutPtr<()>> = "MemAlloc"
+    /// Internal memory reallocator
+    fn mem_realloc(ptr: Option<std.ffi.MutPtr<()>>, size: u32) -> Option<std.ffi.MutPtr<()>> = "MemRealloc"
+    /// Internal memory free
+    fn mem_free(ptr: Option<std.ffi.MutPtr<()>>) = "MemFree"
+    /// Load file data as byte array (read)
+    fn load_file_data(file_name: std.ffi.CStr, mut data_size: i32) -> Option<std.ffi.MutPtr<u8>> = "LoadFileData"
+    /// Unload file data allocated by LoadFileData()
+    fn unload_file_data(data: Option<std.ffi.MutPtr<u8>>) = "UnloadFileData"
+    /// Save data to file from byte array (write), returns true on success
+    fn save_file_data(file_name: std.ffi.CStr, @ptr data: Option<[u8]>, data_size: i32) -> bool = "SaveFileData"
+    /// Export data to code (.h), returns true on success
+    fn export_data_as_code(@ptr data: [u8], data_size: i32, file_name: std.ffi.CStr) -> bool = "ExportDataAsCode"
+    /// Load text data from file (read), returns a '\0' terminated string
+    fn load_file_text(file_name: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "LoadFileText"
+    /// Unload file text data allocated by LoadFileText()
+    fn unload_file_text(text: Option<std.ffi.MutPtr<u8>>) = "UnloadFileText"
+    /// Save text data to file (write), string must be '\0' terminated, returns true on success
+    fn save_file_text(file_name: std.ffi.CStr, text: std.ffi.CStr) -> bool = "SaveFileText"
+    /// Set custom file binary data loader
+    fn set_load_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.MutPtr<i32>) -> u64>>) = "SetLoadFileDataCallback"
+    /// Set custom file binary data saver
+    fn set_save_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.Ptr<()>, i32) -> bool>>) = "SetSaveFileDataCallback"
+    /// Set custom file text data loader
+    fn set_load_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr) -> u64>>) = "SetLoadFileTextCallback"
+    /// Set custom file text data saver
+    fn set_save_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.CStr) -> bool>>) = "SetSaveFileTextCallback"
+    /// Rename file (if exists), returns 0 on success
+    fn file_rename(file_name: std.ffi.CStr, file_rename: std.ffi.CStr) -> i32 = "FileRename"
+    /// Remove file (if exists), returns 0 on success
+    fn file_remove(file_name: std.ffi.CStr) -> i32 = "FileRemove"
+    /// Copy file from one path to another, dstPath created if it doesn't exist, returns 0 on success
+    fn file_copy(src_path: std.ffi.CStr, dst_path: std.ffi.CStr) -> i32 = "FileCopy"
+    /// Move file from one directory to another, dstPath created if it doesn't exist, returns 0 on success
+    fn file_move(src_path: std.ffi.CStr, dst_path: std.ffi.CStr) -> i32 = "FileMove"
+    /// Replace text in an existing file, returns 0 on success
+    fn file_text_replace(file_name: std.ffi.CStr, search: std.ffi.CStr, replacement: std.ffi.CStr) -> i32 = "FileTextReplace"
+    /// Find text in existing file, returns -1 if index not found or index otherwise
+    fn file_text_find_index(file_name: std.ffi.CStr, search: std.ffi.CStr) -> i32 = "FileTextFindIndex"
+    /// Check if file exists
+    fn file_exists(file_name: std.ffi.CStr) -> bool = "FileExists"
+    /// Check if directory path exists
+    fn directory_exists(dir_path: std.ffi.CStr) -> bool = "DirectoryExists"
+    /// Check file extension (recommended include point: .png, .wav)
+    fn is_file_extension(file_name: std.ffi.CStr, ext: std.ffi.CStr) -> bool = "IsFileExtension"
+    /// Check if file path (file or directory) is hidden by OS
+    fn is_file_hidden(file_path: std.ffi.CStr) -> bool = "IsFileHidden"
+    /// Get file length in bytes (NOTE: GetFileSize() conflicts with windows.h)
+    fn get_file_length(file_name: std.ffi.CStr) -> i32 = "GetFileLength"
+    /// Get file modification time (last write time)
+    fn get_file_mod_time(file_name: std.ffi.CStr) -> std.ffi.CLong = "GetFileModTime"
+    /// Get pointer to extension for a filename string (includes dot: '.png')
+    fn get_file_extension(file_name: std.ffi.CStr) -> Option<std.ffi.CStr> = "GetFileExtension"
+    /// Get pointer to filename for a path string
+    fn get_file_name(file_path: std.ffi.CStr) -> Option<std.ffi.CStr> = "GetFileName"
+    /// Get filename string without extension (uses static string)
+    fn get_file_name_without_ext(file_path: std.ffi.CStr) -> Option<std.ffi.CStr> = "GetFileNameWithoutExt"
+    /// Get full path for a provided fileName with path (uses static string)
+    fn get_directory_path(file_path: std.ffi.CStr) -> Option<std.ffi.CStr> = "GetDirectoryPath"
+    /// Get previous directory path for a provided path (uses static string)
+    fn get_prev_directory_path(dir_path: std.ffi.CStr) -> Option<std.ffi.CStr> = "GetPrevDirectoryPath"
+    /// Get current working directory (uses static string)
+    fn get_working_directory() -> Option<std.ffi.CStr> = "GetWorkingDirectory"
+    /// Get the directory of the running application (uses static string)
+    fn get_application_directory() -> Option<std.ffi.CStr> = "GetApplicationDirectory"
+    /// Create directories (including full path requested), returns 0 on success
+    fn make_directory(dir_path: std.ffi.CStr) -> i32 = "MakeDirectory"
+    /// Change working directory, returns 0 on success
+    fn change_directory(dir_path: std.ffi.CStr) -> i32 = "ChangeDirectory"
+    /// Check if provided path points to a file
+    fn is_path_file(path: std.ffi.CStr) -> bool = "IsPathFile"
+    /// Check if provided path points to a directory
+    fn is_path_directory(path: std.ffi.CStr) -> bool = "IsPathDirectory"
+    /// Check if provided path is an absolute path
+    fn is_path_absolute(path: std.ffi.CStr) -> bool = "IsPathAbsolute"
+    /// Check if fileName is valid for the platform/OS
+    fn is_file_name_valid(file_name: std.ffi.CStr) -> bool = "IsFileNameValid"
+    /// Load directory filepaths, files and directories, no subdirs scan
+    fn load_directory_files(dir_path: std.ffi.CStr) -> FilePathList = "LoadDirectoryFiles"
+    /// Load directory filepaths with extension filtering and subdir scan; some filters available: '*.*','FILES*','DIRS*'
+    fn load_directory_files_ex(base_path: std.ffi.CStr, filter: Option<std.ffi.CStr>, scan_subdirs: bool) -> FilePathList = "LoadDirectoryFilesEx"
+    /// Unload filepaths
+    fn unload_directory_files(move files: FilePathList) = "UnloadDirectoryFiles"
+    /// Check if file has been dropped into window
+    fn is_file_dropped() -> bool = "IsFileDropped"
+    /// Load dropped filepaths
+    fn load_dropped_files() -> FilePathList = "LoadDroppedFiles"
+    /// Unload dropped filepaths
+    fn unload_dropped_files(move files: FilePathList) = "UnloadDroppedFiles"
+    /// Get the file count in a directory
+    fn get_directory_file_count(dir_path: std.ffi.CStr) -> u32 = "GetDirectoryFileCount"
+    /// Get the file count in a directory with extension filtering and recursive directory scan. Use 'DIR' in the filter string to include directories in the result
+    fn get_directory_file_count_ex(base_path: std.ffi.CStr, filter: Option<std.ffi.CStr>, scan_subdirs: bool) -> u32 = "GetDirectoryFileCountEx"
+    /// Compress data (DEFLATE algorithm), memory must be MemFree()
+    fn compress_data(@ptr data: [u8], data_size: i32, mut comp_data_size: i32) -> Option<std.ffi.MutPtr<u8>> = "CompressData"
+    /// Decompress data (DEFLATE algorithm), memory must be MemFree()
+    fn decompress_data(@ptr comp_data: [u8], comp_data_size: i32, mut data_size: i32) -> Option<std.ffi.MutPtr<u8>> = "DecompressData"
+    /// Encode data to Base64 string (includes NULL terminator), memory must be MemFree()
+    fn encode_data_base64(@ptr data: [u8], data_size: i32, mut output_size: i32) -> Option<std.ffi.MutPtr<u8>> = "EncodeDataBase64"
+    /// Decode Base64 string (expected NULL terminated), memory must be MemFree()
+    fn decode_data_base64(text: std.ffi.CStr, mut output_size: i32) -> Option<std.ffi.MutPtr<u8>> = "DecodeDataBase64"
+    /// Compute CRC32 hash code
+    fn compute_crc32(@ptr data: [u8], data_size: i32) -> u32 = "ComputeCRC32"
+    /// Compute MD5 hash code, returns static int[4] (16 bytes)
+    fn compute_md5(@ptr data: [u8], data_size: i32) -> Option<std.ffi.MutPtr<u32>> = "ComputeMD5"
+    /// Compute SHA1 hash code, returns static int[5] (20 bytes)
+    fn compute_sha1(@ptr data: [u8], data_size: i32) -> Option<std.ffi.MutPtr<u32>> = "ComputeSHA1"
+    /// Compute SHA256 hash code, returns static int[8] (32 bytes)
+    fn compute_sha256(@ptr data: [u8], data_size: i32) -> Option<std.ffi.MutPtr<u32>> = "ComputeSHA256"
+    /// Load automation events list from file, NULL for empty list, capacity = MAX_AUTOMATION_EVENTS
+    fn load_automation_event_list(file_name: Option<std.ffi.CStr>) -> AutomationEventList = "LoadAutomationEventList"
+    /// Unload automation events list from file
+    fn unload_automation_event_list(move list: AutomationEventList) = "UnloadAutomationEventList"
+    /// Export automation events list as text file
+    fn export_automation_event_list(move list: AutomationEventList, file_name: std.ffi.CStr) -> bool = "ExportAutomationEventList"
+    /// Set automation event list to record to
+    fn set_automation_event_list(mut list: AutomationEventList) = "SetAutomationEventList"
+    /// Set automation event internal base frame to start recording
+    fn set_automation_event_base_frame(frame: i32) = "SetAutomationEventBaseFrame"
+    /// Start recording automation events (AutomationEventList must be set)
+    fn start_automation_event_recording() = "StartAutomationEventRecording"
+    /// Stop recording automation events
+    fn stop_automation_event_recording() = "StopAutomationEventRecording"
+    /// Play a recorded automation event
+    fn play_automation_event(move event: AutomationEvent) = "PlayAutomationEvent"
+    /// Check if key has been pressed once
+    fn is_key_pressed(key: i32) -> bool = "IsKeyPressed"
+    /// Check if key has been pressed again
+    fn is_key_pressed_repeat(key: i32) -> bool = "IsKeyPressedRepeat"
+    /// Check if key is being pressed
+    fn is_key_down(key: i32) -> bool = "IsKeyDown"
+    /// Check if key has been released once
+    fn is_key_released(key: i32) -> bool = "IsKeyReleased"
+    /// Check if key is NOT being pressed
+    fn is_key_up(key: i32) -> bool = "IsKeyUp"
+    /// Get key pressed (keycode), call it multiple times for keys queued, returns 0 when the queue is empty
+    fn get_key_pressed() -> i32 = "GetKeyPressed"
+    /// Get char pressed (unicode), call it multiple times for chars queued, returns 0 when the queue is empty
+    fn get_char_pressed() -> i32 = "GetCharPressed"
+    /// Get name of a QWERTY key on the current keyboard layout (eg returns string 'q' for KEY_A on an AZERTY keyboard)
+    fn get_key_name(key: i32) -> Option<std.ffi.CStr> = "GetKeyName"
+    /// Set a custom key to exit program (default is ESC)
+    fn set_exit_key(key: i32) = "SetExitKey"
+    /// Check if gamepad is available
+    fn is_gamepad_available(gamepad: i32) -> bool = "IsGamepadAvailable"
+    /// Get gamepad internal name id
+    fn get_gamepad_name(gamepad: i32) -> Option<std.ffi.CStr> = "GetGamepadName"
+    /// Check if gamepad button has been pressed once
+    fn is_gamepad_button_pressed(gamepad: i32, button: i32) -> bool = "IsGamepadButtonPressed"
+    /// Check if gamepad button is being pressed
+    fn is_gamepad_button_down(gamepad: i32, button: i32) -> bool = "IsGamepadButtonDown"
+    /// Check if gamepad button has been released once
+    fn is_gamepad_button_released(gamepad: i32, button: i32) -> bool = "IsGamepadButtonReleased"
+    /// Check if gamepad button is NOT being pressed
+    fn is_gamepad_button_up(gamepad: i32, button: i32) -> bool = "IsGamepadButtonUp"
+    /// Get the last gamepad button pressed
+    fn get_gamepad_button_pressed() -> i32 = "GetGamepadButtonPressed"
+    /// Get axis count for a gamepad
+    fn get_gamepad_axis_count(gamepad: i32) -> i32 = "GetGamepadAxisCount"
+    /// Get movement value for a gamepad axis
+    fn get_gamepad_axis_movement(gamepad: i32, axis: i32) -> f32 = "GetGamepadAxisMovement"
+    /// Set internal gamepad mappings (SDL_GameControllerDB)
+    fn set_gamepad_mappings(mappings: std.ffi.CStr) -> i32 = "SetGamepadMappings"
+    /// Set gamepad vibration for both motors (duration in seconds)
+    fn set_gamepad_vibration(gamepad: i32, left_motor: f32, right_motor: f32, duration: f32) = "SetGamepadVibration"
+    /// Check if mouse button has been pressed once
+    fn is_mouse_button_pressed(button: i32) -> bool = "IsMouseButtonPressed"
+    /// Check if mouse button is being pressed
+    fn is_mouse_button_down(button: i32) -> bool = "IsMouseButtonDown"
+    /// Check if mouse button has been released once
+    fn is_mouse_button_released(button: i32) -> bool = "IsMouseButtonReleased"
+    /// Check if mouse button is NOT being pressed
+    fn is_mouse_button_up(button: i32) -> bool = "IsMouseButtonUp"
+    /// Get mouse position X
+    fn get_mouse_x() -> i32 = "GetMouseX"
+    /// Get mouse position Y
+    fn get_mouse_y() -> i32 = "GetMouseY"
+    /// Get mouse position XY
+    fn get_mouse_position() -> Vector2 = "GetMousePosition"
+    /// Get mouse delta between frames
+    fn get_mouse_delta() -> Vector2 = "GetMouseDelta"
+    /// Set mouse position XY
+    fn set_mouse_position(x: i32, y: i32) = "SetMousePosition"
+    /// Set mouse offset
+    fn set_mouse_offset(offset_x: i32, offset_y: i32) = "SetMouseOffset"
+    /// Set mouse scaling
+    fn set_mouse_scale(scale_x: f32, scale_y: f32) = "SetMouseScale"
+    /// Get mouse wheel movement for X or Y, whichever is larger
+    fn get_mouse_wheel_move() -> f32 = "GetMouseWheelMove"
+    /// Get mouse wheel movement for both X and Y
+    fn get_mouse_wheel_move_v() -> Vector2 = "GetMouseWheelMoveV"
+    /// Set mouse cursor
+    fn set_mouse_cursor(cursor: i32) = "SetMouseCursor"
+    /// Get touch position X for touch point 0 (relative to screen size)
+    fn get_touch_x() -> i32 = "GetTouchX"
+    /// Get touch position Y for touch point 0 (relative to screen size)
+    fn get_touch_y() -> i32 = "GetTouchY"
+    /// Get touch position XY for a touch point index (relative to screen size)
+    fn get_touch_position(index: i32) -> Vector2 = "GetTouchPosition"
+    /// Get touch point identifier for provided index
+    fn get_touch_point_id(index: i32) -> i32 = "GetTouchPointId"
+    /// Get number of touch points
+    fn get_touch_point_count() -> i32 = "GetTouchPointCount"
+    /// Enable a set of gestures using flags
+    fn set_gestures_enabled(flags: u32) = "SetGesturesEnabled"
+    /// Check if gesture has been detected
+    fn is_gesture_detected(gesture: u32) -> bool = "IsGestureDetected"
+    /// Get latest detected gesture
+    fn get_gesture_detected() -> i32 = "GetGestureDetected"
+    /// Get gesture hold time in seconds
+    fn get_gesture_hold_duration() -> f32 = "GetGestureHoldDuration"
+    /// Get gesture drag vector
+    fn get_gesture_drag_vector() -> Vector2 = "GetGestureDragVector"
+    /// Get gesture drag angle
+    fn get_gesture_drag_angle() -> f32 = "GetGestureDragAngle"
+    /// Get gesture pinch delta
+    fn get_gesture_pinch_vector() -> Vector2 = "GetGesturePinchVector"
+    /// Get gesture pinch angle
+    fn get_gesture_pinch_angle() -> f32 = "GetGesturePinchAngle"
+    /// Update camera position for selected mode
+    fn update_camera(mut camera: Camera3D, mode: i32) = "UpdateCamera"
+    /// Update camera movement/rotation
+    fn update_camera_pro(mut camera: Camera3D, move movement: Vector3, move rotation: Vector3, zoom: f32) = "UpdateCameraPro"
+    /// Set texture and rectangle to be used on shapes drawing
+    fn set_shapes_texture(move texture: Texture, move rec: Rectangle) = "SetShapesTexture"
+    /// Get texture that is used for shapes drawing
+    fn get_shapes_texture() -> Texture = "GetShapesTexture"
+    /// Get texture source rectangle that is used for shapes drawing
+    fn get_shapes_texture_rectangle() -> Rectangle = "GetShapesTextureRectangle"
+    /// Draw a pixel using geometry [Can be slow, use with care]
+    fn draw_pixel(pos_x: i32, pos_y: i32, move color: Color) = "DrawPixel"
+    /// Draw a pixel using geometry (Vector version) [Can be slow, use with care]
+    fn draw_pixel_v(move position: Vector2, move color: Color) = "DrawPixelV"
+    /// Draw a line
+    fn draw_line(start_pos_x: i32, start_pos_y: i32, end_pos_x: i32, end_pos_y: i32, move color: Color) = "DrawLine"
+    /// Draw a line (using gl lines)
+    fn draw_line_v(move start_pos: Vector2, move end_pos: Vector2, move color: Color) = "DrawLineV"
+    /// Draw a line (using triangles/quads)
+    fn draw_line_ex(move start_pos: Vector2, move end_pos: Vector2, thick: f32, move color: Color) = "DrawLineEx"
+    /// Draw lines sequence (using gl lines)
+    fn draw_line_strip(@ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "DrawLineStrip"
+    /// Draw line segment cubic-bezier in-out interpolation
+    fn draw_line_bezier(move start_pos: Vector2, move end_pos: Vector2, thick: f32, move color: Color) = "DrawLineBezier"
+    /// Draw a dashed line
+    fn draw_line_dashed(move start_pos: Vector2, move end_pos: Vector2, dash_size: i32, space_size: i32, move color: Color) = "DrawLineDashed"
+    /// Draw a color-filled triangle, counter-clockwise vertex order
+    fn draw_triangle(move v1: Vector2, move v2: Vector2, move v3: Vector2, move color: Color) = "DrawTriangle"
+    /// Draw triangle with interpolated colors, counter-clockwise vertex/color order
+    fn draw_triangle_gradient(move v1: Vector2, move v2: Vector2, move v3: Vector2, move c1: Color, move c2: Color, move c3: Color) = "DrawTriangleGradient"
+    /// Draw triangle outline, counter-clockwise vertex order
+    fn draw_triangle_lines(move v1: Vector2, move v2: Vector2, move v3: Vector2, move color: Color) = "DrawTriangleLines"
+    /// Draw triangle outline with line thickness, counter-clockwise vertex order
+    fn draw_triangle_lines_ex(move v1: Vector2, move v2: Vector2, move v3: Vector2, thick: f32, move color: Color) = "DrawTriangleLinesEx"
+    /// Draw a triangle fan defined by points (first vertex is the center)
+    fn draw_triangle_fan(@ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "DrawTriangleFan"
+    /// Draw a triangle strip defined by points
+    fn draw_triangle_strip(@ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "DrawTriangleStrip"
+    /// Draw a color-filled rectangle
+    fn draw_rectangle(pos_x: i32, pos_y: i32, width: i32, height: i32, move color: Color) = "DrawRectangle"
+    /// Draw a color-filled rectangle (Vector version)
+    fn draw_rectangle_v(move position: Vector2, move size: Vector2, move color: Color) = "DrawRectangleV"
+    /// Draw a color-filled rectangle
+    fn draw_rectangle_rec(move rec: Rectangle, move color: Color) = "DrawRectangleRec"
+    /// Draw a color-filled rectangle with pro parameters
+    fn draw_rectangle_pro(move rec: Rectangle, move origin: Vector2, rotation: f32, move color: Color) = "DrawRectanglePro"
+    /// Draw a vertical-gradient-filled rectangle
+    fn draw_rectangle_gradient_v(pos_x: i32, pos_y: i32, width: i32, height: i32, move top: Color, move bottom: Color) = "DrawRectangleGradientV"
+    /// Draw a horizontal-gradient-filled rectangle
+    fn draw_rectangle_gradient_h(pos_x: i32, pos_y: i32, width: i32, height: i32, move left: Color, move right: Color) = "DrawRectangleGradientH"
+    /// Draw a gradient-filled rectangle with custom vertex colors, counter-clockwise color order
+    fn draw_rectangle_gradient_ex(move rec: Rectangle, move col1: Color, move col2: Color, move col3: Color, move col4: Color) = "DrawRectangleGradientEx"
+    /// Draw rectangle outline
+    fn draw_rectangle_lines(pos_x: i32, pos_y: i32, width: i32, height: i32, move color: Color) = "DrawRectangleLines"
+    /// Draw rectangle outline with line thickness
+    fn draw_rectangle_lines_ex(move rec: Rectangle, thick: f32, move color: Color) = "DrawRectangleLinesEx"
+    /// Draw rectangle with rounded edges
+    fn draw_rectangle_rounded(move rec: Rectangle, roundness: f32, segments: i32, move color: Color) = "DrawRectangleRounded"
+    /// Draw rectangle lines with rounded edges
+    fn draw_rectangle_rounded_lines(move rec: Rectangle, roundness: f32, segments: i32, move color: Color) = "DrawRectangleRoundedLines"
+    /// Draw rectangle lines with rounded edges outline and line thickness
+    fn draw_rectangle_rounded_lines_ex(move rec: Rectangle, roundness: f32, segments: i32, thick: f32, move color: Color) = "DrawRectangleRoundedLinesEx"
+    /// Draw a polygon of n sides
+    fn draw_poly(move center: Vector2, sides: i32, radius: f32, rotation: f32, move color: Color) = "DrawPoly"
+    /// Draw a polygon outline of n sides
+    fn draw_poly_lines(move center: Vector2, sides: i32, radius: f32, rotation: f32, move color: Color) = "DrawPolyLines"
+    /// Draw a polygon outline of n sides with line thickness
+    fn draw_poly_lines_ex(move center: Vector2, sides: i32, radius: f32, rotation: f32, thick: f32, move color: Color) = "DrawPolyLinesEx"
+    /// Draw a color-filled circle
+    fn draw_circle(center_x: i32, center_y: i32, radius: f32, move color: Color) = "DrawCircle"
+    /// Draw a color-filled circle (Vector version)
+    fn draw_circle_v(move center: Vector2, radius: f32, move color: Color) = "DrawCircleV"
+    /// Draw a gradient-filled circle
+    fn draw_circle_gradient(move center: Vector2, radius: f32, move inner: Color, move outer: Color) = "DrawCircleGradient"
+    /// Draw a piece of a circle
+    fn draw_circle_sector(move center: Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, move color: Color) = "DrawCircleSector"
+    /// Draw circle sector outline
+    fn draw_circle_sector_lines(move center: Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, move color: Color) = "DrawCircleSectorLines"
+    /// Draw circle sector outline with thickness
+    fn draw_circle_sector_lines_ex(move center: Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, move color: Color) = "DrawCircleSectorLinesEx"
+    /// Draw circle outline
+    fn draw_circle_lines(center_x: i32, center_y: i32, radius: f32, move color: Color) = "DrawCircleLines"
+    /// Draw circle outline (Vector version)
+    fn draw_circle_lines_v(move center: Vector2, radius: f32, move color: Color) = "DrawCircleLinesV"
+    /// Draw circle outline with line thickness
+    fn draw_circle_lines_ex(move center: Vector2, radius: f32, thick: f32, move color: Color) = "DrawCircleLinesEx"
+    /// Draw ellipse
+    fn draw_ellipse(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, move color: Color) = "DrawEllipse"
+    /// Draw ellipse (Vector version)
+    fn draw_ellipse_v(move center: Vector2, radius_h: f32, radius_v: f32, move color: Color) = "DrawEllipseV"
+    /// Draw ellipse outline
+    fn draw_ellipse_lines(center_x: i32, center_y: i32, radius_h: f32, radius_v: f32, move color: Color) = "DrawEllipseLines"
+    /// Draw ellipse outline (Vector version)
+    fn draw_ellipse_lines_v(move center: Vector2, radius_h: f32, radius_v: f32, move color: Color) = "DrawEllipseLinesV"
+    /// Draw ellipse outline with line thickness
+    fn draw_ellipse_lines_ex(move center: Vector2, radius_h: f32, radius_v: f32, thick: f32, move color: Color) = "DrawEllipseLinesEx"
+    /// Draw ring
+    fn draw_ring(move center: Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, move color: Color) = "DrawRing"
+    /// Draw ring outline
+    fn draw_ring_lines(move center: Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, move color: Color) = "DrawRingLines"
+    /// Draw ring outline with line thickness
+    fn draw_ring_lines_ex(move center: Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, thick: f32, move color: Color) = "DrawRingLinesEx"
+    /// Draw spline: Linear, minimum 2 points
+    fn draw_spline_linear(@ptr points: Option<[Vector2]>, point_count: i32, thick: f32, move color: Color) = "DrawSplineLinear"
+    /// Draw spline: B-Spline, minimum 4 points
+    fn draw_spline_basis(@ptr points: Option<[Vector2]>, point_count: i32, thick: f32, move color: Color) = "DrawSplineBasis"
+    /// Draw spline: Catmull-Rom, minimum 4 points
+    fn draw_spline_catmull_rom(@ptr points: Option<[Vector2]>, point_count: i32, thick: f32, move color: Color) = "DrawSplineCatmullRom"
+    /// Draw spline: Quadratic Bezier, minimum 3 points (1 control point): [p1, c2, p3, c4...]
+    fn draw_spline_bezier_quadratic(@ptr points: Option<[Vector2]>, point_count: i32, thick: f32, move color: Color) = "DrawSplineBezierQuadratic"
+    /// Draw spline: Cubic Bezier, minimum 4 points (2 control points): [p1, c2, c3, p4, c5, c6...]
+    fn draw_spline_bezier_cubic(@ptr points: Option<[Vector2]>, point_count: i32, thick: f32, move color: Color) = "DrawSplineBezierCubic"
+    /// Draw spline segment: Linear, 2 points
+    fn draw_spline_segment_linear(move p1: Vector2, move p2: Vector2, thick: f32, move color: Color) = "DrawSplineSegmentLinear"
+    /// Draw spline segment: B-Spline, 4 points
+    fn draw_spline_segment_basis(move p1: Vector2, move p2: Vector2, move p3: Vector2, move p4: Vector2, thick: f32, move color: Color) = "DrawSplineSegmentBasis"
+    /// Draw spline segment: Catmull-Rom, 4 points
+    fn draw_spline_segment_catmull_rom(move p1: Vector2, move p2: Vector2, move p3: Vector2, move p4: Vector2, thick: f32, move color: Color) = "DrawSplineSegmentCatmullRom"
+    /// Draw spline segment: Quadratic Bezier, 2 points, 1 control point
+    fn draw_spline_segment_bezier_quadratic(move p1: Vector2, move c2: Vector2, move p3: Vector2, thick: f32, move color: Color) = "DrawSplineSegmentBezierQuadratic"
+    /// Draw spline segment: Cubic Bezier, 2 points, 2 control points
+    fn draw_spline_segment_bezier_cubic(move p1: Vector2, move c2: Vector2, move c3: Vector2, move p4: Vector2, thick: f32, move color: Color) = "DrawSplineSegmentBezierCubic"
+    /// Get (evaluate) spline point: Linear
+    fn get_spline_point_linear(move start_pos: Vector2, move end_pos: Vector2, t: f32) -> Vector2 = "GetSplinePointLinear"
+    /// Get (evaluate) spline point: B-Spline
+    fn get_spline_point_basis(move p1: Vector2, move p2: Vector2, move p3: Vector2, move p4: Vector2, t: f32) -> Vector2 = "GetSplinePointBasis"
+    /// Get (evaluate) spline point: Catmull-Rom
+    fn get_spline_point_catmull_rom(move p1: Vector2, move p2: Vector2, move p3: Vector2, move p4: Vector2, t: f32) -> Vector2 = "GetSplinePointCatmullRom"
+    /// Get (evaluate) spline point: Quadratic Bezier
+    fn get_spline_point_bezier_quadratic(move p1: Vector2, move c2: Vector2, move p3: Vector2, t: f32) -> Vector2 = "GetSplinePointBezierQuadratic"
+    /// Get (evaluate) spline point: Cubic Bezier
+    fn get_spline_point_bezier_cubic(move p1: Vector2, move c2: Vector2, move c3: Vector2, move p4: Vector2, t: f32) -> Vector2 = "GetSplinePointBezierCubic"
+    /// Check collision between two rectangles
+    fn check_collision_recs(move rec1: Rectangle, move rec2: Rectangle) -> bool = "CheckCollisionRecs"
+    /// Check collision between two circles
+    fn check_collision_circles(move center1: Vector2, radius1: f32, move center2: Vector2, radius2: f32) -> bool = "CheckCollisionCircles"
+    /// Check collision between circle and rectangle
+    fn check_collision_circle_rec(move center: Vector2, radius: f32, move rec: Rectangle) -> bool = "CheckCollisionCircleRec"
+    /// Check if circle collides with a line created between two points [p1] and [p2]
+    fn check_collision_circle_line(move center: Vector2, radius: f32, move p1: Vector2, move p2: Vector2) -> bool = "CheckCollisionCircleLine"
+    /// Check if point is inside rectangle
+    fn check_collision_point_rec(move point: Vector2, move rec: Rectangle) -> bool = "CheckCollisionPointRec"
+    /// Check if point is inside circle
+    fn check_collision_point_circle(move point: Vector2, move center: Vector2, radius: f32) -> bool = "CheckCollisionPointCircle"
+    /// Check if point is inside a triangle
+    fn check_collision_point_triangle(move point: Vector2, move p1: Vector2, move p2: Vector2, move p3: Vector2) -> bool = "CheckCollisionPointTriangle"
+    /// Check if point belongs to line created between two points [p1] and [p2] with defined margin in pixels [threshold]
+    fn check_collision_point_line(move point: Vector2, move p1: Vector2, move p2: Vector2, threshold: i32) -> bool = "CheckCollisionPointLine"
+    /// Check if point is within a polygon described by array of vertices
+    fn check_collision_point_poly(move point: Vector2, @ptr points: Option<[Vector2]>, point_count: i32) -> bool = "CheckCollisionPointPoly"
+    /// Check the collision between two lines defined by two points each, returns collision point by reference
+    fn check_collision_lines(move start_pos1: Vector2, move end_pos1: Vector2, move start_pos2: Vector2, move end_pos2: Vector2, mut collision_point: Vector2) -> bool = "CheckCollisionLines"
+    /// Get collision rectangle for two rectangles collision
+    fn get_collision_rec(move rec1: Rectangle, move rec2: Rectangle) -> Rectangle = "GetCollisionRec"
+    /// Load image from file into CPU memory (RAM)
+    fn load_image(file_name: std.ffi.CStr) -> Image = "LoadImage"
+    /// Load image from RAW file data
+    fn load_image_raw(file_name: std.ffi.CStr, width: i32, height: i32, format: i32, header_size: i32) -> Image = "LoadImageRaw"
+    /// Load image sequence from file (frames appended to image.data)
+    fn load_image_anim(file_name: std.ffi.CStr, mut frames: i32) -> Image = "LoadImageAnim"
+    /// Load image sequence from memory buffer
+    fn load_image_anim_from_memory(file_type: std.ffi.CStr, @ptr file_data: [u8], data_size: i32, mut frames: i32) -> Image = "LoadImageAnimFromMemory"
+    /// Load image from memory buffer, fileType refers to extension: i.e. '.png'
+    fn load_image_from_memory(file_type: std.ffi.CStr, @ptr file_data: [u8], data_size: i32) -> Image = "LoadImageFromMemory"
+    /// Load image from GPU texture data
+    fn load_image_from_texture(move texture: Texture) -> Image = "LoadImageFromTexture"
+    /// Load image from screen buffer (screenshot)
+    fn load_image_from_screen() -> Image = "LoadImageFromScreen"
+    /// Check if an image is valid (data and parameters)
+    fn is_image_valid(move image: Image) -> bool = "IsImageValid"
+    /// Unload image from CPU memory (RAM)
+    fn unload_image(move image: Image) = "UnloadImage"
+    /// Export image data to file, returns true on success
+    fn export_image(move image: Image, file_name: std.ffi.CStr) -> bool = "ExportImage"
+    /// Export image to memory buffer, memory must be MemFree()
+    fn export_image_to_memory(move image: Image, file_type: std.ffi.CStr, mut file_size: i32) -> Option<std.ffi.MutPtr<u8>> = "ExportImageToMemory"
+    /// Export image as code file defining an array of bytes, returns true on success
+    fn export_image_as_code(move image: Image, file_name: std.ffi.CStr) -> bool = "ExportImageAsCode"
+    /// Generate image: plain color
+    fn gen_image_color(width: i32, height: i32, move color: Color) -> Image = "GenImageColor"
+    /// Generate image: linear gradient, direction in degrees [0..360], 0=Vertical gradient
+    fn gen_image_gradient_linear(width: i32, height: i32, direction: i32, move start: Color, move end: Color) -> Image = "GenImageGradientLinear"
+    /// Generate image: radial gradient
+    fn gen_image_gradient_radial(width: i32, height: i32, density: f32, move inner: Color, move outer: Color) -> Image = "GenImageGradientRadial"
+    /// Generate image: square gradient
+    fn gen_image_gradient_square(width: i32, height: i32, density: f32, move inner: Color, move outer: Color) -> Image = "GenImageGradientSquare"
+    /// Generate image: checked
+    fn gen_image_checked(width: i32, height: i32, checks_x: i32, checks_y: i32, move col1: Color, move col2: Color) -> Image = "GenImageChecked"
+    /// Generate image: white noise
+    fn gen_image_white_noise(width: i32, height: i32, factor: f32) -> Image = "GenImageWhiteNoise"
+    /// Generate image: perlin noise
+    fn gen_image_perlin_noise(width: i32, height: i32, offset_x: i32, offset_y: i32, scale: f32) -> Image = "GenImagePerlinNoise"
+    /// Generate image: cellular algorithm, bigger tileSize means bigger cells
+    fn gen_image_cellular(width: i32, height: i32, tile_size: i32) -> Image = "GenImageCellular"
+    /// Generate image: grayscale image from text data
+    fn gen_image_text(width: i32, height: i32, text: std.ffi.CStr) -> Image = "GenImageText"
+    /// Create an image duplicate (useful for transformations)
+    fn image_copy(move image: Image) -> Image = "ImageCopy"
+    /// Create an image from another image piece
+    fn image_from_image(move image: Image, move rec: Rectangle) -> Image = "ImageFromImage"
+    /// Create an image from a selected channel of another image (GRAYSCALE)
+    fn image_from_channel(move image: Image, selected_channel: i32) -> Image = "ImageFromChannel"
+    /// Create an image from text (default font)
+    fn image_text(text: std.ffi.CStr, font_size: i32, move color: Color) -> Image = "ImageText"
+    /// Create an image from text (custom sprite font)
+    fn image_text_ex(move font: Font, text: std.ffi.CStr, font_size: f32, spacing: f32, move tint: Color) -> Image = "ImageTextEx"
+    /// Convert image data to desired format
+    fn image_format(mut image: Image, new_format: i32) = "ImageFormat"
+    /// Convert image to POT (power-of-two)
+    fn image_to_pot(mut image: Image, move fill: Color) = "ImageToPOT"
+    /// Crop an image to a defined rectangle
+    fn image_crop(mut image: Image, move crop: Rectangle) = "ImageCrop"
+    /// Crop image depending on alpha value
+    fn image_alpha_crop(mut image: Image, threshold: f32) = "ImageAlphaCrop"
+    /// Clear alpha channel to desired color
+    fn image_alpha_clear(mut image: Image, move color: Color, threshold: f32) = "ImageAlphaClear"
+    /// Apply alpha mask to image
+    fn image_alpha_mask(mut image: Image, move alpha_mask: Image) = "ImageAlphaMask"
+    /// Premultiply alpha channel
+    fn image_alpha_premultiply(mut image: Image) = "ImageAlphaPremultiply"
+    /// Apply Gaussian blur using a box blur approximation
+    fn image_blur_gaussian(mut image: Image, blur_size: i32) = "ImageBlurGaussian"
+    /// Apply custom square convolution kernel to image
+    fn image_kernel_convolution(mut image: Image, @ptr kernel: [f32], kernel_size: i32) = "ImageKernelConvolution"
+    /// Resize image (Bicubic scaling algorithm)
+    fn image_resize(mut image: Image, new_width: i32, new_height: i32) = "ImageResize"
+    /// Resize image (Nearest-Neighbor scaling algorithm)
+    fn image_resize_nn(mut image: Image, new_width: i32, new_height: i32) = "ImageResizeNN"
+    /// Resize canvas and fill with color
+    fn image_resize_canvas(mut image: Image, new_width: i32, new_height: i32, offset_x: i32, offset_y: i32, move fill: Color) = "ImageResizeCanvas"
+    /// Compute all mipmap levels for a provided image
+    fn image_mipmaps(mut image: Image) = "ImageMipmaps"
+    /// Dither image data to 16bpp or lower (Floyd-Steinberg dithering)
+    fn image_dither(mut image: Image, r_bpp: i32, g_bpp: i32, b_bpp: i32, a_bpp: i32) = "ImageDither"
+    /// Flip image vertically
+    fn image_flip_vertical(mut image: Image) = "ImageFlipVertical"
+    /// Flip image horizontally
+    fn image_flip_horizontal(mut image: Image) = "ImageFlipHorizontal"
+    /// Rotate image by input angle in degrees (-359 to 359)
+    fn image_rotate(mut image: Image, degrees: i32) = "ImageRotate"
+    /// Rotate image clockwise 90deg
+    fn image_rotate_cw(mut image: Image) = "ImageRotateCW"
+    /// Rotate image counter-clockwise 90deg
+    fn image_rotate_ccw(mut image: Image) = "ImageRotateCCW"
+    /// Modify image color: tint
+    fn image_color_tint(mut image: Image, move color: Color) = "ImageColorTint"
+    /// Modify image color: invert
+    fn image_color_invert(mut image: Image) = "ImageColorInvert"
+    /// Modify image color: grayscale
+    fn image_color_grayscale(mut image: Image) = "ImageColorGrayscale"
+    /// Modify image color: contrast (-100 to 100)
+    fn image_color_contrast(mut image: Image, contrast: i32) = "ImageColorContrast"
+    /// Modify image color: brightness (-255 to 255)
+    fn image_color_brightness(mut image: Image, brightness: i32) = "ImageColorBrightness"
+    /// Modify image color: replace color
+    fn image_color_replace(mut image: Image, move color: Color, move replace: Color) = "ImageColorReplace"
+    /// Load color data from image as a Color array (RGBA - 32bit)
+    fn load_image_colors(move image: Image) -> Option<std.ffi.MutPtr<Color>> = "LoadImageColors"
+    /// Load colors palette from image as a Color array (RGBA - 32bit)
+    fn load_image_palette(move image: Image, max_palette_size: i32, mut color_count: i32) -> Option<std.ffi.MutPtr<Color>> = "LoadImagePalette"
+    /// Unload color data loaded with LoadImageColors()
+    fn unload_image_colors(colors: Option<std.ffi.MutPtr<Color>>) = "UnloadImageColors"
+    /// Unload colors palette loaded with LoadImagePalette()
+    fn unload_image_palette(colors: Option<std.ffi.MutPtr<Color>>) = "UnloadImagePalette"
+    /// Get image alpha border rectangle
+    fn get_image_alpha_border(move image: Image, threshold: f32) -> Rectangle = "GetImageAlphaBorder"
+    /// Get image pixel color at (x, y) position
+    fn get_image_color(move image: Image, x: i32, y: i32) -> Color = "GetImageColor"
+    /// Clear image background with provided color
+    fn image_clear_background(mut dst: Image, move color: Color) = "ImageClearBackground"
+    /// Draw pixel within an image
+    fn image_draw_pixel(mut dst: Image, pos_x: i32, pos_y: i32, move color: Color) = "ImageDrawPixel"
+    /// Draw pixel within an image (Vector version)
+    fn image_draw_pixel_v(mut dst: Image, move position: Vector2, move color: Color) = "ImageDrawPixelV"
+    /// Draw line within an image
+    fn image_draw_line(mut dst: Image, start_pos_x: i32, start_pos_y: i32, end_pos_x: i32, end_pos_y: i32, move color: Color) = "ImageDrawLine"
+    /// Draw line within an image (Vector version)
+    fn image_draw_line_v(mut dst: Image, move start: Vector2, move end: Vector2, move color: Color) = "ImageDrawLineV"
+    /// Draw a line defining thickness within an image
+    fn image_draw_line_ex(mut dst: Image, move start: Vector2, move end: Vector2, thick: i32, move color: Color) = "ImageDrawLineEx"
+    /// Draw a lines sequence within an image
+    fn image_draw_line_strip(mut dst: Image, @ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "ImageDrawLineStrip"
+    /// Draw triangle within an image
+    fn image_draw_triangle(mut dst: Image, move v1: Vector2, move v2: Vector2, move v3: Vector2, move color: Color) = "ImageDrawTriangle"
+    /// Draw triangle with interpolated colors within an image
+    fn image_draw_triangle_gradient(mut dst: Image, move v1: Vector2, move v2: Vector2, move v3: Vector2, move c1: Color, move c2: Color, move c3: Color) = "ImageDrawTriangleGradient"
+    /// Draw triangle outline within an image
+    fn image_draw_triangle_lines(mut dst: Image, move v1: Vector2, move v2: Vector2, move v3: Vector2, move color: Color) = "ImageDrawTriangleLines"
+    /// Draw a triangle fan defined by points within an image (first vertex is the center)
+    fn image_draw_triangle_fan(mut dst: Image, @ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "ImageDrawTriangleFan"
+    /// Draw a triangle strip defined by points within an image
+    fn image_draw_triangle_strip(mut dst: Image, @ptr points: Option<[Vector2]>, point_count: i32, move color: Color) = "ImageDrawTriangleStrip"
+    /// Draw rectangle within an image
+    fn image_draw_rectangle(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, move color: Color) = "ImageDrawRectangle"
+    /// Draw rectangle within an image (Vector version)
+    fn image_draw_rectangle_v(mut dst: Image, move position: Vector2, move size: Vector2, move color: Color) = "ImageDrawRectangleV"
+    /// Draw rectangle within an image
+    fn image_draw_rectangle_rec(mut dst: Image, move rec: Rectangle, move color: Color) = "ImageDrawRectangleRec"
+    /// Draw a color-filled rectangle with pro parameters within and image
+    fn image_draw_rectangle_pro(mut dst: Image, move rec: Rectangle, move origin: Vector2, rotation: f32, move color: Color) = "ImageDrawRectanglePro"
+    /// Draw rectangle lines within an image
+    fn image_draw_rectangle_lines(mut dst: Image, pos_x: i32, pos_y: i32, width: i32, height: i32, move color: Color) = "ImageDrawRectangleLines"
+    /// Draw rectangle lines within an image with line thickness
+    fn image_draw_rectangle_lines_ex(mut dst: Image, move rec: Rectangle, thick: i32, move color: Color) = "ImageDrawRectangleLinesEx"
+    /// Draw rectangle with gradient colors within an image, counter-clockwise color order
+    fn image_draw_rectangle_gradient_ex(mut dst: Image, move rec: Rectangle, move col1: Color, move col2: Color, move col3: Color, move col4: Color) = "ImageDrawRectangleGradientEx"
+    /// Draw a filled circle within an image
+    fn image_draw_circle(mut dst: Image, center_x: i32, center_y: i32, radius: i32, move color: Color) = "ImageDrawCircle"
+    /// Draw a filled circle within an image (Vector version)
+    fn image_draw_circle_v(mut dst: Image, move center: Vector2, radius: i32, move color: Color) = "ImageDrawCircleV"
+    /// Draw circle outline within an image
+    fn image_draw_circle_lines(mut dst: Image, center_x: i32, center_y: i32, radius: i32, move color: Color) = "ImageDrawCircleLines"
+    /// Draw circle outline within an image (Vector version)
+    fn image_draw_circle_lines_v(mut dst: Image, move center: Vector2, radius: i32, move color: Color) = "ImageDrawCircleLinesV"
+    /// Draw a gradient-filled circle within an image
+    fn image_draw_circle_gradient(mut dst: Image, move center: Vector2, radius: f32, move inner: Color, move outer: Color) = "ImageDrawCircleGradient"
+    /// Draw an image within an image
+    fn image_draw_image(mut dst: Image, move src: Image, pos_x: i32, pos_y: i32, move tint: Color) = "ImageDrawImage"
+    /// Draw an image with scaling and rotation within an image
+    fn image_draw_image_ex(mut dst: Image, move src: Image, move position: Vector2, rotation: f32, scale: f32, move tint: Color) = "ImageDrawImageEx"
+    /// Draw a part of an image defined by a rectangle within an image
+    fn image_draw_image_rec(mut dst: Image, move src: Image, move src_rec: Rectangle, move position: Vector2, move tint: Color) = "ImageDrawImageRec"
+    /// Draw a part of an image defined by a rectangle into destination rectangle, with scaling and rotation, within an image
+    fn image_draw_image_pro(mut dst: Image, move src: Image, move src_rec: Rectangle, move dst_rec: Rectangle, move origin: Vector2, rotation: f32, move tint: Color) = "ImageDrawImagePro"
+    /// Draw text (using default font) within an image (destination)
+    fn image_draw_text(mut dst: Image, text: std.ffi.CStr, pos_x: i32, pos_y: i32, font_size: i32, move color: Color) = "ImageDrawText"
+    /// Draw text (custom sprite font) within an image (destination)
+    fn image_draw_text_ex(mut dst: Image, move font: Font, text: std.ffi.CStr, move position: Vector2, font_size: f32, spacing: f32, move tint: Color) = "ImageDrawTextEx"
+    /// Draw text using Font and pro parameters (rotation)
+    fn image_draw_text_pro(mut dst: Image, move font: Font, text: std.ffi.CStr, move position: Vector2, move origin: Vector2, rotation: f32, font_size: f32, spacing: f32, move tint: Color) = "ImageDrawTextPro"
+    /// Load texture from file into GPU memory (VRAM)
+    fn load_texture(file_name: std.ffi.CStr) -> Texture = "LoadTexture"
+    /// Load texture from image data
+    fn load_texture_from_image(move image: Image) -> Texture = "LoadTextureFromImage"
+    /// Load cubemap from image, multiple image cubemap layouts supported
+    fn load_texture_cubemap(move image: Image, layout: i32) -> Texture = "LoadTextureCubemap"
+    /// Load texture for rendering (framebuffer)
+    fn load_render_texture(width: i32, height: i32) -> RenderTexture = "LoadRenderTexture"
+    /// Load texture for rendering (framebuffer), with specific format
+    fn load_render_texture_ex(width: i32, height: i32, format: i32) -> RenderTexture = "LoadRenderTextureEx"
+    /// Check if texture is valid (loaded in GPU)
+    fn is_texture_valid(move texture: Texture) -> bool = "IsTextureValid"
+    /// Unload texture from GPU memory (VRAM)
+    fn unload_texture(move texture: Texture) = "UnloadTexture"
+    /// Check if render texture is valid (loaded in GPU)
+    fn is_render_texture_valid(move target: RenderTexture) -> bool = "IsRenderTextureValid"
+    /// Unload render texture from GPU memory (VRAM)
+    fn unload_render_texture(move target: RenderTexture) = "UnloadRenderTexture"
+    /// Update GPU texture with new data (pixels should be able to fill texture)
+    fn update_texture(move texture: Texture, @ptr pixels: Option<[u8]>) = "UpdateTexture"
+    /// Update GPU texture rectangle with new data (pixels and rec should fit in texture)
+    fn update_texture_rec(move texture: Texture, move rec: Rectangle, @ptr pixels: Option<[u8]>) = "UpdateTextureRec"
+    /// Generate GPU mipmaps for a texture
+    fn gen_texture_mipmaps(mut texture: Texture) = "GenTextureMipmaps"
+    /// Set texture scaling filter mode
+    fn set_texture_filter(move texture: Texture, filter: i32) = "SetTextureFilter"
+    /// Set texture wrapping mode
+    fn set_texture_wrap(move texture: Texture, wrap: i32) = "SetTextureWrap"
+    /// Draw a Texture2D
+    fn draw_texture(move texture: Texture, pos_x: i32, pos_y: i32, move tint: Color) = "DrawTexture"
+    /// Draw a Texture2D with position defined as Vector2
+    fn draw_texture_v(move texture: Texture, move position: Vector2, move tint: Color) = "DrawTextureV"
+    /// Draw a Texture2D with rotation and scale
+    fn draw_texture_ex(move texture: Texture, move position: Vector2, rotation: f32, scale: f32, move tint: Color) = "DrawTextureEx"
+    /// Draw a part of a texture defined by a rectangle
+    fn draw_texture_rec(move texture: Texture, move rec: Rectangle, move position: Vector2, move tint: Color) = "DrawTextureRec"
+    /// Draw a part of a texture defined by a source rectangle to destination rectangle, with scaling and rotation
+    fn draw_texture_pro(move texture: Texture, move srcrec: Rectangle, move dstrec: Rectangle, move origin: Vector2, rotation: f32, move tint: Color) = "DrawTexturePro"
+    /// Draw a texture (or part of it) that stretches or shrinks nicely
+    fn draw_texture_npatch(move texture: Texture, move n_patch_info: NPatchInfo, move dstrec: Rectangle, move origin: Vector2, rotation: f32, move tint: Color) = "DrawTextureNPatch"
+    /// Check if two colors are equal
+    fn color_is_equal(move col1: Color, move col2: Color) -> bool = "ColorIsEqual"
+    /// Get color with alpha applied, alpha goes from 0.0f to 1.0f
+    fn fade(move color: Color, alpha: f32) -> Color = "Fade"
+    /// Get hexadecimal value for a Color (0xRRGGBBAA)
+    fn color_to_int(move color: Color) -> i32 = "ColorToInt"
+    /// Get Color normalized as float [0..1]
+    fn color_normalize(move color: Color) -> Vector4 = "ColorNormalize"
+    /// Get Color from normalized values [0..1]
+    fn color_from_normalized(move normalized: Vector4) -> Color = "ColorFromNormalized"
+    /// Get HSV values for a Color, hue [0..360], saturation/value [0..1]
+    fn color_to_hsv(move color: Color) -> Vector3 = "ColorToHSV"
+    /// Get a Color from HSV values, hue [0..360], saturation/value [0..1]
+    fn color_from_hsv(hue: f32, saturation: f32, value: f32) -> Color = "ColorFromHSV"
+    /// Get color multiplied with another color
+    fn color_tint(move color: Color, move tint: Color) -> Color = "ColorTint"
+    /// Get color with brightness correction, brightness factor goes from -1.0f to 1.0f
+    fn color_brightness(move color: Color, factor: f32) -> Color = "ColorBrightness"
+    /// Get color with contrast correction, contrast values between -1.0f and 1.0f
+    fn color_contrast(move color: Color, contrast: f32) -> Color = "ColorContrast"
+    /// Get color with alpha applied, alpha goes from 0.0f to 1.0f
+    fn color_alpha(move color: Color, alpha: f32) -> Color = "ColorAlpha"
+    /// Get src alpha-blended into dst color with tint
+    fn color_alpha_blend(move dst: Color, move src: Color, move tint: Color) -> Color = "ColorAlphaBlend"
+    /// Get color lerp interpolation between two colors, factor [0.0f..1.0f]
+    fn color_lerp(move color1: Color, move color2: Color, factor: f32) -> Color = "ColorLerp"
+    /// Get Color structure from hexadecimal value
+    fn get_color(hex_value: u32) -> Color = "GetColor"
+    /// Get Color from a source pixel pointer of certain format
+    fn get_pixel_color(@ptr src_ptr: [u8], format: i32) -> Color = "GetPixelColor"
+    /// Set color formatted into destination pixel pointer
+    fn set_pixel_color(@ptr mut dst_ptr: [u8], move color: Color, format: i32) = "SetPixelColor"
+    /// Get pixel data size in bytes for certain format
+    fn get_pixel_data_size(width: i32, height: i32, format: i32) -> i32 = "GetPixelDataSize"
+    /// Get the default Font
+    fn get_font_default() -> Font = "GetFontDefault"
+    /// Load font from file into GPU memory (VRAM)
+    fn load_font(file_name: std.ffi.CStr) -> Font = "LoadFont"
+    /// Load font from file with defined codepoints and generation size, use NULL for codepoints and 0 for codepointCount to load the default character set, font size is provided in pixels height
+    fn load_font_ex(file_name: std.ffi.CStr, font_size: i32, @ptr codepoints: Option<[i32]>, codepoint_count: i32) -> Font = "LoadFontEx"
+    /// Load font from Image (XNA style)
+    fn load_font_from_image(move image: Image, move key: Color, first_char: i32) -> Font = "LoadFontFromImage"
+    /// Load font from memory buffer, fileType refers to extension: i.e. '.ttf'
+    fn load_font_from_memory(file_type: std.ffi.CStr, @ptr file_data: [u8], data_size: i32, font_size: i32, @ptr codepoints: Option<[i32]>, codepoint_count: i32) -> Font = "LoadFontFromMemory"
+    /// Check if font is valid (font data loaded, WARNING: GPU texture not checked)
+    fn is_font_valid(move font: Font) -> bool = "IsFontValid"
+    /// Load font data for further use
+    fn load_font_data(@ptr file_data: [u8], data_size: i32, font_size: i32, @ptr codepoints: Option<[i32]>, codepoint_count: i32, font_type: i32, mut glyph_count: i32) -> Option<std.ffi.MutPtr<GlyphInfo>> = "LoadFontData"
+    /// Generate image font atlas using chars info
+    fn gen_image_font_atlas(glyphs: Option<std.ffi.Ptr<GlyphInfo>>, mut glyph_recs: u64, glyph_count: i32, font_size: i32, padding: i32, pack_method: i32) -> Image = "GenImageFontAtlas"
+    /// Unload font chars info data (RAM)
+    fn unload_font_data(glyphs: Option<std.ffi.MutPtr<GlyphInfo>>, glyph_count: i32) = "UnloadFontData"
+    /// Unload font from GPU memory (VRAM)
+    fn unload_font(move font: Font) = "UnloadFont"
+    /// Export font as code file, returns true on success
+    fn export_font_as_code(move font: Font, file_name: std.ffi.CStr) -> bool = "ExportFontAsCode"
+    /// Draw current FPS
+    fn draw_fps(pos_x: i32, pos_y: i32) = "DrawFPS"
+    /// Draw text (using default font)
+    fn draw_text(text: std.ffi.CStr, pos_x: i32, pos_y: i32, font_size: i32, move color: Color) = "DrawText"
+    /// Draw text using font and additional parameters
+    fn draw_text_ex(move font: Font, text: std.ffi.CStr, move position: Vector2, font_size: f32, spacing: f32, move tint: Color) = "DrawTextEx"
+    /// Draw text using Font and pro parameters (rotation)
+    fn draw_text_pro(move font: Font, text: std.ffi.CStr, move position: Vector2, move origin: Vector2, rotation: f32, font_size: f32, spacing: f32, move tint: Color) = "DrawTextPro"
+    /// Draw one character (codepoint)
+    fn draw_text_codepoint(move font: Font, codepoint: i32, move position: Vector2, font_size: f32, move tint: Color) = "DrawTextCodepoint"
+    /// Draw multiple characters (codepoint)
+    fn draw_text_codepoints(move font: Font, @ptr codepoints: [i32], codepoint_count: i32, move position: Vector2, font_size: f32, spacing: f32, move tint: Color) = "DrawTextCodepoints"
+    /// Set vertical line spacing when drawing with line-breaks
+    fn set_text_line_spacing(spacing: i32) = "SetTextLineSpacing"
+    /// Measure string width for default font
+    fn measure_text(text: std.ffi.CStr, font_size: i32) -> i32 = "MeasureText"
+    /// Measure string size for Font
+    fn measure_text_ex(move font: Font, text: std.ffi.CStr, font_size: f32, spacing: f32) -> Vector2 = "MeasureTextEx"
+    /// Measure string size for an existing array of codepoints for Font
+    fn measure_text_codepoints(move font: Font, @ptr codepoints: [i32], length: i32, font_size: f32, spacing: f32) -> Vector2 = "MeasureTextCodepoints"
+    /// Get glyph index position in font for a codepoint (unicode character), fallback to '?' if not found
+    fn get_glyph_index(move font: Font, codepoint: i32) -> i32 = "GetGlyphIndex"
+    /// Get glyph font info data for a codepoint (unicode character), fallback to '?' if not found
+    fn get_glyph_info(move font: Font, codepoint: i32) -> GlyphInfo = "GetGlyphInfo"
+    /// Get glyph rectangle in font atlas for a codepoint (unicode character), fallback to '?' if not found
+    fn get_glyph_atlas_rec(move font: Font, codepoint: i32) -> Rectangle = "GetGlyphAtlasRec"
+    /// Load UTF-8 text encoded from codepoints array
+    fn load_utf8(@ptr codepoints: [i32], length: i32) -> Option<std.ffi.MutPtr<u8>> = "LoadUTF8"
+    /// Unload UTF-8 text encoded from codepoints array
+    fn unload_utf8(text: Option<std.ffi.MutPtr<u8>>) = "UnloadUTF8"
+    /// Load all codepoints from a UTF-8 text string, codepoints count returned by parameter
+    fn load_codepoints(text: std.ffi.CStr, mut count: i32) -> Option<std.ffi.MutPtr<i32>> = "LoadCodepoints"
+    /// Unload codepoints data from memory
+    fn unload_codepoints(codepoints: Option<std.ffi.MutPtr<i32>>) = "UnloadCodepoints"
+    /// Get total number of codepoints in a UTF-8 encoded string
+    fn get_codepoint_count(text: std.ffi.CStr) -> i32 = "GetCodepointCount"
+    /// Get next codepoint in a UTF-8 encoded string, 0x3f('?') is returned on failure
+    fn get_codepoint(text: std.ffi.CStr, mut codepoint_size: i32) -> i32 = "GetCodepoint"
+    /// Get next codepoint in a UTF-8 encoded string, 0x3f('?') is returned on failure
+    fn get_codepoint_next(text: std.ffi.CStr, mut codepoint_size: i32) -> i32 = "GetCodepointNext"
+    /// Get previous codepoint in a UTF-8 encoded string, 0x3f('?') is returned on failure
+    fn get_codepoint_previous(text: std.ffi.CStr, mut codepoint_size: i32) -> i32 = "GetCodepointPrevious"
+    /// Encode one codepoint into UTF-8 byte array (array length returned as parameter)
+    fn codepoint_to_utf8(codepoint: i32, mut utf8_size: i32) -> Option<std.ffi.CStr> = "CodepointToUTF8"
+    /// Load text as separate lines ('\n')
+    fn load_text_lines(text: std.ffi.CStr, mut count: i32) -> Option<std.ffi.MutPtr<u64>> = "LoadTextLines"
+    /// Unload text lines
+    fn unload_text_lines(text: Option<std.ffi.MutPtr<u64>>, line_count: i32) = "UnloadTextLines"
+    /// Copy one string to another, returns bytes copied
+    fn text_copy(@ptr mut dst: [u8], src: std.ffi.CStr) -> i32 = "TextCopy"
+    /// Check if two text strings are equal
+    fn text_is_equal(text1: std.ffi.CStr, text2: std.ffi.CStr) -> bool = "TextIsEqual"
+    /// Get text length, checks for '\0' ending
+    fn text_length(text: std.ffi.CStr) -> u32 = "TextLength"
+    /// Format text with one i32 argument via Raylib TextFormat (prefer Blood string interpolation).
+    fn text_format_i32(text: std.ffi.CStr, ... value: i32) -> Option<std.ffi.CStr> = "TextFormat"
+    /// Get a piece of a text string
+    fn text_subtext(text: std.ffi.CStr, position: i32, length: i32) -> Option<std.ffi.CStr> = "TextSubtext"
+    /// Remove text spaces, concat words
+    fn text_remove_spaces(text: std.ffi.CStr) -> Option<std.ffi.CStr> = "TextRemoveSpaces"
+    /// Get text between two strings
+    fn get_text_between(text: std.ffi.CStr, begin: std.ffi.CStr, end: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "GetTextBetween"
+    /// Replace text string with new string
+    fn text_replace(text: std.ffi.CStr, search: std.ffi.CStr, replacement: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextReplace"
+    /// Replace text string with new string, memory must be MemFree()
+    fn text_replace_alloc(text: std.ffi.CStr, search: std.ffi.CStr, replacement: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextReplaceAlloc"
+    /// Replace text between two specific strings
+    fn text_replace_between(text: std.ffi.CStr, begin: std.ffi.CStr, end: std.ffi.CStr, replacement: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextReplaceBetween"
+    /// Replace text between two specific strings, memory must be MemFree()
+    fn text_replace_between_alloc(text: std.ffi.CStr, begin: std.ffi.CStr, end: std.ffi.CStr, replacement: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextReplaceBetweenAlloc"
+    /// Insert text in a defined byte position
+    fn text_insert(text: std.ffi.CStr, insert: std.ffi.CStr, position: i32) -> Option<std.ffi.MutPtr<u8>> = "TextInsert"
+    /// Insert text in a defined byte position, memory must be MemFree()
+    fn text_insert_alloc(text: std.ffi.CStr, insert: std.ffi.CStr, position: i32) -> Option<std.ffi.MutPtr<u8>> = "TextInsertAlloc"
+    /// Join text strings with delimiter
+    fn text_join(text_list: Option<std.ffi.MutPtr<u64>>, count: i32, delimiter: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextJoin"
+    /// Split text into multiple strings, using MAX_TEXTSPLIT_COUNT static strings
+    fn text_split(text: std.ffi.CStr, delimiter: u8, mut count: i32) -> Option<std.ffi.MutPtr<u64>> = "TextSplit"
+    /// Append text at specific position and move cursor
+    fn text_append(@ptr mut text: [u8], append: std.ffi.CStr, mut position: i32) = "TextAppend"
+    /// Find first text occurrence within a string, -1 if not found
+    fn text_find_index(text: std.ffi.CStr, search: std.ffi.CStr) -> i32 = "TextFindIndex"
+    /// Get upper case version of provided string
+    fn text_to_upper(text: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextToUpper"
+    /// Get lower case version of provided string
+    fn text_to_lower(text: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextToLower"
+    /// Get Pascal case notation version of provided string
+    fn text_to_pascal(text: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextToPascal"
+    /// Get Snake case notation version of provided string
+    fn text_to_snake(text: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextToSnake"
+    /// Get Camel case notation version of provided string
+    fn text_to_camel(text: std.ffi.CStr) -> Option<std.ffi.MutPtr<u8>> = "TextToCamel"
+    /// Get integer value from text
+    fn text_to_integer(text: std.ffi.CStr) -> i32 = "TextToInteger"
+    /// Get float value from text
+    fn text_to_float(text: std.ffi.CStr) -> f32 = "TextToFloat"
+    /// Draw a line in 3D world space
+    fn draw_line_3d(move start_pos: Vector3, move end_pos: Vector3, move color: Color) = "DrawLine3D"
+    /// Draw a point in 3D space, actually a small line
+    fn draw_point_3d(move position: Vector3, move color: Color) = "DrawPoint3D"
+    /// Draw a circle in 3D world space
+    fn draw_circle_3d(move center: Vector3, radius: f32, move rotation_axis: Vector3, rotation_angle: f32, move color: Color) = "DrawCircle3D"
+    /// Draw a color-filled triangle, counter-clockwise vertex order
+    fn draw_triangle_3d(move v1: Vector3, move v2: Vector3, move v3: Vector3, move color: Color) = "DrawTriangle3D"
+    /// Draw a triangle strip defined by points
+    fn draw_triangle_strip_3d(@ptr points: Option<[Vector3]>, point_count: i32, move color: Color) = "DrawTriangleStrip3D"
+    /// Draw cube
+    fn draw_cube(move position: Vector3, width: f32, height: f32, length: f32, move color: Color) = "DrawCube"
+    /// Draw cube (Vector version)
+    fn draw_cube_v(move position: Vector3, move size: Vector3, move color: Color) = "DrawCubeV"
+    /// Draw cube wires
+    fn draw_cube_wires(move position: Vector3, width: f32, height: f32, length: f32, move color: Color) = "DrawCubeWires"
+    /// Draw cube wires (Vector version)
+    fn draw_cube_wires_v(move position: Vector3, move size: Vector3, move color: Color) = "DrawCubeWiresV"
+    /// Draw sphere
+    fn draw_sphere(move center_pos: Vector3, radius: f32, move color: Color) = "DrawSphere"
+    /// Draw sphere with defined rings and slices
+    fn draw_sphere_ex(move center_pos: Vector3, radius: f32, rings: i32, slices: i32, move color: Color) = "DrawSphereEx"
+    /// Draw sphere wires
+    fn draw_sphere_wires(move center_pos: Vector3, radius: f32, rings: i32, slices: i32, move color: Color) = "DrawSphereWires"
+    /// Draw a cylinder/cone
+    fn draw_cylinder(move position: Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, move color: Color) = "DrawCylinder"
+    /// Draw a cylinder with base at startPos and top at endPos
+    fn draw_cylinder_ex(move start_pos: Vector3, move end_pos: Vector3, start_radius: f32, end_radius: f32, sides: i32, move color: Color) = "DrawCylinderEx"
+    /// Draw a cylinder/cone wires
+    fn draw_cylinder_wires(move position: Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, move color: Color) = "DrawCylinderWires"
+    /// Draw a cylinder wires with base at startPos and top at endPos
+    fn draw_cylinder_wires_ex(move start_pos: Vector3, move end_pos: Vector3, start_radius: f32, end_radius: f32, sides: i32, move color: Color) = "DrawCylinderWiresEx"
+    /// Draw a capsule with the center of its sphere caps at startPos and endPos
+    fn draw_capsule(move start_pos: Vector3, move end_pos: Vector3, radius: f32, rings: i32, slices: i32, move color: Color) = "DrawCapsule"
+    /// Draw capsule wireframe with the center of its sphere caps at startPos and endPos
+    fn draw_capsule_wires(move start_pos: Vector3, move end_pos: Vector3, radius: f32, rings: i32, slices: i32, move color: Color) = "DrawCapsuleWires"
+    /// Draw a plane XZ
+    fn draw_plane(move center_pos: Vector3, move size: Vector2, move color: Color) = "DrawPlane"
+    /// Draw a ray line
+    fn draw_ray(move ray: Ray, move color: Color) = "DrawRay"
+    /// Draw a grid (centered at (0, 0, 0))
+    fn draw_grid(slices: i32, spacing: f32) = "DrawGrid"
+    /// Load model from files (meshes and materials)
+    fn load_model(file_name: std.ffi.CStr) -> Model = "LoadModel"
+    /// Load model from generated mesh (default material)
+    fn load_model_from_mesh(move mesh: Mesh) -> Model = "LoadModelFromMesh"
+    /// Check if model is valid (loaded in GPU, VAO/VBOs)
+    fn is_model_valid(move model: Model) -> bool = "IsModelValid"
+    /// Unload model (including meshes) from memory (RAM and/or VRAM)
+    fn unload_model(move model: Model) = "UnloadModel"
+    /// Compute model bounding box limits (considers all meshes)
+    fn get_model_bounding_box(move model: Model) -> BoundingBox = "GetModelBoundingBox"
+    /// Draw a model (with texture if set)
+    fn draw_model(move model: Model, move position: Vector3, scale: f32, move tint: Color) = "DrawModel"
+    /// Draw a model with custom transform
+    fn draw_model_ex(move model: Model, move position: Vector3, move rotation_axis: Vector3, rotation_angle: f32, move scale: Vector3, move tint: Color) = "DrawModelEx"
+    /// Draw a model wires (with texture if set)
+    fn draw_model_wires(move model: Model, move position: Vector3, scale: f32, move tint: Color) = "DrawModelWires"
+    /// Draw a model wires with custom transform
+    fn draw_model_wires_ex(move model: Model, move position: Vector3, move rotation_axis: Vector3, rotation_angle: f32, move scale: Vector3, move tint: Color) = "DrawModelWiresEx"
+    /// Draw bounding box (wires)
+    fn draw_bounding_box(move box: BoundingBox, move color: Color) = "DrawBoundingBox"
+    /// Draw a billboard texture
+    fn draw_billboard(move camera: Camera3D, move texture: Texture, move position: Vector3, scale: f32, move tint: Color) = "DrawBillboard"
+    /// Draw a billboard texture defined by rectangle
+    fn draw_billboard_rec(move camera: Camera3D, move texture: Texture, move rec: Rectangle, move position: Vector3, move size: Vector2, move tint: Color) = "DrawBillboardRec"
+    /// Draw a billboard texture defined by source rectangle with scaling and rotation
+    fn draw_billboard_pro(move camera: Camera3D, move texture: Texture, move rec: Rectangle, move position: Vector3, move up: Vector3, move size: Vector2, move origin: Vector2, rotation: f32, move tint: Color) = "DrawBillboardPro"
+    /// Upload mesh vertex data in GPU and provide VAO/VBO ids
+    fn upload_mesh(mut mesh: Mesh, dynamic: bool) = "UploadMesh"
+    /// Update mesh vertex data in GPU for a specific buffer index
+    fn update_mesh_buffer(move mesh: Mesh, index: i32, @ptr data: Option<[u8]>, data_size: i32, offset: i32) = "UpdateMeshBuffer"
+    /// Unload mesh data from CPU and GPU
+    fn unload_mesh(move mesh: Mesh) = "UnloadMesh"
+    /// Draw a 3d mesh with material and transform
+    fn draw_mesh(move mesh: Mesh, move material: Material, move transform: Matrix) = "DrawMesh"
+    /// Draw multiple mesh instances with material and different transforms
+    fn draw_mesh_instanced(move mesh: Mesh, move material: Material, @ptr transforms: [Matrix], instances: i32) = "DrawMeshInstanced"
+    /// Compute mesh bounding box limits
+    fn get_mesh_bounding_box(move mesh: Mesh) -> BoundingBox = "GetMeshBoundingBox"
+    /// Compute mesh tangents
+    fn gen_mesh_tangents(mut mesh: Mesh) = "GenMeshTangents"
+    /// Export mesh data to file, returns true on success
+    fn export_mesh(move mesh: Mesh, file_name: std.ffi.CStr) -> bool = "ExportMesh"
+    /// Export mesh as code file (.h) defining multiple arrays of vertex attributes
+    fn export_mesh_as_code(move mesh: Mesh, file_name: std.ffi.CStr) -> bool = "ExportMeshAsCode"
+    /// Generate polygonal mesh
+    fn gen_mesh_poly(sides: i32, radius: f32) -> Mesh = "GenMeshPoly"
+    /// Generate plane mesh (with subdivisions)
+    fn gen_mesh_plane(width: f32, length: f32, res_x: i32, res_z: i32) -> Mesh = "GenMeshPlane"
+    /// Generate cuboid mesh
+    fn gen_mesh_cube(width: f32, height: f32, length: f32) -> Mesh = "GenMeshCube"
+    /// Generate sphere mesh (standard sphere)
+    fn gen_mesh_sphere(radius: f32, rings: i32, slices: i32) -> Mesh = "GenMeshSphere"
+    /// Generate half-sphere mesh (no bottom cap)
+    fn gen_mesh_hemi_sphere(radius: f32, rings: i32, slices: i32) -> Mesh = "GenMeshHemiSphere"
+    /// Generate cylinder mesh
+    fn gen_mesh_cylinder(radius: f32, height: f32, slices: i32) -> Mesh = "GenMeshCylinder"
+    /// Generate cone/pyramid mesh
+    fn gen_mesh_cone(radius: f32, height: f32, slices: i32) -> Mesh = "GenMeshCone"
+    /// Generate torus mesh
+    fn gen_mesh_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh = "GenMeshTorus"
+    /// Generate trefoil knot mesh
+    fn gen_mesh_knot(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Mesh = "GenMeshKnot"
+    /// Generate heightmap mesh from image data
+    fn gen_mesh_heightmap(move heightmap: Image, move size: Vector3) -> Mesh = "GenMeshHeightmap"
+    /// Generate cubes-based map mesh from image data
+    fn gen_mesh_cubicmap(move cubicmap: Image, move cube_size: Vector3) -> Mesh = "GenMeshCubicmap"
+    /// Load materials from model file
+    fn load_materials(file_name: std.ffi.CStr, mut material_count: i32) -> Option<std.ffi.MutPtr<Material>> = "LoadMaterials"
+    /// Load default material (Supports: DIFFUSE, SPECULAR, NORMAL maps)
+    fn load_material_default() -> Material = "LoadMaterialDefault"
+    /// Check if material is valid (shader assigned, map textures loaded in GPU)
+    fn is_material_valid(move material: Material) -> bool = "IsMaterialValid"
+    /// Unload material from GPU memory (VRAM)
+    fn unload_material(move material: Material) = "UnloadMaterial"
+    /// Set texture for a material map type (MATERIAL_MAP_DIFFUSE, MATERIAL_MAP_SPECULAR...)
+    fn set_material_texture(mut material: Material, map_type: i32, move texture: Texture) = "SetMaterialTexture"
+    /// Set material for a mesh
+    fn set_model_mesh_material(mut model: Model, mesh_id: i32, material_id: i32) = "SetModelMeshMaterial"
+    /// Load model animations from file
+    fn load_model_animations(file_name: std.ffi.CStr, mut anim_count: i32) -> Option<std.ffi.MutPtr<ModelAnimation>> = "LoadModelAnimations"
+    /// Update model animation pose (vertex buffers and bone matrices)
+    fn update_model_animation(move model: Model, move anim: ModelAnimation, frame: f32) = "UpdateModelAnimation"
+    /// Update model animation pose, blending two animations
+    fn update_model_animation_ex(move model: Model, move anim_a: ModelAnimation, frame_a: f32, move anim_b: ModelAnimation, frame_b: f32, blend: f32) = "UpdateModelAnimationEx"
+    /// Unload animation array data
+    fn unload_model_animations(animations: Option<std.ffi.MutPtr<ModelAnimation>>, anim_count: i32) = "UnloadModelAnimations"
+    /// Check model animation skeleton match
+    fn is_model_animation_valid(move model: Model, move anim: ModelAnimation) -> bool = "IsModelAnimationValid"
+    /// Check collision between two spheres
+    fn check_collision_spheres(move center1: Vector3, radius1: f32, move center2: Vector3, radius2: f32) -> bool = "CheckCollisionSpheres"
+    /// Check collision between two bounding boxes
+    fn check_collision_boxes(move box1: BoundingBox, move box2: BoundingBox) -> bool = "CheckCollisionBoxes"
+    /// Check collision between box and sphere
+    fn check_collision_box_sphere(move box: BoundingBox, move center: Vector3, radius: f32) -> bool = "CheckCollisionBoxSphere"
+    /// Get collision info between ray and sphere
+    fn get_ray_collision_sphere(move ray: Ray, move center: Vector3, radius: f32) -> RayCollision = "GetRayCollisionSphere"
+    /// Get collision info between ray and box
+    fn get_ray_collision_box(move ray: Ray, move box: BoundingBox) -> RayCollision = "GetRayCollisionBox"
+    /// Get collision info between ray and mesh
+    fn get_ray_collision_mesh(move ray: Ray, move mesh: Mesh, move transform: Matrix) -> RayCollision = "GetRayCollisionMesh"
+    /// Get collision info between ray and triangle
+    fn get_ray_collision_triangle(move ray: Ray, move p1: Vector3, move p2: Vector3, move p3: Vector3) -> RayCollision = "GetRayCollisionTriangle"
+    /// Get collision info between ray and quad
+    fn get_ray_collision_quad(move ray: Ray, move p1: Vector3, move p2: Vector3, move p3: Vector3, move p4: Vector3) -> RayCollision = "GetRayCollisionQuad"
+    /// Initialize audio device and context
+    fn init_audio_device() = "InitAudioDevice"
+    /// Close the audio device and context
+    fn close_audio_device() = "CloseAudioDevice"
+    /// Check if audio device has been initialized successfully
+    fn is_audio_device_ready() -> bool = "IsAudioDeviceReady"
+    /// Set master volume (listener)
+    fn set_master_volume(volume: f32) = "SetMasterVolume"
+    /// Get master volume (listener)
+    fn get_master_volume() -> f32 = "GetMasterVolume"
+    /// Load wave data from file
+    fn load_wave(file_name: std.ffi.CStr) -> Wave = "LoadWave"
+    /// Load wave from memory buffer, fileType refers to extension: i.e. '.wav'
+    fn load_wave_from_memory(file_type: std.ffi.CStr, @ptr file_data: [u8], data_size: i32) -> Wave = "LoadWaveFromMemory"
+    /// Check if wave data is valid (data loaded and parameters)
+    fn is_wave_valid(move wave: Wave) -> bool = "IsWaveValid"
+    /// Load sound from file
+    fn load_sound(file_name: std.ffi.CStr) -> Sound = "LoadSound"
+    /// Load sound from wave data
+    fn load_sound_from_wave(move wave: Wave) -> Sound = "LoadSoundFromWave"
+    /// Load sound alias, new sound that shares the same sample data as the source sound, does not own the sound data
+    fn load_sound_alias(move source: Sound) -> Sound = "LoadSoundAlias"
+    /// Check if sound is valid (data loaded and buffers initialized)
+    fn is_sound_valid(move sound: Sound) -> bool = "IsSoundValid"
+    /// Update sound buffer with new data (default data format: 32 bit float, stereo)
+    fn update_sound(move sound: Sound, @ptr data: Option<[u8]>, frame_count: i32) = "UpdateSound"
+    /// Unload wave data
+    fn unload_wave(move wave: Wave) = "UnloadWave"
+    /// Unload sound
+    fn unload_sound(move sound: Sound) = "UnloadSound"
+    /// Unload sound alias (does not deallocate sample data)
+    fn unload_sound_alias(move alias: Sound) = "UnloadSoundAlias"
+    /// Export wave data to file, returns true on success
+    fn export_wave(move wave: Wave, file_name: std.ffi.CStr) -> bool = "ExportWave"
+    /// Export wave sample data to code (.h), returns true on success
+    fn export_wave_as_code(move wave: Wave, file_name: std.ffi.CStr) -> bool = "ExportWaveAsCode"
+    /// Play a sound
+    fn play_sound(move sound: Sound) = "PlaySound"
+    /// Stop playing a sound
+    fn stop_sound(move sound: Sound) = "StopSound"
+    /// Pause a sound
+    fn pause_sound(move sound: Sound) = "PauseSound"
+    /// Resume a paused sound
+    fn resume_sound(move sound: Sound) = "ResumeSound"
+    /// Check if sound is currently playing
+    fn is_sound_playing(move sound: Sound) -> bool = "IsSoundPlaying"
+    /// Set volume for a sound (1.0 is max level)
+    fn set_sound_volume(move sound: Sound, volume: f32) = "SetSoundVolume"
+    /// Set pitch for a sound (1.0 is base level)
+    fn set_sound_pitch(move sound: Sound, pitch: f32) = "SetSoundPitch"
+    /// Set pan for a sound (-1.0 left, 0.0 center, 1.0 right)
+    fn set_sound_pan(move sound: Sound, pan: f32) = "SetSoundPan"
+    /// Copy a wave to a new wave
+    fn wave_copy(move wave: Wave) -> Wave = "WaveCopy"
+    /// Crop a wave to defined frames range
+    fn wave_crop(mut wave: Wave, init_frame: i32, final_frame: i32) = "WaveCrop"
+    /// Convert wave data to desired format
+    fn wave_format(mut wave: Wave, sample_rate: i32, sample_size: i32, channels: i32) = "WaveFormat"
+    /// Load samples data from wave as a 32bit float data array
+    fn load_wave_samples(move wave: Wave) -> Option<std.ffi.MutPtr<f32>> = "LoadWaveSamples"
+    /// Unload samples data loaded with LoadWaveSamples()
+    fn unload_wave_samples(samples: Option<std.ffi.MutPtr<f32>>) = "UnloadWaveSamples"
+    /// Load music stream from file
+    fn load_music_stream(file_name: std.ffi.CStr) -> Music = "LoadMusicStream"
+    /// Load music stream from data
+    fn load_music_stream_from_memory(file_type: std.ffi.CStr, @ptr data: [u8], data_size: i32) -> Music = "LoadMusicStreamFromMemory"
+    /// Check if music stream is valid (context and buffers initialized)
+    fn is_music_valid(move music: Music) -> bool = "IsMusicValid"
+    /// Unload music stream
+    fn unload_music_stream(move music: Music) = "UnloadMusicStream"
+    /// Start music playing
+    fn play_music_stream(move music: Music) = "PlayMusicStream"
+    /// Check if music is playing
+    fn is_music_stream_playing(move music: Music) -> bool = "IsMusicStreamPlaying"
+    /// Update buffers for music streaming
+    fn update_music_stream(move music: Music) = "UpdateMusicStream"
+    /// Stop music playing
+    fn stop_music_stream(move music: Music) = "StopMusicStream"
+    /// Pause music playing
+    fn pause_music_stream(move music: Music) = "PauseMusicStream"
+    /// Resume playing paused music
+    fn resume_music_stream(move music: Music) = "ResumeMusicStream"
+    /// Seek music to a position (in seconds)
+    fn seek_music_stream(move music: Music, position: f32) = "SeekMusicStream"
+    /// Set volume for music (1.0 is max level)
+    fn set_music_volume(move music: Music, volume: f32) = "SetMusicVolume"
+    /// Set pitch for music (1.0 is base level)
+    fn set_music_pitch(move music: Music, pitch: f32) = "SetMusicPitch"
+    /// Set pan for music (-1.0 left, 0.0 center, 1.0 right)
+    fn set_music_pan(move music: Music, pan: f32) = "SetMusicPan"
+    /// Get music time length (in seconds)
+    fn get_music_time_length(move music: Music) -> f32 = "GetMusicTimeLength"
+    /// Get current music time played (in seconds)
+    fn get_music_time_played(move music: Music) -> f32 = "GetMusicTimePlayed"
+    /// Load audio stream (to stream raw audio pcm data)
+    fn load_audio_stream(sample_rate: u32, sample_size: u32, channels: u32) -> AudioStream = "LoadAudioStream"
+    /// Check if an audio stream is valid (buffers initialized)
+    fn is_audio_stream_valid(move stream: AudioStream) -> bool = "IsAudioStreamValid"
+    /// Unload audio stream and free memory
+    fn unload_audio_stream(move stream: AudioStream) = "UnloadAudioStream"
+    /// Update audio stream buffers with data
+    fn update_audio_stream(move stream: AudioStream, @ptr data: Option<[u8]>, frame_count: i32) = "UpdateAudioStream"
+    /// Check if any audio stream buffers requires refill
+    fn is_audio_stream_processed(move stream: AudioStream) -> bool = "IsAudioStreamProcessed"
+    /// Play audio stream
+    fn play_audio_stream(move stream: AudioStream) = "PlayAudioStream"
+    /// Pause audio stream
+    fn pause_audio_stream(move stream: AudioStream) = "PauseAudioStream"
+    /// Resume audio stream
+    fn resume_audio_stream(move stream: AudioStream) = "ResumeAudioStream"
+    /// Check if audio stream is playing
+    fn is_audio_stream_playing(move stream: AudioStream) -> bool = "IsAudioStreamPlaying"
+    /// Stop audio stream
+    fn stop_audio_stream(move stream: AudioStream) = "StopAudioStream"
+    /// Set volume for audio stream (1.0 is max level)
+    fn set_audio_stream_volume(move stream: AudioStream, volume: f32) = "SetAudioStreamVolume"
+    /// Set pitch for audio stream (1.0 is base level)
+    fn set_audio_stream_pitch(move stream: AudioStream, pitch: f32) = "SetAudioStreamPitch"
+    /// Set pan for audio stream (-1.0 left, 0.0 center, 1.0 right)
+    fn set_audio_stream_pan(move stream: AudioStream, pan: f32) = "SetAudioStreamPan"
+    /// Default size for new audio streams
+    fn set_audio_stream_buffer_size_default(size: i32) = "SetAudioStreamBufferSizeDefault"
+    /// Audio thread callback to request new data
+    fn set_audio_stream_callback(move stream: AudioStream, callback: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) = "SetAudioStreamCallback"
+    /// Attach audio stream processor to stream, receives frames x 2 samples as 'float' (stereo)
+    fn attach_audio_stream_processor(move stream: AudioStream, processor: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) = "AttachAudioStreamProcessor"
+    /// Detach audio stream processor from stream
+    fn detach_audio_stream_processor(move stream: AudioStream, processor: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) = "DetachAudioStreamProcessor"
+    /// Attach audio stream processor to the entire audio pipeline, receives frames x 2 samples as 'float' (stereo)
+    fn attach_audio_mixed_processor(processor: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) = "AttachAudioMixedProcessor"
+    /// Detach audio stream processor from the entire audio pipeline
+    fn detach_audio_mixed_processor(processor: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) = "DetachAudioMixedProcessor"
+
+    // -----------------------------------------------------------------------
+    // Layer 0 C Shim Helpers (`raylib/native/shim.c`)
+    // -----------------------------------------------------------------------
+    /// Format-string-safe wrapper calling TraceLog(level, "%s", msg).
+    fn rl_blood_trace_log(log_level: i32, msg: std.ffi.CStr) = "rl_blood_trace_log"
+    /// Install (or clear with .None) a formatted TraceLog callback via shim vsnprintf trampoline.
+    fn rl_blood_set_trace_log_cb(cb: Option<std.ffi.CFn<fn(i32, std.ffi.CStr)>>) = "rl_blood_set_trace_log_cb"
+    /// Copy byte_len bytes from C address src_addr into Blood buffer dst (no-op if src_addr == 0 or byte_len == 0).
+    fn rl_blood_copy_from_addr(src_addr: u64, @ptr mut dst: [u8], byte_len: u64) = "rl_blood_copy_from_addr"
+    /// Copy byte_len bytes from Blood buffer src into C address dst_addr (no-op if dst_addr == 0 or byte_len == 0).
+    fn rl_blood_copy_to_addr(dst_addr: u64, @ptr src: [u8], byte_len: u64) = "rl_blood_copy_to_addr"
+    /// Return strlen of C string at cstr_addr, or 0 if cstr_addr == 0.
+    fn rl_blood_cstr_len(cstr_addr: u64) -> u64 = "rl_blood_cstr_len"
+    /// Read ((const uint64_t *)array_addr)[index] (returns 0 if array_addr == 0).
+    fn rl_blood_read_u64_at(array_addr: u64, index: u64) -> u64 = "rl_blood_read_u64_at"
+    /// Call Raylib MemFree on raw u64 address (no-op if 0).
+    fn rl_blood_free_raylib_mem(ptr: u64) = "rl_blood_free_raylib_mem"
+    /// Call Raylib UnloadFileData on raw u64 address (no-op if 0).
+    fn rl_blood_unload_file_data(ptr: u64) = "rl_blood_unload_file_data"
+    /// Call Raylib UnloadFileText on raw u64 address (no-op if 0).
+    fn rl_blood_unload_file_text(ptr: u64) = "rl_blood_unload_file_text"
+    /// Call Raylib UnloadImageColors on raw u64 address (no-op if 0).
+    fn rl_blood_unload_image_colors(ptr: u64) = "rl_blood_unload_image_colors"
+    /// Call Raylib UnloadImagePalette on raw u64 address (no-op if 0).
+    fn rl_blood_unload_image_palette(ptr: u64) = "rl_blood_unload_image_palette"
+    /// Call Raylib UnloadWaveSamples on raw u64 address (no-op if 0).
+    fn rl_blood_unload_wave_samples(ptr: u64) = "rl_blood_unload_wave_samples"
+    /// Call Raylib UnloadCodepoints on raw u64 address (no-op if 0).
+    fn rl_blood_unload_codepoints(ptr: u64) = "rl_blood_unload_codepoints"
+    /// Call Raylib UnloadUTF8 on raw u64 address (no-op if 0).
+    fn rl_blood_unload_utf8(ptr: u64) = "rl_blood_unload_utf8"
+    /// Call Raylib UnloadFontData on raw u64 address (no-op if 0).
+    fn rl_blood_unload_font_data(ptr: u64, glyph_count: i32) = "rl_blood_unload_font_data"
+    /// Call Raylib UnloadTextLines on raw u64 address (no-op if 0).
+    fn rl_blood_unload_text_lines(ptr: u64, line_count: i32) = "rl_blood_unload_text_lines"
+}

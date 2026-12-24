@@ -1,0 +1,257 @@
+/// Scoped Begin/End drawing guards (`draw`, `mode_2d`, `texture_mode`, `scissor_mode`, `blend_mode`)
+/// and fluent `Draw2D` drawing methods over `raylib.Raylib`.
+namespace raylib
+
+/// Scoped 2D drawing token passed into `raylib.draw`, `mode_2d`, `texture_mode`, etc.
+@derive(Copy)
+pub struct Draw2D {
+    priv _sealed: u8
+}
+
+/// Begin a drawing frame (`BeginDrawing`) and guarantee `EndDrawing()` on exit.
+pub fn draw<R>(body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_drawing()
+    defer Raylib.end_drawing()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
+/// Begin 2D camera mode (`BeginMode2D`) and guarantee `EndMode2D()` on exit.
+pub fn mode_2d<R>(camera: raylib.sys.Camera2D, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_mode_2d(camera)
+    defer Raylib.end_mode_2d()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
+/// Begin offscreen texture rendering (`BeginTextureMode`) and guarantee `EndTextureMode()` on exit.
+pub fn texture_mode<R>(mut target: RenderTexture2D, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_texture_mode(mut target)
+    defer Raylib.end_texture_mode()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
+/// Begin scissor clipping (`BeginScissorMode`) and guarantee `EndScissorMode()` on exit.
+pub fn scissor_mode<R>(x: i32, y: i32, width: i32, height: i32, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_scissor_mode(x, y, width, height)
+    defer Raylib.end_scissor_mode()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
+/// Begin custom blend mode (`BeginBlendMode`) and guarantee `EndBlendMode()` on exit.
+pub fn blend_mode<R>(mode: BlendMode, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_blend_mode(mode)
+    defer Raylib.end_blend_mode()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
+// ---------------------------------------------------------------------------
+// Fluent `Draw2D` Companion Methods
+// ---------------------------------------------------------------------------
+
+/// Clear the active framebuffer to `color`.
+pub fn Draw2D.clear(mut _d: Draw2D, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.clear_background(color)
+}
+
+/// Run a nested 2D camera pass (`BeginMode2D` / `EndMode2D`).
+pub fn Draw2D.mode_2d<R>(mut _d: Draw2D, camera: raylib.sys.Camera2D, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    raylib.mode_2d(camera, body)?
+}
+
+/// Run a nested scissor-clipped pass (`BeginScissorMode` / `EndScissorMode`).
+pub fn Draw2D.scissor_mode<R>(mut _d: Draw2D, x: i32, y: i32, width: i32, height: i32, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    raylib.scissor_mode(x, y, width, height, body)?
+}
+
+/// Run a nested blend-mode pass (`BeginBlendMode` / `EndBlendMode`).
+pub fn Draw2D.blend_mode<R>(mut _d: Draw2D, mode: BlendMode, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    raylib.blend_mode(mode, body)?
+}
+
+pub fn Draw2D.pixel(mut _d: Draw2D, pos_x: i32, pos_y: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_pixel(pos_x, pos_y, color)
+}
+
+pub fn Draw2D.pixel_v(mut _d: Draw2D, position: raylib.sys.Vector2, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_pixel_v(position, color)
+}
+
+pub fn Draw2D.line(mut _d: Draw2D, start_x: i32, start_y: i32, end_x: i32, end_y: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line(start_x, start_y, end_x, end_y, color)
+}
+
+pub fn Draw2D.line_v(mut _d: Draw2D, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line_v(start_pos, end_pos, color)
+}
+
+pub fn Draw2D.line_ex(mut _d: Draw2D, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line_ex(start_pos, end_pos, thick, color)
+}
+
+pub fn Draw2D.line_strip(mut _d: Draw2D, points: [raylib.sys.Vector2], color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line_strip(points, color)
+}
+
+pub fn Draw2D.line_bezier(mut _d: Draw2D, start_pos: raylib.sys.Vector2, end_pos: raylib.sys.Vector2, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_line_bezier(start_pos, end_pos, thick, color)
+}
+
+pub fn Draw2D.circle(mut _d: Draw2D, center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle(center_x, center_y, radius, color)
+}
+
+pub fn Draw2D.circle_v(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_v(center, radius, color)
+}
+
+pub fn Draw2D.circle_gradient(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, inner: raylib.sys.Color, outer: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_gradient(center, radius, inner, outer)
+}
+
+pub fn Draw2D.circle_sector(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_sector(center, radius, start_angle, end_angle, segments, color)
+}
+
+pub fn Draw2D.circle_lines(mut _d: Draw2D, center_x: i32, center_y: i32, radius: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_lines(center_x, center_y, radius, color)
+}
+
+pub fn Draw2D.circle_lines_v(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_lines_v(center, radius, color)
+}
+
+pub fn Draw2D.circle_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, radius: f32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_circle_lines_ex(center, radius, thick, color)
+}
+
+pub fn Draw2D.ring(mut _d: Draw2D, center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ring(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
+}
+
+pub fn Draw2D.ring_lines(mut _d: Draw2D, center: raylib.sys.Vector2, inner_radius: f32, outer_radius: f32, start_angle: f32, end_angle: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_ring_lines(center, inner_radius, outer_radius, start_angle, end_angle, segments, color)
+}
+
+pub fn Draw2D.rectangle(mut _d: Draw2D, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle(pos_x, pos_y, width, height, color)
+}
+
+pub fn Draw2D.rectangle_v(mut _d: Draw2D, position: raylib.sys.Vector2, size: raylib.sys.Vector2, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_v(position, size, color)
+}
+
+pub fn Draw2D.rectangle_rec(mut _d: Draw2D, rec: raylib.sys.Rectangle, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_rec(rec, color)
+}
+
+pub fn Draw2D.rectangle_pro(mut _d: Draw2D, rec: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_pro(rec, origin, rotation, color)
+}
+
+pub fn Draw2D.rectangle_gradient_v(mut _d: Draw2D, pos_x: i32, pos_y: i32, width: i32, height: i32, top: raylib.sys.Color, bottom: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_gradient_v(pos_x, pos_y, width, height, top, bottom)
+}
+
+pub fn Draw2D.rectangle_gradient_h(mut _d: Draw2D, pos_x: i32, pos_y: i32, width: i32, height: i32, left: raylib.sys.Color, right: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_gradient_h(pos_x, pos_y, width, height, left, right)
+}
+
+pub fn Draw2D.rectangle_lines(mut _d: Draw2D, pos_x: i32, pos_y: i32, width: i32, height: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_lines(pos_x, pos_y, width, height, color)
+}
+
+pub fn Draw2D.rectangle_lines_ex(mut _d: Draw2D, rec: raylib.sys.Rectangle, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_lines_ex(rec, thick, color)
+}
+
+pub fn Draw2D.rectangle_rounded(mut _d: Draw2D, rec: raylib.sys.Rectangle, roundness: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_rounded(rec, roundness, segments, color)
+}
+
+pub fn Draw2D.rectangle_rounded_lines(mut _d: Draw2D, rec: raylib.sys.Rectangle, roundness: f32, segments: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_rounded_lines(rec, roundness, segments, color)
+}
+
+pub fn Draw2D.rectangle_rounded_lines_ex(mut _d: Draw2D, rec: raylib.sys.Rectangle, roundness: f32, segments: i32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_rectangle_rounded_lines_ex(rec, roundness, segments, thick, color)
+}
+
+pub fn Draw2D.triangle(mut _d: Draw2D, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle(v1, v2, v3, color)
+}
+
+pub fn Draw2D.triangle_gradient(mut _d: Draw2D, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, c1: raylib.sys.Color, c2: raylib.sys.Color, c3: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle_gradient(v1, v2, v3, c1, c2, c3)
+}
+
+pub fn Draw2D.triangle_lines(mut _d: Draw2D, v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, v3: raylib.sys.Vector2, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_triangle_lines(v1, v2, v3, color)
+}
+
+pub fn Draw2D.poly(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_poly(center, sides, radius, rotation, color)
+}
+
+pub fn Draw2D.poly_lines(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_poly_lines(center, sides, radius, rotation, color)
+}
+
+pub fn Draw2D.poly_lines_ex(mut _d: Draw2D, center: raylib.sys.Vector2, sides: i32, radius: f32, rotation: f32, thick: f32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_poly_lines_ex(center, sides, radius, rotation, thick, color)
+}
+
+pub fn Draw2D.texture(mut _d: Draw2D, texture: Texture2D, pos_x: i32, pos_y: i32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture(texture, pos_x, pos_y, tint)
+}
+
+pub fn Draw2D.texture_v(mut _d: Draw2D, texture: Texture2D, position: raylib.sys.Vector2, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture_v(texture, position, tint)
+}
+
+pub fn Draw2D.texture_ex(mut _d: Draw2D, texture: Texture2D, position: raylib.sys.Vector2, rotation: f32, scale: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture_ex(texture, position, rotation, scale, tint)
+}
+
+pub fn Draw2D.texture_rec(mut _d: Draw2D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector2, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture_rec(texture, source, position, tint)
+}
+
+pub fn Draw2D.texture_pro(mut _d: Draw2D, texture: Texture2D, source: raylib.sys.Rectangle, dest: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture_pro(texture, source, dest, origin, rotation, tint)
+}
+
+pub fn Draw2D.texture_npatch(mut _d: Draw2D, texture: Texture2D, npatch: raylib.sys.NPatchInfo, dest: raylib.sys.Rectangle, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_texture_npatch(texture, npatch, dest, origin, rotation, tint)
+}
+
+pub fn Draw2D.render_texture(mut _d: Draw2D, target: RenderTexture2D, pos_x: i32, pos_y: i32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_render_texture(target, pos_x, pos_y, tint)
+}
+
+pub fn Draw2D.render_texture_rec(mut _d: Draw2D, target: RenderTexture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector2, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_render_texture_rec(target, source, position, tint)
+}
+
+pub fn Draw2D.fps(mut _d: Draw2D, pos_x: i32, pos_y: i32) needs { Raylib } {
+    Raylib.draw_fps(pos_x, pos_y)
+}
+
+pub fn Draw2D.text(mut _d: Draw2D, text: str, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text(text, pos_x, pos_y, font_size, color)
+}
+
+pub fn Draw2D.text_cstr(mut _d: Draw2D, text: std.ffi.CStr, pos_x: i32, pos_y: i32, font_size: i32, color: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text_cstr(text, pos_x, pos_y, font_size, color)
+}
+
+pub fn Draw2D.text_ex(mut _d: Draw2D, font: Font, text: str, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text_ex(font, text, position, font_size, spacing, tint)
+}
+
+pub fn Draw2D.text_ex_cstr(mut _d: Draw2D, font: Font, text: std.ffi.CStr, position: raylib.sys.Vector2, font_size: f32, spacing: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_text_ex_cstr(font, text, position, font_size, spacing, tint)
+}

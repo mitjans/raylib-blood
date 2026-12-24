@@ -1,0 +1,210 @@
+/// Pure-Blood tests for `raylib.math`, safe enums, `std.Flags32` bitflags, and `build_sine_wav`.
+/// Zero FFI calls: verified to pass under `blood test --engine vm`.
+namespace raylib.math
+
+test "scalar helpers match raymath semantics" {
+    assert clamp(5.0f32, 0.0f32, 10.0f32) == 5.0f32
+    assert clamp(-2.0f32, 0.0f32, 10.0f32) == 0.0f32
+    assert clamp(15.0f32, 0.0f32, 10.0f32) == 10.0f32
+
+    assert float_equals(lerp(10.0f32, 20.0f32, 0.25f32), 12.5f32)
+    assert float_equals(normalize(15.0f32, 10.0f32, 20.0f32), 0.5f32)
+    assert float_equals(remap(5.0f32, 0.0f32, 10.0f32, 100.0f32, 200.0f32), 150.0f32)
+    assert float_equals(wrap(370.0f32, 0.0f32, 360.0f32), 10.0f32)
+    assert float_equals(wrap(-10.0f32, 0.0f32, 360.0f32), 350.0f32)
+
+    assert float_equals(deg_to_rad(180.0f32), PI)
+    assert float_equals(rad_to_deg(PI), 180.0f32)
+    assert float_equals(1.0f32, 1.0000005f32)
+    assert !float_equals(1.0f32, 1.01f32)
+}
+
+test "constructors build expected POD structs" {
+    let z = vec2_zero()
+    let o = vec2_one()
+    let v2 = vec2(3.0f32, 4.0f32)
+    let v3 = vec3(1.0f32, 2.0f32, 3.0f32)
+    let v4 = vec4(1.0f32, 2.0f32, 3.0f32, 4.0f32)
+    let r = rect(10.0f32, 20.0f32, 30.0f32, 40.0f32)
+    let c1 = rgba(10u8, 20u8, 30u8, 40u8)
+    let c2 = rgb(10u8, 20u8, 30u8)
+
+    assert z.x == 0.0f32 && z.y == 0.0f32
+    assert o.x == 1.0f32 && o.y == 1.0f32
+    assert v2.x == 3.0f32 && v2.y == 4.0f32
+    assert v3.x == 1.0f32 && v3.y == 2.0f32 && v3.z == 3.0f32
+    assert v4.x == 1.0f32 && v4.y == 2.0f32 && v4.z == 3.0f32 && v4.w == 4.0f32
+    assert r.x == 10.0f32 && r.y == 20.0f32 && r.width == 30.0f32 && r.height == 40.0f32
+    assert c1.r == 10u8 && c1.g == 20u8 && c1.b == 30u8 && c1.a == 40u8
+    assert c2.r == 10u8 && c2.g == 20u8 && c2.b == 30u8 && c2.a == 255u8
+}
+
+test "Vector2 arithmetic, geometry, and transforms" {
+    let a = vec2(3.0f32, 4.0f32)
+    let b = vec2(1.0f32, 2.0f32)
+
+    assert vec2_equals(vec2_add(a, b), vec2(4.0f32, 6.0f32))
+    assert vec2_equals(vec2_add_value(b, 5.0f32), vec2(6.0f32, 7.0f32))
+    assert vec2_equals(vec2_subtract(a, b), vec2(2.0f32, 2.0f32))
+    assert vec2_equals(vec2_subtract_value(a, 1.0f32), vec2(2.0f32, 3.0f32))
+    assert float_equals(vec2_length(a), 5.0f32)
+    assert float_equals(vec2_length_sqr(a), 25.0f32)
+    assert float_equals(vec2_dot(a, b), 11.0f32)
+    assert float_equals(vec2_cross(a, b), 2.0f32)
+    assert float_equals(vec2_distance(vec2(1.0f32, 1.0f32), vec2(4.0f32, 5.0f32)), 5.0f32)
+    assert float_equals(vec2_distance_sqr(vec2(1.0f32, 1.0f32), vec2(4.0f32, 5.0f32)), 25.0f32)
+
+    assert float_equals(vec2_angle(vec2(1.0f32, 0.0f32), vec2(0.0f32, 1.0f32)), PI * 0.5f32)
+    assert float_equals(vec2_line_angle(vec2(0.0f32, 0.0f32), vec2(0.0f32, -1.0f32)), PI * 0.5f32)
+
+    assert vec2_equals(vec2_scale(a, 2.0f32), vec2(6.0f32, 8.0f32))
+    assert vec2_equals(vec2_multiply(a, b), vec2(3.0f32, 8.0f32))
+    assert vec2_equals(vec2_negate(a), vec2(-3.0f32, -4.0f32))
+    assert vec2_equals(vec2_divide(vec2(6.0f32, 8.0f32), vec2(2.0f32, 4.0f32)), vec2(3.0f32, 2.0f32))
+    assert vec2_equals(vec2_normalize(a), vec2(0.6f32, 0.8f32))
+    assert vec2_equals(vec2_normalize(vec2_zero()), vec2_zero())
+
+    assert vec2_equals(vec2_lerp(vec2(0.0f32, 0.0f32), vec2(10.0f32, 20.0f32), 0.5f32), vec2(5.0f32, 10.0f32))
+    assert vec2_equals(vec2_reflect(vec2(1.0f32, -1.0f32), vec2(0.0f32, 1.0f32)), vec2(1.0f32, 1.0f32))
+    assert vec2_equals(vec2_min(a, vec2(5.0f32, 1.0f32)), vec2(3.0f32, 1.0f32))
+    assert vec2_equals(vec2_max(a, vec2(5.0f32, 1.0f32)), vec2(5.0f32, 4.0f32))
+    assert vec2_equals(vec2_rotate(vec2(1.0f32, 0.0f32), PI * 0.5f32), vec2(0.0f32, 1.0f32))
+
+    assert vec2_equals(vec2_move_towards(vec2(0.0f32, 0.0f32), vec2(10.0f32, 0.0f32), 3.0f32), vec2(3.0f32, 0.0f32))
+    assert vec2_equals(vec2_move_towards(vec2(0.0f32, 0.0f32), vec2(2.0f32, 0.0f32), 5.0f32), vec2(2.0f32, 0.0f32))
+    assert vec2_equals(vec2_invert(vec2(2.0f32, 4.0f32)), vec2(0.5f32, 0.25f32))
+    assert vec2_equals(vec2_clamp(vec2(-5.0f32, 12.0f32), vec2(0.0f32, 0.0f32), vec2(10.0f32, 10.0f32)), vec2(0.0f32, 10.0f32))
+    assert vec2_equals(vec2_clamp_value(vec2(6.0f32, 8.0f32), 1.0f32, 5.0f32), vec2(3.0f32, 4.0f32))
+    assert vec2_equals(vec2_clamp_value(vec2(0.3f32, 0.4f32), 2.0f32, 5.0f32), vec2(1.2f32, 1.6f32))
+
+    // Normal incidence refraction passes straight through
+    let refr = vec2_refract(vec2(0.0f32, -1.0f32), vec2(0.0f32, 1.0f32), 0.75f32)
+    assert vec2_equals(refr, vec2(0.0f32, -1.0f32))
+    // Total internal reflection returns zero
+    let tir = vec2_refract(vec2(1.0f32, 0.0f32), vec2(0.0f32, 1.0f32), 2.0f32)
+    assert vec2_equals(tir, vec2_zero())
+}
+
+test "pure Rectangle, Color, and Matrix helpers" {
+    let r1 = rect(10.0f32, 20.0f32, 40.0f32, 60.0f32)
+    let r2 = rect(30.0f32, 50.0f32, 40.0f32, 50.0f32)
+    assert float_equals(rect_right(r1), 50.0f32)
+    assert float_equals(rect_bottom(r1), 80.0f32)
+    assert vec2_equals(rect_center(r1), vec2(30.0f32, 50.0f32))
+    assert rect_contains_point(r1, vec2(10.0f32, 20.0f32))
+    assert !rect_contains_point(r1, vec2(50.0f32, 80.0f32))
+    assert rect_intersects(r1, r2)
+    let ov = rect_intersection(r1, r2)
+    assert ov is .Some(o) && float_equals(o.x, 30.0f32) && float_equals(o.y, 50.0f32) && float_equals(o.width, 20.0f32) && float_equals(o.height, 30.0f32)
+    assert rect_intersection(r1, rect(200.0f32, 200.0f32, 10.0f32, 10.0f32)) is .None
+    let moved = rect_translate(r1, vec2(5.0f32, -5.0f32))
+    assert float_equals(moved.x, 15.0f32) && float_equals(moved.y, 15.0f32)
+    let expanded = rect_expand(r1, 2.0f32)
+    assert float_equals(expanded.x, 8.0f32) && float_equals(expanded.width, 44.0f32)
+
+    let red = raylib.RED
+    let hex = color_to_hex(red)
+    assert color_from_hex(hex) == red
+    let half = color_alpha(red, 0.5f32)
+    assert half.r == red.r && half.a == 127u8
+    let mid = color_lerp(raylib.BLACK, raylib.WHITE, 0.5f32)
+    assert mid.r == 127u8 && mid.g == 127u8 && mid.b == 127u8 && mid.a == 255u8
+    let tinted = color_tint(raylib.WHITE, raylib.RED)
+    assert tinted == raylib.RED
+
+    let id = matrix_identity()
+    assert vec2_equals(vec2_transform(vec2(3.0f32, 4.0f32), id), vec2(3.0f32, 4.0f32))
+    let tr = matrix_translate(10.0f32, 20.0f32, 0.0f32)
+    let sc = matrix_scale(2.0f32, 3.0f32, 1.0f32)
+    let rot = matrix_rotate_z(PI * 0.5f32)
+    assert vec2_equals(vec2_transform(vec2(1.0f32, 0.0f32), rot), vec2(0.0f32, 1.0f32))
+    let combined = matrix_multiply(sc, tr)
+    assert vec2_equals(vec2_transform(vec2(2.0f32, 5.0f32), combined), vec2(14.0f32, 35.0f32))
+}
+
+test "safe Raylib enums and Flags32 bitflags round-trip" {
+    assert raylib.Key.Space.to_c() == raylib.sys.KEY_SPACE
+    assert raylib.Key.Escape.to_c() == raylib.sys.KEY_ESCAPE
+    assert raylib.Key.A.to_c() == 65
+    assert raylib.Key.from_c(32) is .Some(k) && k == raylib.Key.Space
+    assert raylib.Key.from_c(256) is .Some(k2) && k2 == raylib.Key.Escape
+    assert raylib.Key.from_c(9999) is .None
+
+    assert raylib.MouseButton.Left.to_c() == 0
+    assert raylib.MouseButton.from_c(1) is .Some(mb) && mb == raylib.MouseButton.Right
+    assert raylib.MouseButton.from_c(99) is .None
+
+    assert raylib.MouseCursor.PointingHand.to_c() == 4
+    assert raylib.MouseCursor.from_c(10) is .Some(mc) && mc == raylib.MouseCursor.NotAllowed
+    assert raylib.MouseCursor.from_c(-1) is .None
+
+    assert raylib.GamepadButton.RightThumb.to_c() == 17
+    assert raylib.GamepadButton.from_c(7) is .Some(gb) && gb == raylib.GamepadButton.RightFaceDown
+    assert raylib.GamepadButton.from_c(42) is .None
+
+    assert raylib.GamepadAxis.LeftX.to_c() == 0
+    assert raylib.GamepadAxis.from_c(5) is .Some(ga) && ga == raylib.GamepadAxis.RightTrigger
+    assert raylib.GamepadAxis.from_c(6) is .None
+
+    assert raylib.PixelFormat.UncompressedR8G8B8A8.to_c() == 7
+    assert raylib.PixelFormat.from_c(7) is .Some(pf) && pf == raylib.PixelFormat.UncompressedR8G8B8A8
+    assert raylib.PixelFormat.from_c(0) is .None
+
+    assert raylib.TextureFilter.Bilinear.to_c() == 1
+    assert raylib.TextureFilter.from_c(2) is .Some(tf) && tf == raylib.TextureFilter.Trilinear
+    assert raylib.TextureWrap.Clamp.to_c() == 1
+    assert raylib.TextureWrap.from_c(3) is .Some(tw) && tw == raylib.TextureWrap.MirrorClamp
+    assert raylib.BlendMode.Additive.to_c() == 1
+    assert raylib.BlendMode.from_c(0) is .Some(bm) && bm == raylib.BlendMode.Alpha
+    assert raylib.LogLevel.Warning.to_c() == 4
+    assert raylib.LogLevel.from_c(7) is .Some(ll) && ll == raylib.LogLevel.None
+    assert raylib.NPatchLayout.NinePatch.to_c() == 0
+    assert raylib.NPatchLayout.from_c(2) is .Some(np) && np == raylib.NPatchLayout.ThreePatchHorizontal
+
+    let cfg = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
+        .with(raylib.ConfigFlag.WindowResizable)
+        .with(raylib.ConfigFlag.WindowHighdpi)
+    assert cfg.bits() == (raylib.sys.FLAG_VSYNC_HINT | raylib.sys.FLAG_WINDOW_RESIZABLE | raylib.sys.FLAG_WINDOW_HIGHDPI)
+    assert cfg.contains(raylib.ConfigFlag.VsyncHint)
+    assert cfg.contains(raylib.ConfigFlag.WindowResizable)
+    assert !cfg.contains(raylib.ConfigFlag.FullscreenMode)
+    let without_vsync = cfg.without(raylib.ConfigFlag.VsyncHint)
+    assert !without_vsync.contains(raylib.ConfigFlag.VsyncHint)
+    assert std.Flags32.from_bits<raylib.ConfigFlag>(0x8000_0000u32) is .None
+
+    let gest = std.Flags32.of(raylib.Gesture.Tap).with(raylib.Gesture.PinchOut)
+    assert gest.bits() == (raylib.sys.GESTURE_TAP | raylib.sys.GESTURE_PINCH_OUT)
+    assert gest.contains(raylib.Gesture.Tap) && gest.contains(raylib.Gesture.PinchOut)
+}
+
+test "pure build_sine_wav emits valid 16-bit mono PCM WAV" {
+    let wav = raylib.build_sine_wav(44100u32, 440.0f32, 0.05f32, 0.5f32)
+    let view = wav.view_of()
+    // 44100 * 0.05 = 2205 samples * 2 bytes = 4410 bytes + 44 header = 4454 bytes
+    assert wav.len() == 4454u64
+    assert view[0] == 'R' && view[1] == 'I' && view[2] == 'F' && view[3] == 'F'
+    assert std.bytes.load_u32_le(view, 4u64) == 4446u32
+    assert view[8] == 'W' && view[9] == 'A' && view[10] == 'V' && view[11] == 'E'
+    assert std.bytes.load_u16_le(view, 20u64) == 1u16
+    assert std.bytes.load_u16_le(view, 22u64) == 1u16
+    assert std.bytes.load_u32_le(view, 24u64) == 44100u32
+    assert std.bytes.load_u16_le(view, 34u64) == 16u16
+    assert std.bytes.load_u32_le(view, 40u64) == 4410u32
+
+    // Sample 0 is sin(0) == 0; peak reaches ~0.5 * 32767 = ~16383
+    let first = std.bytes.load_i16_le(view, 44u64)
+    assert first == 0i16
+    let peak_pos: i32 = 0
+    let peak_neg: i32 = 0
+    for i in 0u64..2205u64 {
+        let s = std.bytes.load_i16_le(view, 44u64 + i * 2u64).to_i32()
+        if s > peak_pos { peak_pos = s }
+        if s < peak_neg { peak_neg = s }
+    }
+    assert peak_pos > 16000 && peak_pos <= 16400
+    assert peak_neg < -16000 && peak_neg >= -16400
+
+    // Zero duration emits a clean 44-byte header
+    let empty_wav = raylib.build_sine_wav(0u32, 440.0f32, 0.0f32, 0.5f32)
+    assert empty_wav.len() == 44u64
+}

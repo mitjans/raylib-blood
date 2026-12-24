@@ -1,0 +1,487 @@
+/// Pure-Blood 2D and core math utilities over `raylib.sys` types (zero FFI; VM-compatible).
+namespace raylib.math
+
+/// Default floating-point comparison tolerance matching `raymath.h`.
+pub const EPSILON: f32 = 0.000001f32
+/// Pi constant (`f32`).
+pub const PI: f32 = raylib.sys.PI
+/// Degrees-to-radians conversion factor (`PI / 180`).
+pub const DEG2RAD: f32 = raylib.sys.DEG2RAD
+/// Radians-to-degrees conversion factor (`180 / PI`).
+pub const RAD2DEG: f32 = raylib.sys.RAD2DEG
+
+// ---------------------------------------------------------------------------
+// Scalar Helpers
+// ---------------------------------------------------------------------------
+
+/// Clamp `value` between `min` and `max`.
+pub fn clamp(value: f32, min: f32, max: f32) -> f32 {
+    let lo = if value < min { min } else { value }
+    if lo > max { max } else { lo }
+}
+
+/// Linearly interpolate between `start` and `end` by `amount`.
+pub fn lerp(start: f32, end: f32, amount: f32) -> f32 {
+    start + amount * (end - start)
+}
+
+/// Normalize `value` within `[start, end]` into `[0.0, 1.0]`.
+pub fn normalize(value: f32, start: f32, end: f32) -> f32 {
+    (value - start) / (end - start)
+}
+
+/// Remap `value` from `[input_start, input_end]` into `[output_start, output_end]`.
+pub fn remap(value: f32, input_start: f32, input_end: f32, output_start: f32, output_end: f32) -> f32 {
+    (value - input_start) / (input_end - input_start) * (output_end - output_start) + output_start
+}
+
+/// Wrap `value` periodically into `[min, max)`.
+pub fn wrap(value: f32, min: f32, max: f32) -> f32 {
+    value - (max - min) * std.f32.floor((value - min) / (max - min))
+}
+
+/// Return true if two floats are approximately equal within `EPSILON` (scaled by magnitude).
+pub fn float_equals(x: f32, y: f32) -> bool {
+    let scale = std.f32.max(1.0f32, std.f32.max(std.f32.abs(x), std.f32.abs(y)))
+    std.f32.abs(x - y) <= EPSILON * scale
+}
+
+/// Convert degrees to radians.
+pub fn deg_to_rad(deg: f32) -> f32 {
+    deg * DEG2RAD
+}
+
+/// Convert radians to degrees.
+pub fn rad_to_deg(rad: f32) -> f32 {
+    rad * RAD2DEG
+}
+
+// ---------------------------------------------------------------------------
+// Constructors
+// ---------------------------------------------------------------------------
+
+/// Construct a `Vector2`.
+pub fn vec2(x: f32, y: f32) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x, y }
+}
+
+/// Zero `Vector2 { x: 0.0, y: 0.0 }`.
+pub fn vec2_zero() -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: 0.0f32, y: 0.0f32 }
+}
+
+/// Unit-components `Vector2 { x: 1.0, y: 1.0 }`.
+pub fn vec2_one() -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: 1.0f32, y: 1.0f32 }
+}
+
+/// Construct a `Vector3`.
+pub fn vec3(x: f32, y: f32, z: f32) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x, y, z }
+}
+
+/// Construct a `Vector4`.
+pub fn vec4(x: f32, y: f32, z: f32, w: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x, y, z, w }
+}
+
+/// Construct a `Rectangle`.
+pub fn rect(x: f32, y: f32, width: f32, height: f32) -> raylib.sys.Rectangle {
+    raylib.sys.Rectangle { x, y, width, height }
+}
+
+/// Construct a `Color` from RGBA bytes.
+pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> raylib.sys.Color {
+    raylib.sys.Color { r, g, b, a }
+}
+
+/// Construct an opaque `Color` (`a = 255`) from RGB bytes.
+pub fn rgb(r: u8, g: u8, b: u8) -> raylib.sys.Color {
+    raylib.sys.Color { r, g, b, a: 255u8 }
+}
+
+// ---------------------------------------------------------------------------
+// Vector2 Suite (matching Raylib 6.2 `raymath.h`)
+// ---------------------------------------------------------------------------
+
+/// Add two vectors (`v1 + v2`).
+pub fn vec2_add(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v1.x + v2.x, y: v1.y + v2.y }
+}
+
+/// Add a scalar to both components of `v`.
+pub fn vec2_add_value(v: raylib.sys.Vector2, add: f32) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v.x + add, y: v.y + add }
+}
+
+/// Subtract two vectors (`v1 - v2`).
+pub fn vec2_subtract(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v1.x - v2.x, y: v1.y - v2.y }
+}
+
+/// Subtract a scalar from both components of `v`.
+pub fn vec2_subtract_value(v: raylib.sys.Vector2, sub: f32) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v.x - sub, y: v.y - sub }
+}
+
+/// Calculate Euclidean length of `v`.
+pub fn vec2_length(v: raylib.sys.Vector2) -> f32 {
+    std.f32.sqrt(v.x * v.x + v.y * v.y)
+}
+
+/// Calculate squared Euclidean length of `v`.
+pub fn vec2_length_sqr(v: raylib.sys.Vector2) -> f32 {
+    v.x * v.x + v.y * v.y
+}
+
+/// Calculate dot product of `v1` and `v2`.
+pub fn vec2_dot(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> f32 {
+    v1.x * v2.x + v1.y * v2.y
+}
+
+/// Calculate 2D cross product (`v1.x * v2.y - v1.y * v2.x`).
+pub fn vec2_cross(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> f32 {
+    v1.x * v2.y - v1.y * v2.x
+}
+
+/// Calculate distance between `v1` and `v2`.
+pub fn vec2_distance(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> f32 {
+    let dx = v1.x - v2.x
+    let dy = v1.y - v2.y
+    std.f32.sqrt(dx * dx + dy * dy)
+}
+
+/// Calculate squared distance between `v1` and `v2`.
+pub fn vec2_distance_sqr(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> f32 {
+    let dx = v1.x - v2.x
+    let dy = v1.y - v2.y
+    dx * dx + dy * dy
+}
+
+/// Calculate signed angle in radians from `v1` to `v2` relative to the origin.
+pub fn vec2_angle(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> f32 {
+    let dot = v1.x * v2.x + v1.y * v2.y
+    let det = v1.x * v2.y - v1.y * v2.x
+    std.f32.atan2(det, dot)
+}
+
+/// Calculate angle in radians defined by the line from `start` to `end` (matching `raymath.h`).
+pub fn vec2_line_angle(start: raylib.sys.Vector2, end: raylib.sys.Vector2) -> f32 {
+    -std.f32.atan2(end.y - start.y, end.x - start.x)
+}
+
+/// Scale `v` by scalar `scale`.
+pub fn vec2_scale(v: raylib.sys.Vector2, scale: f32) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v.x * scale, y: v.y * scale }
+}
+
+/// Component-wise multiply `v1` and `v2`.
+pub fn vec2_multiply(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v1.x * v2.x, y: v1.y * v2.y }
+}
+
+/// Negate both components of `v`.
+pub fn vec2_negate(v: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: -v.x, y: -v.y }
+}
+
+/// Component-wise divide `v1` by `v2`.
+pub fn vec2_divide(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: v1.x / v2.x, y: v1.y / v2.y }
+}
+
+/// Normalize `v` to unit length (returns zero vector if length is 0).
+pub fn vec2_normalize(v: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    let len = std.f32.sqrt(v.x * v.x + v.y * v.y)
+    if len > 0.0f32 {
+        let inv = 1.0f32 / len
+        raylib.sys.Vector2 { x: v.x * inv, y: v.y * inv }
+    } else {
+        vec2_zero()
+    }
+}
+
+/// Transform `v` (with `z = 0`) by 4x4 matrix `mat`.
+pub fn vec2_transform(v: raylib.sys.Vector2, mat: raylib.sys.Matrix) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 {
+        x: mat.m0 * v.x + mat.m4 * v.y + mat.m12,
+        y: mat.m1 * v.x + mat.m5 * v.y + mat.m13,
+    }
+}
+
+/// Linearly interpolate between `v1` and `v2` by `amount`.
+pub fn vec2_lerp(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2, amount: f32) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 {
+        x: v1.x + amount * (v2.x - v1.x),
+        y: v1.y + amount * (v2.y - v1.y),
+    }
+}
+
+/// Reflect vector `v` across unit `normal`.
+pub fn vec2_reflect(v: raylib.sys.Vector2, normal: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    let dot = v.x * normal.x + v.y * normal.y
+    raylib.sys.Vector2 {
+        x: v.x - 2.0f32 * normal.x * dot,
+        y: v.y - 2.0f32 * normal.y * dot,
+    }
+}
+
+/// Component-wise minimum of `v1` and `v2`.
+pub fn vec2_min(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 {
+        x: std.f32.min(v1.x, v2.x),
+        y: std.f32.min(v1.y, v2.y),
+    }
+}
+
+/// Component-wise maximum of `v1` and `v2`.
+pub fn vec2_max(v1: raylib.sys.Vector2, v2: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 {
+        x: std.f32.max(v1.x, v2.x),
+        y: std.f32.max(v1.y, v2.y),
+    }
+}
+
+/// Rotate `v` by `angle` radians.
+pub fn vec2_rotate(v: raylib.sys.Vector2, angle: f32) -> raylib.sys.Vector2 {
+    let (s, c) = std.f32.sin_cos(angle)
+    raylib.sys.Vector2 {
+        x: v.x * c - v.y * s,
+        y: v.x * s + v.y * c,
+    }
+}
+
+/// Move `v` toward `target` by at most `max_distance`.
+pub fn vec2_move_towards(v: raylib.sys.Vector2, target: raylib.sys.Vector2, max_distance: f32) -> raylib.sys.Vector2 {
+    let dx = target.x - v.x
+    let dy = target.y - v.y
+    let sqr = dx * dx + dy * dy
+    if sqr == 0.0f32 || (max_distance >= 0.0f32 && sqr <= max_distance * max_distance) {
+        return target
+    }
+    let dist = std.f32.sqrt(sqr)
+    raylib.sys.Vector2 {
+        x: v.x + dx / dist * max_distance,
+        y: v.y + dy / dist * max_distance,
+    }
+}
+
+/// Component-wise reciprocal (`1 / x`, `1 / y`).
+pub fn vec2_invert(v: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: 1.0f32 / v.x, y: 1.0f32 / v.y }
+}
+
+/// Clamp each component of `v` between `min` and `max`.
+pub fn vec2_clamp(v: raylib.sys.Vector2, min: raylib.sys.Vector2, max: raylib.sys.Vector2) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 {
+        x: std.f32.min(max.x, std.f32.max(min.x, v.x)),
+        y: std.f32.min(max.y, std.f32.max(min.y, v.y)),
+    }
+}
+
+/// Clamp the magnitude of `v` between `min` and `max`.
+pub fn vec2_clamp_value(v: raylib.sys.Vector2, min: f32, max: f32) -> raylib.sys.Vector2 {
+    let sqr = v.x * v.x + v.y * v.y
+    if sqr > 0.0f32 {
+        let len = std.f32.sqrt(sqr)
+        let scale = if len < min {
+            min / len
+        } else if len > max {
+            max / len
+        } else {
+            1.0f32
+        }
+        raylib.sys.Vector2 { x: v.x * scale, y: v.y * scale }
+    } else {
+        v
+    }
+}
+
+/// Return true if two vectors are approximately equal component-wise within `EPSILON`.
+pub fn vec2_equals(p: raylib.sys.Vector2, q: raylib.sys.Vector2) -> bool {
+    float_equals(p.x, q.x) && float_equals(p.y, q.y)
+}
+
+/// Compute refracted direction for unit incoming ray `v`, unit normal `n`, and index ratio `r`.
+pub fn vec2_refract(v: raylib.sys.Vector2, n: raylib.sys.Vector2, r: f32) -> raylib.sys.Vector2 {
+    let dot = v.x * n.x + v.y * n.y
+    let d = 1.0f32 - r * r * (1.0f32 - dot * dot)
+    if d >= 0.0f32 {
+        let root = std.f32.sqrt(d)
+        let k = r * dot + root
+        raylib.sys.Vector2 {
+            x: r * v.x - k * n.x,
+            y: r * v.y - k * n.y,
+        }
+    } else {
+        vec2_zero()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pure Rectangle Helpers
+// ---------------------------------------------------------------------------
+
+/// Right edge X coordinate (`r.x + r.width`).
+pub fn rect_right(r: raylib.sys.Rectangle) -> f32 {
+    r.x + r.width
+}
+
+/// Bottom edge Y coordinate (`r.y + r.height`).
+pub fn rect_bottom(r: raylib.sys.Rectangle) -> f32 {
+    r.y + r.height
+}
+
+/// Center point of rectangle `r`.
+pub fn rect_center(r: raylib.sys.Rectangle) -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: r.x + r.width * 0.5f32, y: r.y + r.height * 0.5f32 }
+}
+
+/// Return true if `point` lies inside `[x, x + width) x [y, y + height)`.
+pub fn rect_contains_point(r: raylib.sys.Rectangle, point: raylib.sys.Vector2) -> bool {
+    point.x >= r.x && point.x < r.x + r.width && point.y >= r.y && point.y < r.y + r.height
+}
+
+/// Return true if two axis-aligned rectangles overlap.
+pub fn rect_intersects(a: raylib.sys.Rectangle, b: raylib.sys.Rectangle) -> bool {
+    a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
+}
+
+/// Return the overlapping rectangle of `a` and `b`, or `.None` if disjoint.
+pub fn rect_intersection(a: raylib.sys.Rectangle, b: raylib.sys.Rectangle) -> Option<raylib.sys.Rectangle> {
+    let left = std.f32.max(a.x, b.x)
+    let top = std.f32.max(a.y, b.y)
+    let right = std.f32.min(a.x + a.width, b.x + b.width)
+    let bottom = std.f32.min(a.y + a.height, b.y + b.height)
+    if right > left && bottom > top {
+        .Some(raylib.sys.Rectangle { x: left, y: top, width: right - left, height: bottom - top })
+    } else {
+        .None
+    }
+}
+
+/// Translate rectangle `r` by `delta`.
+pub fn rect_translate(r: raylib.sys.Rectangle, delta: raylib.sys.Vector2) -> raylib.sys.Rectangle {
+    raylib.sys.Rectangle { x: r.x + delta.x, y: r.y + delta.y, width: r.width, height: r.height }
+}
+
+/// Expand (or shrink if negative) rectangle `r` on all sides by `amount`.
+pub fn rect_expand(r: raylib.sys.Rectangle, amount: f32) -> raylib.sys.Rectangle {
+    raylib.sys.Rectangle {
+        x: r.x - amount,
+        y: r.y - amount,
+        width: r.width + amount * 2.0f32,
+        height: r.height + amount * 2.0f32,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Pure Color Helpers
+// ---------------------------------------------------------------------------
+
+/// Return `c` with its alpha channel set from normalized `alpha` in `[0.0, 1.0]`.
+pub fn color_alpha(c: raylib.sys.Color, alpha: f32) -> raylib.sys.Color {
+    let a = clamp(alpha, 0.0f32, 1.0f32)
+    raylib.sys.Color { r: c.r, g: c.g, b: c.b, a: (a * 255.0f32).to_u8() }
+}
+
+/// Linearly interpolate between two colors by `factor` clamped to `[0.0, 1.0]`.
+pub fn color_lerp(c1: raylib.sys.Color, c2: raylib.sys.Color, factor: f32) -> raylib.sys.Color {
+    let t = clamp(factor, 0.0f32, 1.0f32)
+    let r = (c1.r.to_f32() + t * (c2.r.to_f32() - c1.r.to_f32())).to_u8()
+    let g = (c1.g.to_f32() + t * (c2.g.to_f32() - c1.g.to_f32())).to_u8()
+    let b = (c1.b.to_f32() + t * (c2.b.to_f32() - c1.b.to_f32())).to_u8()
+    let a = (c1.a.to_f32() + t * (c2.a.to_f32() - c1.a.to_f32())).to_u8()
+    raylib.sys.Color { r, g, b, a }
+}
+
+/// Multiply `c` by `tint` component-wise.
+pub fn color_tint(c: raylib.sys.Color, tint: raylib.sys.Color) -> raylib.sys.Color {
+    let r = ((c.r.to_u32() * tint.r.to_u32()) / 255u32).to_u8()
+    let g = ((c.g.to_u32() * tint.g.to_u32()) / 255u32).to_u8()
+    let b = ((c.b.to_u32() * tint.b.to_u32()) / 255u32).to_u8()
+    let a = ((c.a.to_u32() * tint.a.to_u32()) / 255u32).to_u8()
+    raylib.sys.Color { r, g, b, a }
+}
+
+/// Pack `Color` into Raylib `0xRRGGBBAA` `u32`.
+pub fn color_to_hex(c: raylib.sys.Color) -> u32 {
+    (c.r.to_u32() << 24u32) | (c.g.to_u32() << 16u32) | (c.b.to_u32() << 8u32) | c.a.to_u32()
+}
+
+/// Unpack `0xRRGGBBAA` `u32` into `Color`.
+pub fn color_from_hex(hex: u32) -> raylib.sys.Color {
+    raylib.sys.Color {
+        r: ((hex >> 24u32) & 0xffu32).to_u8(),
+        g: ((hex >> 16u32) & 0xffu32).to_u8(),
+        b: ((hex >> 8u32) & 0xffu32).to_u8(),
+        a: (hex & 0xffu32).to_u8(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Essential Matrix Helpers (matching Raylib 6.2 `raymath.h`)
+// ---------------------------------------------------------------------------
+
+/// 4x4 identity matrix.
+pub fn matrix_identity() -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: 1.0f32, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32,
+        m1: 0.0f32, m5: 1.0f32, m9: 0.0f32, m13: 0.0f32,
+        m2: 0.0f32, m6: 0.0f32, m10: 1.0f32, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Multiply two 4x4 matrices (`left * right`, matching `raymath.h` `MatrixMultiply`).
+pub fn matrix_multiply(left: raylib.sys.Matrix, right: raylib.sys.Matrix) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: left.m0 * right.m0 + left.m1 * right.m4 + left.m2 * right.m8 + left.m3 * right.m12,
+        m4: left.m4 * right.m0 + left.m5 * right.m4 + left.m6 * right.m8 + left.m7 * right.m12,
+        m8: left.m8 * right.m0 + left.m9 * right.m4 + left.m10 * right.m8 + left.m11 * right.m12,
+        m12: left.m12 * right.m0 + left.m13 * right.m4 + left.m14 * right.m8 + left.m15 * right.m12,
+        m1: left.m0 * right.m1 + left.m1 * right.m5 + left.m2 * right.m9 + left.m3 * right.m13,
+        m5: left.m4 * right.m1 + left.m5 * right.m5 + left.m6 * right.m9 + left.m7 * right.m13,
+        m9: left.m8 * right.m1 + left.m9 * right.m5 + left.m10 * right.m9 + left.m11 * right.m13,
+        m13: left.m12 * right.m1 + left.m13 * right.m5 + left.m14 * right.m9 + left.m15 * right.m13,
+        m2: left.m0 * right.m2 + left.m1 * right.m6 + left.m2 * right.m10 + left.m3 * right.m14,
+        m6: left.m4 * right.m2 + left.m5 * right.m6 + left.m6 * right.m10 + left.m7 * right.m14,
+        m10: left.m8 * right.m2 + left.m9 * right.m6 + left.m10 * right.m10 + left.m11 * right.m14,
+        m14: left.m12 * right.m2 + left.m13 * right.m6 + left.m14 * right.m10 + left.m15 * right.m14,
+        m3: left.m0 * right.m3 + left.m1 * right.m7 + left.m2 * right.m11 + left.m3 * right.m15,
+        m7: left.m4 * right.m3 + left.m5 * right.m7 + left.m6 * right.m11 + left.m7 * right.m15,
+        m11: left.m8 * right.m3 + left.m9 * right.m7 + left.m10 * right.m11 + left.m11 * right.m15,
+        m15: left.m12 * right.m3 + left.m13 * right.m7 + left.m14 * right.m11 + left.m15 * right.m15,
+    }
+}
+
+/// Construct a 3D translation matrix.
+pub fn matrix_translate(x: f32, y: f32, z: f32) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: 1.0f32, m4: 0.0f32, m8: 0.0f32, m12: x,
+        m1: 0.0f32, m5: 1.0f32, m9: 0.0f32, m13: y,
+        m2: 0.0f32, m6: 0.0f32, m10: 1.0f32, m14: z,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct a Z-axis rotation matrix (`angle` in radians).
+pub fn matrix_rotate_z(angle: f32) -> raylib.sys.Matrix {
+    let (s, c) = std.f32.sin_cos(angle)
+    raylib.sys.Matrix {
+        m0: c, m4: -s, m8: 0.0f32, m12: 0.0f32,
+        m1: s, m5: c, m9: 0.0f32, m13: 0.0f32,
+        m2: 0.0f32, m6: 0.0f32, m10: 1.0f32, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct a 3D scale matrix.
+pub fn matrix_scale(x: f32, y: f32, z: f32) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: x, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32,
+        m1: 0.0f32, m5: y, m9: 0.0f32, m13: 0.0f32,
+        m2: 0.0f32, m6: 0.0f32, m10: z, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}

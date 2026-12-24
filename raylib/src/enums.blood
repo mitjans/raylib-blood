@@ -1,0 +1,966 @@
+/// Safe typed enums, bitflags (`std.Flags32<ConfigFlag>` / `std.Flags32<Gesture>`), and standard colors.
+namespace raylib
+
+// ---------------------------------------------------------------------------
+// Standard Raylib Colors (convenience re-exports in `namespace raylib`)
+// ---------------------------------------------------------------------------
+
+pub const LIGHTGRAY: raylib.sys.Color = raylib.sys.LIGHTGRAY
+pub const GRAY: raylib.sys.Color = raylib.sys.GRAY
+pub const DARKGRAY: raylib.sys.Color = raylib.sys.DARKGRAY
+pub const YELLOW: raylib.sys.Color = raylib.sys.YELLOW
+pub const GOLD: raylib.sys.Color = raylib.sys.GOLD
+pub const ORANGE: raylib.sys.Color = raylib.sys.ORANGE
+pub const PINK: raylib.sys.Color = raylib.sys.PINK
+pub const RED: raylib.sys.Color = raylib.sys.RED
+pub const MAROON: raylib.sys.Color = raylib.sys.MAROON
+pub const GREEN: raylib.sys.Color = raylib.sys.GREEN
+pub const LIME: raylib.sys.Color = raylib.sys.LIME
+pub const DARKGREEN: raylib.sys.Color = raylib.sys.DARKGREEN
+pub const SKYBLUE: raylib.sys.Color = raylib.sys.SKYBLUE
+pub const BLUE: raylib.sys.Color = raylib.sys.BLUE
+pub const DARKBLUE: raylib.sys.Color = raylib.sys.DARKBLUE
+pub const PURPLE: raylib.sys.Color = raylib.sys.PURPLE
+pub const VIOLET: raylib.sys.Color = raylib.sys.VIOLET
+pub const DARKPURPLE: raylib.sys.Color = raylib.sys.DARKPURPLE
+pub const BEIGE: raylib.sys.Color = raylib.sys.BEIGE
+pub const BROWN: raylib.sys.Color = raylib.sys.BROWN
+pub const DARKBROWN: raylib.sys.Color = raylib.sys.DARKBROWN
+pub const WHITE: raylib.sys.Color = raylib.sys.WHITE
+pub const BLACK: raylib.sys.Color = raylib.sys.BLACK
+pub const BLANK: raylib.sys.Color = raylib.sys.BLANK
+pub const MAGENTA: raylib.sys.Color = raylib.sys.MAGENTA
+pub const RAYWHITE: raylib.sys.Color = raylib.sys.RAYWHITE
+
+// ---------------------------------------------------------------------------
+// Bitflags: ConfigFlag & Gesture (`std.Flags32<E>`)
+// ---------------------------------------------------------------------------
+
+/// System/Window configuration flags (use with `std.Flags32<ConfigFlag>`).
+@derive(Copy, Eq)
+pub enum ConfigFlag {
+    VsyncHint
+    FullscreenMode
+    WindowResizable
+    WindowUndecorated
+    WindowHidden
+    WindowMinimized
+    WindowMaximized
+    WindowUnfocused
+    WindowTopmost
+    WindowAlwaysRun
+    WindowTransparent
+    WindowHighdpi
+    WindowMousePassthrough
+    BorderlessWindowedMode
+    Msaa4xHint
+    InterlacedHint
+}
+
+impl std.BitFlags for ConfigFlag {
+    fn to_mask(flag: ConfigFlag) -> u64 {
+        let bits: u32 = match flag {
+            .VsyncHint => raylib.sys.FLAG_VSYNC_HINT
+            .FullscreenMode => raylib.sys.FLAG_FULLSCREEN_MODE
+            .WindowResizable => raylib.sys.FLAG_WINDOW_RESIZABLE
+            .WindowUndecorated => raylib.sys.FLAG_WINDOW_UNDECORATED
+            .WindowHidden => raylib.sys.FLAG_WINDOW_HIDDEN
+            .WindowMinimized => raylib.sys.FLAG_WINDOW_MINIMIZED
+            .WindowMaximized => raylib.sys.FLAG_WINDOW_MAXIMIZED
+            .WindowUnfocused => raylib.sys.FLAG_WINDOW_UNFOCUSED
+            .WindowTopmost => raylib.sys.FLAG_WINDOW_TOPMOST
+            .WindowAlwaysRun => raylib.sys.FLAG_WINDOW_ALWAYS_RUN
+            .WindowTransparent => raylib.sys.FLAG_WINDOW_TRANSPARENT
+            .WindowHighdpi => raylib.sys.FLAG_WINDOW_HIGHDPI
+            .WindowMousePassthrough => raylib.sys.FLAG_WINDOW_MOUSE_PASSTHROUGH
+            .BorderlessWindowedMode => raylib.sys.FLAG_BORDERLESS_WINDOWED_MODE
+            .Msaa4xHint => raylib.sys.FLAG_MSAA_4X_HINT
+            .InterlacedHint => raylib.sys.FLAG_INTERLACED_HINT
+        }
+        bits.to_u64()
+    }
+
+    fn all_mask() -> u64 {
+        let all: u32 = raylib.sys.FLAG_VSYNC_HINT
+            | raylib.sys.FLAG_FULLSCREEN_MODE
+            | raylib.sys.FLAG_WINDOW_RESIZABLE
+            | raylib.sys.FLAG_WINDOW_UNDECORATED
+            | raylib.sys.FLAG_WINDOW_HIDDEN
+            | raylib.sys.FLAG_WINDOW_MINIMIZED
+            | raylib.sys.FLAG_WINDOW_MAXIMIZED
+            | raylib.sys.FLAG_WINDOW_UNFOCUSED
+            | raylib.sys.FLAG_WINDOW_TOPMOST
+            | raylib.sys.FLAG_WINDOW_ALWAYS_RUN
+            | raylib.sys.FLAG_WINDOW_TRANSPARENT
+            | raylib.sys.FLAG_WINDOW_HIGHDPI
+            | raylib.sys.FLAG_WINDOW_MOUSE_PASSTHROUGH
+            | raylib.sys.FLAG_BORDERLESS_WINDOWED_MODE
+            | raylib.sys.FLAG_MSAA_4X_HINT
+            | raylib.sys.FLAG_INTERLACED_HINT
+        all.to_u64()
+    }
+}
+
+/// Touch/input gesture flags (use with `std.Flags32<Gesture>`; no gesture is `Flags32.empty()`).
+@derive(Copy, Eq)
+pub enum Gesture {
+    Tap
+    Doubletap
+    Hold
+    Drag
+    SwipeRight
+    SwipeLeft
+    SwipeUp
+    SwipeDown
+    PinchIn
+    PinchOut
+}
+
+impl std.BitFlags for Gesture {
+    fn to_mask(flag: Gesture) -> u64 {
+        let bits: u32 = match flag {
+            .Tap => raylib.sys.GESTURE_TAP
+            .Doubletap => raylib.sys.GESTURE_DOUBLETAP
+            .Hold => raylib.sys.GESTURE_HOLD
+            .Drag => raylib.sys.GESTURE_DRAG
+            .SwipeRight => raylib.sys.GESTURE_SWIPE_RIGHT
+            .SwipeLeft => raylib.sys.GESTURE_SWIPE_LEFT
+            .SwipeUp => raylib.sys.GESTURE_SWIPE_UP
+            .SwipeDown => raylib.sys.GESTURE_SWIPE_DOWN
+            .PinchIn => raylib.sys.GESTURE_PINCH_IN
+            .PinchOut => raylib.sys.GESTURE_PINCH_OUT
+        }
+        bits.to_u64()
+    }
+
+    fn all_mask() -> u64 {
+        let all: u32 = raylib.sys.GESTURE_TAP
+            | raylib.sys.GESTURE_DOUBLETAP
+            | raylib.sys.GESTURE_HOLD
+            | raylib.sys.GESTURE_DRAG
+            | raylib.sys.GESTURE_SWIPE_RIGHT
+            | raylib.sys.GESTURE_SWIPE_LEFT
+            | raylib.sys.GESTURE_SWIPE_UP
+            | raylib.sys.GESTURE_SWIPE_DOWN
+            | raylib.sys.GESTURE_PINCH_IN
+            | raylib.sys.GESTURE_PINCH_OUT
+        all.to_u64()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Safe Typed Enums with Exact C Discriminant Conversions
+// ---------------------------------------------------------------------------
+
+/// Keyboard keys (US layout).
+@derive(Copy, Eq)
+pub enum Key {
+    Null
+    Apostrophe
+    Comma
+    Minus
+    Period
+    Slash
+    Zero
+    One
+    Two
+    Three
+    Four
+    Five
+    Six
+    Seven
+    Eight
+    Nine
+    Semicolon
+    Equal
+    A
+    B
+    C
+    D
+    E
+    F
+    G
+    H
+    I
+    J
+    K
+    L
+    M
+    N
+    O
+    P
+    Q
+    R
+    S
+    T
+    U
+    V
+    W
+    X
+    Y
+    Z
+    LeftBracket
+    Backslash
+    RightBracket
+    Grave
+    Space
+    Escape
+    Enter
+    Tab
+    Backspace
+    Insert
+    Delete
+    Right
+    Left
+    Down
+    Up
+    PageUp
+    PageDown
+    Home
+    End
+    CapsLock
+    ScrollLock
+    NumLock
+    PrintScreen
+    Pause
+    F1
+    F2
+    F3
+    F4
+    F5
+    F6
+    F7
+    F8
+    F9
+    F10
+    F11
+    F12
+    LeftShift
+    LeftControl
+    LeftAlt
+    LeftSuper
+    RightShift
+    RightControl
+    RightAlt
+    RightSuper
+    KbMenu
+    Kp0
+    Kp1
+    Kp2
+    Kp3
+    Kp4
+    Kp5
+    Kp6
+    Kp7
+    Kp8
+    Kp9
+    KpDecimal
+    KpDivide
+    KpMultiply
+    KpSubtract
+    KpAdd
+    KpEnter
+    KpEqual
+    Back
+    Menu
+    VolumeUp
+    VolumeDown
+}
+
+/// Convert `Key` to its Raylib C `KeyboardKey` integer value.
+pub fn Key.to_c(k: Key) -> i32 {
+    match k {
+        .Null => raylib.sys.KEY_NULL
+        .Apostrophe => raylib.sys.KEY_APOSTROPHE
+        .Comma => raylib.sys.KEY_COMMA
+        .Minus => raylib.sys.KEY_MINUS
+        .Period => raylib.sys.KEY_PERIOD
+        .Slash => raylib.sys.KEY_SLASH
+        .Zero => raylib.sys.KEY_ZERO
+        .One => raylib.sys.KEY_ONE
+        .Two => raylib.sys.KEY_TWO
+        .Three => raylib.sys.KEY_THREE
+        .Four => raylib.sys.KEY_FOUR
+        .Five => raylib.sys.KEY_FIVE
+        .Six => raylib.sys.KEY_SIX
+        .Seven => raylib.sys.KEY_SEVEN
+        .Eight => raylib.sys.KEY_EIGHT
+        .Nine => raylib.sys.KEY_NINE
+        .Semicolon => raylib.sys.KEY_SEMICOLON
+        .Equal => raylib.sys.KEY_EQUAL
+        .A => raylib.sys.KEY_A
+        .B => raylib.sys.KEY_B
+        .C => raylib.sys.KEY_C
+        .D => raylib.sys.KEY_D
+        .E => raylib.sys.KEY_E
+        .F => raylib.sys.KEY_F
+        .G => raylib.sys.KEY_G
+        .H => raylib.sys.KEY_H
+        .I => raylib.sys.KEY_I
+        .J => raylib.sys.KEY_J
+        .K => raylib.sys.KEY_K
+        .L => raylib.sys.KEY_L
+        .M => raylib.sys.KEY_M
+        .N => raylib.sys.KEY_N
+        .O => raylib.sys.KEY_O
+        .P => raylib.sys.KEY_P
+        .Q => raylib.sys.KEY_Q
+        .R => raylib.sys.KEY_R
+        .S => raylib.sys.KEY_S
+        .T => raylib.sys.KEY_T
+        .U => raylib.sys.KEY_U
+        .V => raylib.sys.KEY_V
+        .W => raylib.sys.KEY_W
+        .X => raylib.sys.KEY_X
+        .Y => raylib.sys.KEY_Y
+        .Z => raylib.sys.KEY_Z
+        .LeftBracket => raylib.sys.KEY_LEFT_BRACKET
+        .Backslash => raylib.sys.KEY_BACKSLASH
+        .RightBracket => raylib.sys.KEY_RIGHT_BRACKET
+        .Grave => raylib.sys.KEY_GRAVE
+        .Space => raylib.sys.KEY_SPACE
+        .Escape => raylib.sys.KEY_ESCAPE
+        .Enter => raylib.sys.KEY_ENTER
+        .Tab => raylib.sys.KEY_TAB
+        .Backspace => raylib.sys.KEY_BACKSPACE
+        .Insert => raylib.sys.KEY_INSERT
+        .Delete => raylib.sys.KEY_DELETE
+        .Right => raylib.sys.KEY_RIGHT
+        .Left => raylib.sys.KEY_LEFT
+        .Down => raylib.sys.KEY_DOWN
+        .Up => raylib.sys.KEY_UP
+        .PageUp => raylib.sys.KEY_PAGE_UP
+        .PageDown => raylib.sys.KEY_PAGE_DOWN
+        .Home => raylib.sys.KEY_HOME
+        .End => raylib.sys.KEY_END
+        .CapsLock => raylib.sys.KEY_CAPS_LOCK
+        .ScrollLock => raylib.sys.KEY_SCROLL_LOCK
+        .NumLock => raylib.sys.KEY_NUM_LOCK
+        .PrintScreen => raylib.sys.KEY_PRINT_SCREEN
+        .Pause => raylib.sys.KEY_PAUSE
+        .F1 => raylib.sys.KEY_F1
+        .F2 => raylib.sys.KEY_F2
+        .F3 => raylib.sys.KEY_F3
+        .F4 => raylib.sys.KEY_F4
+        .F5 => raylib.sys.KEY_F5
+        .F6 => raylib.sys.KEY_F6
+        .F7 => raylib.sys.KEY_F7
+        .F8 => raylib.sys.KEY_F8
+        .F9 => raylib.sys.KEY_F9
+        .F10 => raylib.sys.KEY_F10
+        .F11 => raylib.sys.KEY_F11
+        .F12 => raylib.sys.KEY_F12
+        .LeftShift => raylib.sys.KEY_LEFT_SHIFT
+        .LeftControl => raylib.sys.KEY_LEFT_CONTROL
+        .LeftAlt => raylib.sys.KEY_LEFT_ALT
+        .LeftSuper => raylib.sys.KEY_LEFT_SUPER
+        .RightShift => raylib.sys.KEY_RIGHT_SHIFT
+        .RightControl => raylib.sys.KEY_RIGHT_CONTROL
+        .RightAlt => raylib.sys.KEY_RIGHT_ALT
+        .RightSuper => raylib.sys.KEY_RIGHT_SUPER
+        .KbMenu => raylib.sys.KEY_KB_MENU
+        .Kp0 => raylib.sys.KEY_KP_0
+        .Kp1 => raylib.sys.KEY_KP_1
+        .Kp2 => raylib.sys.KEY_KP_2
+        .Kp3 => raylib.sys.KEY_KP_3
+        .Kp4 => raylib.sys.KEY_KP_4
+        .Kp5 => raylib.sys.KEY_KP_5
+        .Kp6 => raylib.sys.KEY_KP_6
+        .Kp7 => raylib.sys.KEY_KP_7
+        .Kp8 => raylib.sys.KEY_KP_8
+        .Kp9 => raylib.sys.KEY_KP_9
+        .KpDecimal => raylib.sys.KEY_KP_DECIMAL
+        .KpDivide => raylib.sys.KEY_KP_DIVIDE
+        .KpMultiply => raylib.sys.KEY_KP_MULTIPLY
+        .KpSubtract => raylib.sys.KEY_KP_SUBTRACT
+        .KpAdd => raylib.sys.KEY_KP_ADD
+        .KpEnter => raylib.sys.KEY_KP_ENTER
+        .KpEqual => raylib.sys.KEY_KP_EQUAL
+        .Back => raylib.sys.KEY_BACK
+        .Menu => raylib.sys.KEY_MENU
+        .VolumeUp => raylib.sys.KEY_VOLUME_UP
+        .VolumeDown => raylib.sys.KEY_VOLUME_DOWN
+    }
+}
+
+/// Convert a Raylib C `KeyboardKey` integer value to `Option<Key>`.
+pub fn Key.from_c(raw: i32) -> Option<Key> {
+    match raw {
+        0 => .Some(.Null)
+        39 => .Some(.Apostrophe)
+        44 => .Some(.Comma)
+        45 => .Some(.Minus)
+        46 => .Some(.Period)
+        47 => .Some(.Slash)
+        48 => .Some(.Zero)
+        49 => .Some(.One)
+        50 => .Some(.Two)
+        51 => .Some(.Three)
+        52 => .Some(.Four)
+        53 => .Some(.Five)
+        54 => .Some(.Six)
+        55 => .Some(.Seven)
+        56 => .Some(.Eight)
+        57 => .Some(.Nine)
+        59 => .Some(.Semicolon)
+        61 => .Some(.Equal)
+        65 => .Some(.A)
+        66 => .Some(.B)
+        67 => .Some(.C)
+        68 => .Some(.D)
+        69 => .Some(.E)
+        70 => .Some(.F)
+        71 => .Some(.G)
+        72 => .Some(.H)
+        73 => .Some(.I)
+        74 => .Some(.J)
+        75 => .Some(.K)
+        76 => .Some(.L)
+        77 => .Some(.M)
+        78 => .Some(.N)
+        79 => .Some(.O)
+        80 => .Some(.P)
+        81 => .Some(.Q)
+        82 => .Some(.R)
+        83 => .Some(.S)
+        84 => .Some(.T)
+        85 => .Some(.U)
+        86 => .Some(.V)
+        87 => .Some(.W)
+        88 => .Some(.X)
+        89 => .Some(.Y)
+        90 => .Some(.Z)
+        91 => .Some(.LeftBracket)
+        92 => .Some(.Backslash)
+        93 => .Some(.RightBracket)
+        96 => .Some(.Grave)
+        32 => .Some(.Space)
+        256 => .Some(.Escape)
+        257 => .Some(.Enter)
+        258 => .Some(.Tab)
+        259 => .Some(.Backspace)
+        260 => .Some(.Insert)
+        261 => .Some(.Delete)
+        262 => .Some(.Right)
+        263 => .Some(.Left)
+        264 => .Some(.Down)
+        265 => .Some(.Up)
+        266 => .Some(.PageUp)
+        267 => .Some(.PageDown)
+        268 => .Some(.Home)
+        269 => .Some(.End)
+        280 => .Some(.CapsLock)
+        281 => .Some(.ScrollLock)
+        282 => .Some(.NumLock)
+        283 => .Some(.PrintScreen)
+        284 => .Some(.Pause)
+        290 => .Some(.F1)
+        291 => .Some(.F2)
+        292 => .Some(.F3)
+        293 => .Some(.F4)
+        294 => .Some(.F5)
+        295 => .Some(.F6)
+        296 => .Some(.F7)
+        297 => .Some(.F8)
+        298 => .Some(.F9)
+        299 => .Some(.F10)
+        300 => .Some(.F11)
+        301 => .Some(.F12)
+        340 => .Some(.LeftShift)
+        341 => .Some(.LeftControl)
+        342 => .Some(.LeftAlt)
+        343 => .Some(.LeftSuper)
+        344 => .Some(.RightShift)
+        345 => .Some(.RightControl)
+        346 => .Some(.RightAlt)
+        347 => .Some(.RightSuper)
+        348 => .Some(.KbMenu)
+        320 => .Some(.Kp0)
+        321 => .Some(.Kp1)
+        322 => .Some(.Kp2)
+        323 => .Some(.Kp3)
+        324 => .Some(.Kp4)
+        325 => .Some(.Kp5)
+        326 => .Some(.Kp6)
+        327 => .Some(.Kp7)
+        328 => .Some(.Kp8)
+        329 => .Some(.Kp9)
+        330 => .Some(.KpDecimal)
+        331 => .Some(.KpDivide)
+        332 => .Some(.KpMultiply)
+        333 => .Some(.KpSubtract)
+        334 => .Some(.KpAdd)
+        335 => .Some(.KpEnter)
+        336 => .Some(.KpEqual)
+        4 => .Some(.Back)
+        5 => .Some(.Menu)
+        24 => .Some(.VolumeUp)
+        25 => .Some(.VolumeDown)
+        _ => .None
+    }
+}
+
+/// Mouse buttons.
+@derive(Copy, Eq)
+pub enum MouseButton {
+    Left
+    Right
+    Middle
+    Side
+    Extra
+    Forward
+    Back
+}
+
+/// Convert `MouseButton` to its Raylib C value.
+pub fn MouseButton.to_c(b: MouseButton) -> i32 {
+    match b {
+        .Left => raylib.sys.MOUSE_BUTTON_LEFT
+        .Right => raylib.sys.MOUSE_BUTTON_RIGHT
+        .Middle => raylib.sys.MOUSE_BUTTON_MIDDLE
+        .Side => raylib.sys.MOUSE_BUTTON_SIDE
+        .Extra => raylib.sys.MOUSE_BUTTON_EXTRA
+        .Forward => raylib.sys.MOUSE_BUTTON_FORWARD
+        .Back => raylib.sys.MOUSE_BUTTON_BACK
+    }
+}
+
+/// Convert a Raylib C `MouseButton` integer value to `Option<MouseButton>`.
+pub fn MouseButton.from_c(raw: i32) -> Option<MouseButton> {
+    match raw {
+        0 => .Some(.Left)
+        1 => .Some(.Right)
+        2 => .Some(.Middle)
+        3 => .Some(.Side)
+        4 => .Some(.Extra)
+        5 => .Some(.Forward)
+        6 => .Some(.Back)
+        _ => .None
+    }
+}
+
+/// Mouse cursor shapes.
+@derive(Copy, Eq)
+pub enum MouseCursor {
+    Default
+    Arrow
+    IBeam
+    Crosshair
+    PointingHand
+    ResizeEw
+    ResizeNs
+    ResizeNwse
+    ResizeNesw
+    ResizeAll
+    NotAllowed
+}
+
+/// Convert `MouseCursor` to its Raylib C value.
+pub fn MouseCursor.to_c(c: MouseCursor) -> i32 {
+    match c {
+        .Default => raylib.sys.MOUSE_CURSOR_DEFAULT
+        .Arrow => raylib.sys.MOUSE_CURSOR_ARROW
+        .IBeam => raylib.sys.MOUSE_CURSOR_IBEAM
+        .Crosshair => raylib.sys.MOUSE_CURSOR_CROSSHAIR
+        .PointingHand => raylib.sys.MOUSE_CURSOR_POINTING_HAND
+        .ResizeEw => raylib.sys.MOUSE_CURSOR_RESIZE_EW
+        .ResizeNs => raylib.sys.MOUSE_CURSOR_RESIZE_NS
+        .ResizeNwse => raylib.sys.MOUSE_CURSOR_RESIZE_NWSE
+        .ResizeNesw => raylib.sys.MOUSE_CURSOR_RESIZE_NESW
+        .ResizeAll => raylib.sys.MOUSE_CURSOR_RESIZE_ALL
+        .NotAllowed => raylib.sys.MOUSE_CURSOR_NOT_ALLOWED
+    }
+}
+
+/// Convert a Raylib C `MouseCursor` integer value to `Option<MouseCursor>`.
+pub fn MouseCursor.from_c(raw: i32) -> Option<MouseCursor> {
+    match raw {
+        0 => .Some(.Default)
+        1 => .Some(.Arrow)
+        2 => .Some(.IBeam)
+        3 => .Some(.Crosshair)
+        4 => .Some(.PointingHand)
+        5 => .Some(.ResizeEw)
+        6 => .Some(.ResizeNs)
+        7 => .Some(.ResizeNwse)
+        8 => .Some(.ResizeNesw)
+        9 => .Some(.ResizeAll)
+        10 => .Some(.NotAllowed)
+        _ => .None
+    }
+}
+
+/// Gamepad buttons.
+@derive(Copy, Eq)
+pub enum GamepadButton {
+    Unknown
+    LeftFaceUp
+    LeftFaceRight
+    LeftFaceDown
+    LeftFaceLeft
+    RightFaceUp
+    RightFaceRight
+    RightFaceDown
+    RightFaceLeft
+    LeftTrigger1
+    LeftTrigger2
+    RightTrigger1
+    RightTrigger2
+    MiddleLeft
+    Middle
+    MiddleRight
+    LeftThumb
+    RightThumb
+}
+
+/// Convert `GamepadButton` to its Raylib C value.
+pub fn GamepadButton.to_c(b: GamepadButton) -> i32 {
+    match b {
+        .Unknown => raylib.sys.GAMEPAD_BUTTON_UNKNOWN
+        .LeftFaceUp => raylib.sys.GAMEPAD_BUTTON_LEFT_FACE_UP
+        .LeftFaceRight => raylib.sys.GAMEPAD_BUTTON_LEFT_FACE_RIGHT
+        .LeftFaceDown => raylib.sys.GAMEPAD_BUTTON_LEFT_FACE_DOWN
+        .LeftFaceLeft => raylib.sys.GAMEPAD_BUTTON_LEFT_FACE_LEFT
+        .RightFaceUp => raylib.sys.GAMEPAD_BUTTON_RIGHT_FACE_UP
+        .RightFaceRight => raylib.sys.GAMEPAD_BUTTON_RIGHT_FACE_RIGHT
+        .RightFaceDown => raylib.sys.GAMEPAD_BUTTON_RIGHT_FACE_DOWN
+        .RightFaceLeft => raylib.sys.GAMEPAD_BUTTON_RIGHT_FACE_LEFT
+        .LeftTrigger1 => raylib.sys.GAMEPAD_BUTTON_LEFT_TRIGGER_1
+        .LeftTrigger2 => raylib.sys.GAMEPAD_BUTTON_LEFT_TRIGGER_2
+        .RightTrigger1 => raylib.sys.GAMEPAD_BUTTON_RIGHT_TRIGGER_1
+        .RightTrigger2 => raylib.sys.GAMEPAD_BUTTON_RIGHT_TRIGGER_2
+        .MiddleLeft => raylib.sys.GAMEPAD_BUTTON_MIDDLE_LEFT
+        .Middle => raylib.sys.GAMEPAD_BUTTON_MIDDLE
+        .MiddleRight => raylib.sys.GAMEPAD_BUTTON_MIDDLE_RIGHT
+        .LeftThumb => raylib.sys.GAMEPAD_BUTTON_LEFT_THUMB
+        .RightThumb => raylib.sys.GAMEPAD_BUTTON_RIGHT_THUMB
+    }
+}
+
+/// Convert a Raylib C `GamepadButton` integer value to `Option<GamepadButton>`.
+pub fn GamepadButton.from_c(raw: i32) -> Option<GamepadButton> {
+    match raw {
+        0 => .Some(.Unknown)
+        1 => .Some(.LeftFaceUp)
+        2 => .Some(.LeftFaceRight)
+        3 => .Some(.LeftFaceDown)
+        4 => .Some(.LeftFaceLeft)
+        5 => .Some(.RightFaceUp)
+        6 => .Some(.RightFaceRight)
+        7 => .Some(.RightFaceDown)
+        8 => .Some(.RightFaceLeft)
+        9 => .Some(.LeftTrigger1)
+        10 => .Some(.LeftTrigger2)
+        11 => .Some(.RightTrigger1)
+        12 => .Some(.RightTrigger2)
+        13 => .Some(.MiddleLeft)
+        14 => .Some(.Middle)
+        15 => .Some(.MiddleRight)
+        16 => .Some(.LeftThumb)
+        17 => .Some(.RightThumb)
+        _ => .None
+    }
+}
+
+/// Gamepad axes.
+@derive(Copy, Eq)
+pub enum GamepadAxis {
+    LeftX
+    LeftY
+    RightX
+    RightY
+    LeftTrigger
+    RightTrigger
+}
+
+/// Convert `GamepadAxis` to its Raylib C value.
+pub fn GamepadAxis.to_c(a: GamepadAxis) -> i32 {
+    match a {
+        .LeftX => raylib.sys.GAMEPAD_AXIS_LEFT_X
+        .LeftY => raylib.sys.GAMEPAD_AXIS_LEFT_Y
+        .RightX => raylib.sys.GAMEPAD_AXIS_RIGHT_X
+        .RightY => raylib.sys.GAMEPAD_AXIS_RIGHT_Y
+        .LeftTrigger => raylib.sys.GAMEPAD_AXIS_LEFT_TRIGGER
+        .RightTrigger => raylib.sys.GAMEPAD_AXIS_RIGHT_TRIGGER
+    }
+}
+
+/// Convert a Raylib C `GamepadAxis` integer value to `Option<GamepadAxis>`.
+pub fn GamepadAxis.from_c(raw: i32) -> Option<GamepadAxis> {
+    match raw {
+        0 => .Some(.LeftX)
+        1 => .Some(.LeftY)
+        2 => .Some(.RightX)
+        3 => .Some(.RightY)
+        4 => .Some(.LeftTrigger)
+        5 => .Some(.RightTrigger)
+        _ => .None
+    }
+}
+
+/// Image and texture pixel formats.
+@derive(Copy, Eq)
+pub enum PixelFormat {
+    UncompressedGrayscale
+    UncompressedGrayAlpha
+    UncompressedR5G6B5
+    UncompressedR8G8B8
+    UncompressedR5G5B5A1
+    UncompressedR4G4B4A4
+    UncompressedR8G8B8A8
+    UncompressedR32
+    UncompressedR32G32B32
+    UncompressedR32G32B32A32
+    UncompressedR16
+    UncompressedR16G16B16
+    UncompressedR16G16B16A16
+    CompressedDxt1Rgb
+    CompressedDxt1Rgba
+    CompressedDxt3Rgba
+    CompressedDxt5Rgba
+    CompressedEtc1Rgb
+    CompressedEtc2Rgb
+    CompressedEtc2EacRgba
+    CompressedPvrtRgb
+    CompressedPvrtRgba
+    CompressedAstc4x4Rgba
+    CompressedAstc8x8Rgba
+}
+
+/// Convert `PixelFormat` to its Raylib C value.
+pub fn PixelFormat.to_c(f: PixelFormat) -> i32 {
+    match f {
+        .UncompressedGrayscale => raylib.sys.PIXELFORMAT_UNCOMPRESSED_GRAYSCALE
+        .UncompressedGrayAlpha => raylib.sys.PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA
+        .UncompressedR5G6B5 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R5G6B5
+        .UncompressedR8G8B8 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R8G8B8
+        .UncompressedR5G5B5A1 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R5G5B5A1
+        .UncompressedR4G4B4A4 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R4G4B4A4
+        .UncompressedR8G8B8A8 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
+        .UncompressedR32 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R32
+        .UncompressedR32G32B32 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R32G32B32
+        .UncompressedR32G32B32A32 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R32G32B32A32
+        .UncompressedR16 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R16
+        .UncompressedR16G16B16 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R16G16B16
+        .UncompressedR16G16B16A16 => raylib.sys.PIXELFORMAT_UNCOMPRESSED_R16G16B16A16
+        .CompressedDxt1Rgb => raylib.sys.PIXELFORMAT_COMPRESSED_DXT1_RGB
+        .CompressedDxt1Rgba => raylib.sys.PIXELFORMAT_COMPRESSED_DXT1_RGBA
+        .CompressedDxt3Rgba => raylib.sys.PIXELFORMAT_COMPRESSED_DXT3_RGBA
+        .CompressedDxt5Rgba => raylib.sys.PIXELFORMAT_COMPRESSED_DXT5_RGBA
+        .CompressedEtc1Rgb => raylib.sys.PIXELFORMAT_COMPRESSED_ETC1_RGB
+        .CompressedEtc2Rgb => raylib.sys.PIXELFORMAT_COMPRESSED_ETC2_RGB
+        .CompressedEtc2EacRgba => raylib.sys.PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA
+        .CompressedPvrtRgb => raylib.sys.PIXELFORMAT_COMPRESSED_PVRT_RGB
+        .CompressedPvrtRgba => raylib.sys.PIXELFORMAT_COMPRESSED_PVRT_RGBA
+        .CompressedAstc4x4Rgba => raylib.sys.PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA
+        .CompressedAstc8x8Rgba => raylib.sys.PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA
+    }
+}
+
+/// Convert a Raylib C `PixelFormat` integer value to `Option<PixelFormat>`.
+pub fn PixelFormat.from_c(raw: i32) -> Option<PixelFormat> {
+    match raw {
+        1 => .Some(.UncompressedGrayscale)
+        2 => .Some(.UncompressedGrayAlpha)
+        3 => .Some(.UncompressedR5G6B5)
+        4 => .Some(.UncompressedR8G8B8)
+        5 => .Some(.UncompressedR5G5B5A1)
+        6 => .Some(.UncompressedR4G4B4A4)
+        7 => .Some(.UncompressedR8G8B8A8)
+        8 => .Some(.UncompressedR32)
+        9 => .Some(.UncompressedR32G32B32)
+        10 => .Some(.UncompressedR32G32B32A32)
+        11 => .Some(.UncompressedR16)
+        12 => .Some(.UncompressedR16G16B16)
+        13 => .Some(.UncompressedR16G16B16A16)
+        14 => .Some(.CompressedDxt1Rgb)
+        15 => .Some(.CompressedDxt1Rgba)
+        16 => .Some(.CompressedDxt3Rgba)
+        17 => .Some(.CompressedDxt5Rgba)
+        18 => .Some(.CompressedEtc1Rgb)
+        19 => .Some(.CompressedEtc2Rgb)
+        20 => .Some(.CompressedEtc2EacRgba)
+        21 => .Some(.CompressedPvrtRgb)
+        22 => .Some(.CompressedPvrtRgba)
+        23 => .Some(.CompressedAstc4x4Rgba)
+        24 => .Some(.CompressedAstc8x8Rgba)
+        _ => .None
+    }
+}
+
+/// Texture scaling filter mode.
+@derive(Copy, Eq)
+pub enum TextureFilter {
+    Point
+    Bilinear
+    Trilinear
+    Anisotropic4x
+    Anisotropic8x
+    Anisotropic16x
+}
+
+/// Convert `TextureFilter` to its Raylib C value.
+pub fn TextureFilter.to_c(f: TextureFilter) -> i32 {
+    match f {
+        .Point => raylib.sys.TEXTURE_FILTER_POINT
+        .Bilinear => raylib.sys.TEXTURE_FILTER_BILINEAR
+        .Trilinear => raylib.sys.TEXTURE_FILTER_TRILINEAR
+        .Anisotropic4x => raylib.sys.TEXTURE_FILTER_ANISOTROPIC_4X
+        .Anisotropic8x => raylib.sys.TEXTURE_FILTER_ANISOTROPIC_8X
+        .Anisotropic16x => raylib.sys.TEXTURE_FILTER_ANISOTROPIC_16X
+    }
+}
+
+/// Convert a Raylib C `TextureFilter` integer value to `Option<TextureFilter>`.
+pub fn TextureFilter.from_c(raw: i32) -> Option<TextureFilter> {
+    match raw {
+        0 => .Some(.Point)
+        1 => .Some(.Bilinear)
+        2 => .Some(.Trilinear)
+        3 => .Some(.Anisotropic4x)
+        4 => .Some(.Anisotropic8x)
+        5 => .Some(.Anisotropic16x)
+        _ => .None
+    }
+}
+
+/// Texture wrapping mode.
+@derive(Copy, Eq)
+pub enum TextureWrap {
+    Repeat
+    Clamp
+    MirrorRepeat
+    MirrorClamp
+}
+
+/// Convert `TextureWrap` to its Raylib C value.
+pub fn TextureWrap.to_c(w: TextureWrap) -> i32 {
+    match w {
+        .Repeat => raylib.sys.TEXTURE_WRAP_REPEAT
+        .Clamp => raylib.sys.TEXTURE_WRAP_CLAMP
+        .MirrorRepeat => raylib.sys.TEXTURE_WRAP_MIRROR_REPEAT
+        .MirrorClamp => raylib.sys.TEXTURE_WRAP_MIRROR_CLAMP
+    }
+}
+
+/// Convert a Raylib C `TextureWrap` integer value to `Option<TextureWrap>`.
+pub fn TextureWrap.from_c(raw: i32) -> Option<TextureWrap> {
+    match raw {
+        0 => .Some(.Repeat)
+        1 => .Some(.Clamp)
+        2 => .Some(.MirrorRepeat)
+        3 => .Some(.MirrorClamp)
+        _ => .None
+    }
+}
+
+/// Color blending mode.
+@derive(Copy, Eq)
+pub enum BlendMode {
+    Alpha
+    Additive
+    Multiplied
+    AddColors
+    SubtractColors
+    AlphaPremultiply
+    Custom
+    CustomSeparate
+}
+
+/// Convert `BlendMode` to its Raylib C value.
+pub fn BlendMode.to_c(m: BlendMode) -> i32 {
+    match m {
+        .Alpha => raylib.sys.BLEND_ALPHA
+        .Additive => raylib.sys.BLEND_ADDITIVE
+        .Multiplied => raylib.sys.BLEND_MULTIPLIED
+        .AddColors => raylib.sys.BLEND_ADD_COLORS
+        .SubtractColors => raylib.sys.BLEND_SUBTRACT_COLORS
+        .AlphaPremultiply => raylib.sys.BLEND_ALPHA_PREMULTIPLY
+        .Custom => raylib.sys.BLEND_CUSTOM
+        .CustomSeparate => raylib.sys.BLEND_CUSTOM_SEPARATE
+    }
+}
+
+/// Convert a Raylib C `BlendMode` integer value to `Option<BlendMode>`.
+pub fn BlendMode.from_c(raw: i32) -> Option<BlendMode> {
+    match raw {
+        0 => .Some(.Alpha)
+        1 => .Some(.Additive)
+        2 => .Some(.Multiplied)
+        3 => .Some(.AddColors)
+        4 => .Some(.SubtractColors)
+        5 => .Some(.AlphaPremultiply)
+        6 => .Some(.Custom)
+        7 => .Some(.CustomSeparate)
+        _ => .None
+    }
+}
+
+/// Trace log verbosity levels.
+@derive(Copy, Eq)
+pub enum LogLevel {
+    All
+    Trace
+    Debug
+    Info
+    Warning
+    Error
+    Fatal
+    None
+}
+
+/// Convert `LogLevel` to its Raylib C value.
+pub fn LogLevel.to_c(l: LogLevel) -> i32 {
+    match l {
+        .All => raylib.sys.LOG_ALL
+        .Trace => raylib.sys.LOG_TRACE
+        .Debug => raylib.sys.LOG_DEBUG
+        .Info => raylib.sys.LOG_INFO
+        .Warning => raylib.sys.LOG_WARNING
+        .Error => raylib.sys.LOG_ERROR
+        .Fatal => raylib.sys.LOG_FATAL
+        .None => raylib.sys.LOG_NONE
+    }
+}
+
+/// Convert a Raylib C `TraceLogLevel` integer value to `Option<LogLevel>`.
+pub fn LogLevel.from_c(raw: i32) -> Option<LogLevel> {
+    match raw {
+        0 => .Some(.All)
+        1 => .Some(.Trace)
+        2 => .Some(.Debug)
+        3 => .Some(.Info)
+        4 => .Some(.Warning)
+        5 => .Some(.Error)
+        6 => .Some(.Fatal)
+        7 => .Some(.None)
+        _ => .None
+    }
+}
+
+/// N-patch layout modes.
+@derive(Copy, Eq)
+pub enum NPatchLayout {
+    NinePatch
+    ThreePatchVertical
+    ThreePatchHorizontal
+}
+
+/// Convert `NPatchLayout` to its Raylib C value.
+pub fn NPatchLayout.to_c(l: NPatchLayout) -> i32 {
+    match l {
+        .NinePatch => raylib.sys.NPATCH_NINE_PATCH
+        .ThreePatchVertical => raylib.sys.NPATCH_THREE_PATCH_VERTICAL
+        .ThreePatchHorizontal => raylib.sys.NPATCH_THREE_PATCH_HORIZONTAL
+    }
+}
+
+/// Convert a Raylib C `NPatchLayout` integer value to `Option<NPatchLayout>`.
+pub fn NPatchLayout.from_c(raw: i32) -> Option<NPatchLayout> {
+    match raw {
+        0 => .Some(.NinePatch)
+        1 => .Some(.ThreePatchVertical)
+        2 => .Some(.ThreePatchHorizontal)
+        _ => .None
+    }
+}

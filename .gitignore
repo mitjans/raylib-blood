@@ -1,0 +1,17 @@
+.blood/
+.DS_Store
+*.exe
+*.dll
+*.dylib
+*.so
+*.a
+*.pdb
+*.lib
+*.exp
+*.o
+*.obj
+*.dSYM/
+*.profraw
+*.profdata
+__pycache__/
+*.pyc

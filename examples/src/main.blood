@@ -1,0 +1,222 @@
+/// Interactive 2D + Procedural Audio Raylib 6.2 demo in Blood.
+/// Demonstrates:
+///   - Transitive vendored C + macOS framework linking (zero `ffi` block in `examples/package.blood`)
+///   - Stateful `Window.Live` and `Audio.Live` capability layers
+///   - Leak-proof `linear struct` handles (`Image`, `Texture2D`, `Wave`, `Sound`) with `defer` cleanup
+///   - Scoped `raylib.draw` / `mode_2d` brace closures
+///   - Pure-Blood `raylib.math` + procedural WAV synthesis (`build_sine_wav`)
+namespace examples
+
+@derive(Copy)
+priv struct Orb {
+    pos: raylib.sys.Vector2
+    vel: raylib.sys.Vector2
+    radius: f32
+    color: raylib.sys.Color
+    flash: f32
+}
+
+priv fn make_orbs() -> Vec<Orb> {
+    [
+        Orb { pos: raylib.math.vec2(-180.0f32, -90.0f32), vel: raylib.math.vec2(175.0f32, 130.0f32), radius: 22.0f32, color: raylib.GOLD, flash: 0.0f32 },
+        Orb { pos: raylib.math.vec2(160.0f32, -110.0f32), vel: raylib.math.vec2(-140.0f32, 185.0f32), radius: 18.0f32, color: raylib.PINK, flash: 0.0f32 },
+        Orb { pos: raylib.math.vec2(120.0f32, 130.0f32), vel: raylib.math.vec2(-190.0f32, -125.0f32), radius: 26.0f32, color: raylib.SKYBLUE, flash: 0.0f32 },
+        Orb { pos: raylib.math.vec2(-150.0f32, 120.0f32), vel: raylib.math.vec2(150.0f32, -165.0f32), radius: 20.0f32, color: raylib.ORANGE, flash: 0.0f32 },
+    ]
+}
+
+priv fn build_checker_texture() -> Option<raylib.Texture2D> needs { raylib.Raylib } {
+    let dark = raylib.math.rgb(26u8, 32u8, 44u8)
+    let tile = raylib.math.rgb(34u8, 42u8, 58u8)
+    let .Some(img) = raylib.Raylib.gen_image_checked(128, 128, 32, 32, dark, tile) else { return .None }
+    defer raylib.Raylib.unload_image(move img)
+    raylib.Raylib.load_texture_from_image(img)
+}
+
+priv fn build_tone_sound(freq_hz: f32, duration_secs: f32, volume: f32) -> Option<raylib.Sound> needs { raylib.Raylib, raylib.Audio } {
+    let wav_bytes = raylib.build_sine_wav(44100u32, freq_hz, duration_secs, volume)
+    let .Some(wave) = raylib.Raylib.load_wave_from_memory(".wav", wav_bytes.view_of()) else { return .None }
+    defer raylib.Raylib.unload_wave(move wave)
+    raylib.Audio.load_sound_from_wave(wave)
+}
+
+priv fn play_opt_sound(sound: Option<raylib.Sound>) needs { raylib.Audio } {
+    if sound is .Some(s) {
+        raylib.Audio.play_sound(s)
+    }
+}
+
+priv fn unload_opt_sound(move sound: Option<raylib.Sound>) needs { raylib.Audio } {
+    if move sound is .Some(s) {
+        raylib.Audio.unload_sound(move s)
+    }
+}
+
+priv fn unload_opt_texture(move tex: Option<raylib.Texture2D>) needs { raylib.Raylib } {
+    if move tex is .Some(t) {
+        raylib.Raylib.unload_texture(move t)
+    }
+}
+
+priv fn run_demo() needs { raylib.Raylib, raylib.Window, raylib.Audio } {
+    let bg_tex = build_checker_texture()
+    defer unload_opt_texture(move bg_tex)
+
+    let bounce_sfx = build_tone_sound(523.25f32, 0.07f32, 0.30f32)
+    defer unload_opt_sound(move bounce_sfx)
+
+    let chime_sfx = build_tone_sound(659.25f32, 0.12f32, 0.35f32)
+    defer unload_opt_sound(move chime_sfx)
+
+    let arena = raylib.math.rect(-340.0f32, -210.0f32, 680.0f32, 420.0f32)
+    let player_pos = raylib.math.vec2(0.0f32, 0.0f32)
+    let player_size = raylib.math.vec2(38.0f32, 38.0f32)
+    let player_speed: f32 = 260.0f32
+    let bounces: u64 = 0u64
+
+    let orbs = make_orbs()
+    let camera = raylib.sys.Camera2D {
+        offset: raylib.math.vec2(450.0f32, 270.0f32),
+        target: player_pos,
+        rotation: 0.0f32,
+        zoom: 1.0f32,
+    }
+
+    let bg_color = raylib.math.rgb(18u8, 22u8, 30u8)
+    let hud_bg = raylib.math.rgba(12u8, 16u8, 24u8, 210u8)
+    let border_color = raylib.math.rgb(90u8, 120u8, 170u8)
+    let player_color = raylib.LIME
+
+    while !raylib.Window.should_close() {
+        let dt = raylib.math.clamp(raylib.Window.frame_time(), 0.0f32, 0.05f32)
+
+        // Player movement (WASD + Arrow keys)
+        let move_dir = raylib.math.vec2_zero()
+        if raylib.Raylib.is_key_down(.D) || raylib.Raylib.is_key_down(.Right) { move_dir.x += 1.0f32 }
+        if raylib.Raylib.is_key_down(.A) || raylib.Raylib.is_key_down(.Left) { move_dir.x -= 1.0f32 }
+        if raylib.Raylib.is_key_down(.S) || raylib.Raylib.is_key_down(.Down) { move_dir.y += 1.0f32 }
+        if raylib.Raylib.is_key_down(.W) || raylib.Raylib.is_key_down(.Up) { move_dir.y -= 1.0f32 }
+        if raylib.math.vec2_length_sqr(move_dir) > 0.0f32 {
+            let step = raylib.math.vec2_scale(raylib.math.vec2_normalize(move_dir), player_speed * dt)
+            player_pos = raylib.math.vec2_add(player_pos, step)
+        }
+        let half_w = player_size.x * 0.5f32
+        let half_h = player_size.y * 0.5f32
+        player_pos.x = raylib.math.clamp(player_pos.x, arena.x + half_w, raylib.math.rect_right(arena) - half_w)
+        player_pos.y = raylib.math.clamp(player_pos.y, arena.y + half_h, raylib.math.rect_bottom(arena) - half_h)
+
+        let player_rec = raylib.math.rect(player_pos.x - half_w, player_pos.y - half_h, player_size.x, player_size.y)
+
+        // Manual procedural chime on Space
+        if raylib.Raylib.is_key_pressed(.Space) {
+            play_opt_sound(chime_sfx)
+        }
+
+        // Camera zoom (mouse wheel or Q/E) and R to reset
+        let wheel = raylib.Raylib.mouse_wheel_move()
+        if wheel != 0.0f32 {
+            camera.zoom = raylib.math.clamp(camera.zoom + wheel * 0.12f32, 0.5f32, 2.5f32)
+        }
+        if raylib.Raylib.is_key_down(.E) { camera.zoom = raylib.math.clamp(camera.zoom + 1.2f32 * dt, 0.5f32, 2.5f32) }
+        if raylib.Raylib.is_key_down(.Q) { camera.zoom = raylib.math.clamp(camera.zoom - 1.2f32 * dt, 0.5f32, 2.5f32) }
+        if raylib.Raylib.is_key_pressed(.R) {
+            camera.zoom = 1.0f32
+            player_pos = raylib.math.vec2_zero()
+        }
+        camera.offset = raylib.math.vec2(
+            raylib.Window.screen_width().to_f32() * 0.5f32,
+            raylib.Window.screen_height().to_f32() * 0.5f32
+        )
+        camera.target = raylib.math.vec2_lerp(camera.target, player_pos, raylib.math.clamp(dt * 7.0f32, 0.0f32, 1.0f32))
+
+        // Update bouncing orbs and check collisions
+        for orb in mut orbs {
+            orb.pos = raylib.math.vec2_add(orb.pos, raylib.math.vec2_scale(orb.vel, dt))
+            if orb.flash > 0.0f32 {
+                orb.flash = std.f32.max(0.0f32, orb.flash - dt * 4.0f32)
+            }
+            let hit_wall = false
+            if orb.pos.x - orb.radius < arena.x {
+                orb.pos.x = arena.x + orb.radius
+                orb.vel = raylib.math.vec2_reflect(orb.vel, raylib.math.vec2(1.0f32, 0.0f32))
+                hit_wall = true
+            } else if orb.pos.x + orb.radius > raylib.math.rect_right(arena) {
+                orb.pos.x = raylib.math.rect_right(arena) - orb.radius
+                orb.vel = raylib.math.vec2_reflect(orb.vel, raylib.math.vec2(-1.0f32, 0.0f32))
+                hit_wall = true
+            }
+            if orb.pos.y - orb.radius < arena.y {
+                orb.pos.y = arena.y + orb.radius
+                orb.vel = raylib.math.vec2_reflect(orb.vel, raylib.math.vec2(0.0f32, 1.0f32))
+                hit_wall = true
+            } else if orb.pos.y + orb.radius > raylib.math.rect_bottom(arena) {
+                orb.pos.y = raylib.math.rect_bottom(arena) - orb.radius
+                orb.vel = raylib.math.vec2_reflect(orb.vel, raylib.math.vec2(0.0f32, -1.0f32))
+                hit_wall = true
+            }
+            if hit_wall {
+                orb.flash = 1.0f32
+                bounces += 1u64
+                play_opt_sound(bounce_sfx)
+            }
+            if raylib.Raylib.check_collision_circle_rec(orb.pos, orb.radius, player_rec) {
+                let away = raylib.math.vec2_normalize(raylib.math.vec2_subtract(orb.pos, player_pos))
+                let speed = raylib.math.vec2_length(orb.vel)
+                if raylib.math.vec2_length_sqr(away) > 0.0f32 {
+                    orb.vel = raylib.math.vec2_scale(away, speed)
+                    orb.pos = raylib.math.vec2_add(orb.pos, raylib.math.vec2_scale(away, 6.0f32))
+                }
+                orb.flash = 1.0f32
+                bounces += 1u64
+                play_opt_sound(chime_sfx)
+            }
+        }
+
+        // Render frame inside scoped `draw` + `mode_2d` guards
+        raylib.draw { mut d =>
+            d.clear(bg_color)
+            d.mode_2d(camera) { mut world =>
+                // Tiled procedural background texture
+                if bg_tex is .Some(tex) {
+                    let src = raylib.math.rect(0.0f32, 0.0f32, arena.width, arena.height)
+                    world.texture_rec(tex, src, raylib.math.vec2(arena.x, arena.y), raylib.WHITE)
+                }
+                world.rectangle_lines_ex(arena, 3.0f32, border_color)
+
+                // Draw bouncing orbs
+                for orb in orbs {
+                    let draw_col = raylib.math.color_lerp(orb.color, raylib.WHITE, orb.flash * 0.7f32)
+                    world.circle_gradient(orb.pos, orb.radius, draw_col, raylib.math.color_alpha(orb.color, 0.75f32))
+                    world.circle_lines_v(orb.pos, orb.radius, raylib.RAYWHITE)
+                }
+
+                // Draw player actor
+                world.rectangle_rounded(player_rec, 0.25f32, 8, player_color)
+                world.rectangle_rounded_lines_ex(player_rec, 0.25f32, 8, 2.0f32, raylib.RAYWHITE)
+            }
+
+            // Screen-space HUD overlay
+            d.rectangle_rounded(raylib.math.rect(12.0f32, 12.0f32, 470.0f32, 88.0f32), 0.18f32, 8, hud_bg)
+            d.fps(24, 22)
+            d.text_cstr(c"Blood + Raylib 6.2 | 2D + Procedural Audio", 120, 22, 18, raylib.SKYBLUE)
+            d.text_cstr(c"WASD/Arrows: Move | Wheel or Q/E: Zoom | Space: Beep | R: Reset", 24, 48, 14, raylib.LIGHTGRAY)
+            d.text("Bounces: $bounces  |  Zoom: ${(camera.zoom * 100.0f32).to_i32()}%", 24, 70, 16, raylib.GOLD)
+        }
+    }
+}
+
+pub fn main() {
+    let flags = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
+        .with(raylib.ConfigFlag.WindowResizable)
+    let cfg = raylib.WindowConfig {
+        width: 900,
+        height: 540,
+        title: "Blood Raylib 6.2 — 2D + Procedural Audio Demo",
+        target_fps: 60,
+        flags,
+        log_level: .Some(.Warning),
+    }
+    provide { raylib.Live, raylib.Window.Live(cfg), raylib.Audio.Live } {
+        run_demo()
+    }
+}

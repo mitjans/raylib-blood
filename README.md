@@ -27,21 +27,28 @@ Idiomatic, memory-safe **Raylib 6.2.0** (plus **`raymath` v2.0**, **`rcamera`**,
 
 ### Use as a Dependency
 
-Add `raylib` to your `package.blood` (note: your consumer package needs **no `ffi` block** — only `allow_ffi: true` on the dependency):
+Add `raylib` to your `package.blood` (note: your consumer package needs **no `ffi` block** — only `allow_ffi: true` and `path: "raylib"` since `raylib/` lives in a workspace subdirectory):
 
 ```blood
 Package {
     name: "my_game"
     version: "0.1.0"
+    entry: "my_game.main"
     deps: [
         Dep {
             name: "raylib"
-            source: .Git { url: "https://github.com/mitjans/raylib-blood.git", tag: "v0.1.0" }
+            source: .Git {
+                url: "https://github.com/mitjans/raylib-blood.git"
+                tag: "v0.1.0"
+                path: "raylib"
+            }
             allow_ffi: true
         }
     ]
 }
 ```
+
+Then run `blood pkg lock` (or add it via CLI: `blood pkg add github:mitjans/raylib-blood@v0.1.0 --path raylib --allow-ffi && blood pkg lock`).
 
 ### Minimal 2D Example
 

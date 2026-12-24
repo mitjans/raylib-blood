@@ -10,7 +10,7 @@ Idiomatic, memory-safe **Raylib 6.2.0** (plus **`raymath` v2.0**, **`rcamera`**,
 - **Compile-time leak & double-free prevention:** All **19** GPU, CPU, 3D, shader, VR, automation, audio, and render-batch resources (`Image`, `AnimatedImage`, `Texture2D`, `RenderTexture2D`, `Font`, `Wave`, `Sound`, `SoundAlias`, `Music`, `AudioStream`, `Shader`, `Mesh`, `Model`, `Material`, `MaterialList`, `ModelAnimations`, `VrStereoConfig`, `AutomationEventList`, and `raylib.rlgl.RenderBatch`) are sealed `pub linear struct` handles — forgetting to unload a handle (or double-unloading a `Mesh` transferred into `load_model_from_mesh`) fails `blood check` with `linear_not_consumed` / `use_after_move`.
 - **Capability layers & 100% scoped drawing:** Window and audio lifetimes use stateful capability layers (`Window.Live`, `Audio.Live`) with automatic `defer` teardown, and all **8 / 8** Raylib `Begin*` / `End*` pairs (`raylib.draw`, `mode_2d`, `mode_3d`, `texture_mode`, `scissor_mode`, `blend_mode`, `shader_mode`, `vr_stereo_mode`) plus `raylib.rlgl` (`draw_batch`, `matrix_scope`, `with_render_batch`) use zero-allocation scoped brace closures.
 - **Pure-Blood math, camera & procedural audio:** `raylib.math` (`146 / 146` `raymath.h`), `raylib.camera` (`12 / 12` `rcamera.h`), and `raylib.build_sine_wav` require zero FFI and run under `blood test --engine vm`.
-- **Cross-platform CI:** `.github/workflows/ci.yml` verifies repo hygiene, deterministic codegen, strict C99/C11 ABI checks, and full vendored Raylib compilation on macOS 15, Linux (Ubuntu), and Windows, plus Blood build/lint/test jobs.
+- **Cross-platform CI:** `.github/workflows/ci.yml` verifies repo hygiene, deterministic codegen, strict C99/C11 ABI checks, and full vendored Raylib compilation on macOS (`macos-latest`), Linux (`ubuntu-latest`), and Windows (`windows-latest`), plus Blood build/lint/test jobs.
 
 ---
 
@@ -205,7 +205,7 @@ Every count below is programmatically verified against the vendored official Ray
    - `100%` Safe Callbacks (`6/6`) & `100%` Audio (`66/66`), plus standalone zero-`ffi` `examples_shaders` post-processing & instancing demo.
 5. **✅ Phase 5 — `rlgl`, VR / Automation, Core Hashes/RNG & Cross-Platform CI (Complete)**
    - `100%` `rlgl.h` v6.0 (`163/163` raw + safe): parsed `tools/rlgl_api_6_2.json` with desktop OpenGL 3.3 `rlVertexBuffer` override, `+24` C99/C11 static asserts (`264` total), `raylib.rlgl.Raw` (`178` ops) + safe `raylib.rlgl.Rlgl`, dangling-proof heap linear `RenderBatch`, and scoped `draw_batch` / `matrix_scope` / `with_render_batch`.
-   - `100%` VR Stereo (`4/4`: `VrStereoConfig` linear handle + `vr_stereo_mode` = `8/8` scoped guards), `100%` Automation Events (`8/8`: dangling-proof heap `AutomationEventList` linear handle), `load_random_sequence`, `export_data_as_code`, RFC-verified MD5/SHA-1/SHA-256 hashes, standalone zero-`ffi` `examples_rlgl` demo, and cross-platform `.github/workflows/ci.yml` (macOS 15, Linux, Windows).
+   - `100%` VR Stereo (`4/4`: `VrStereoConfig` linear handle + `vr_stereo_mode` = `8/8` scoped guards), `100%` Automation Events (`8/8`: dangling-proof heap `AutomationEventList` linear handle), `load_random_sequence`, `export_data_as_code`, RFC-verified MD5/SHA-1/SHA-256 hashes, standalone zero-`ffi` `examples_rlgl` demo, and cross-platform `.github/workflows/ci.yml` (macOS, Linux, Windows).
 
 ---
 

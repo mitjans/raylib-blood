@@ -98,6 +98,16 @@ pub linear struct ModelAnimations {
     priv count: i32
 }
 
+/// Owned VR stereo rendering configuration; must be explicitly unloaded via `Raylib.unload_vr_stereo_config(move cfg)`.
+pub linear struct VrStereoConfig {
+    priv raw: raylib.sys.VrStereoConfig
+}
+
+/// Dangling-proof heap-managed automation event list; must be unloaded via `Raylib.unload_automation_event_list(move list)`.
+pub linear struct AutomationEventList {
+    priv handle: u64
+}
+
 // ---------------------------------------------------------------------------
 // Read-Only Metadata Accessors
 // ---------------------------------------------------------------------------
@@ -305,6 +315,34 @@ pub fn MaterialList.len(list: MaterialList) -> i32 { list.count }
 /// Number of animations stored in `anims`.
 pub fn ModelAnimations.len(anims: ModelAnimations) -> i32 { anims.count }
 
+/// Per-eye VR projection matrix (`idx` 0 = left, 1 = right; `.None` if out of range).
+pub fn VrStereoConfig.projection(cfg: VrStereoConfig, idx: u64) -> Option<raylib.sys.Matrix> {
+    if idx < 2u64 { .Some(cfg.raw.projection[idx]) } else { .None }
+}
+
+/// Per-eye VR view offset matrix (`idx` 0 = left, 1 = right; `.None` if out of range).
+pub fn VrStereoConfig.view_offset(cfg: VrStereoConfig, idx: u64) -> Option<raylib.sys.Matrix> {
+    if idx < 2u64 { .Some(cfg.raw.view_offset[idx]) } else { .None }
+}
+
+/// VR left lens center coordinates.
+pub fn VrStereoConfig.left_lens_center(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.left_lens_center }
+
+/// VR right lens center coordinates.
+pub fn VrStereoConfig.right_lens_center(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.right_lens_center }
+
+/// VR left screen center coordinates.
+pub fn VrStereoConfig.left_screen_center(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.left_screen_center }
+
+/// VR right screen center coordinates.
+pub fn VrStereoConfig.right_screen_center(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.right_screen_center }
+
+/// VR distortion scale `[x, y]`.
+pub fn VrStereoConfig.scale(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.scale }
+
+/// VR distortion scale-in `[x, y]`.
+pub fn VrStereoConfig.scale_in(cfg: VrStereoConfig) -> [f32; 2] { cfg.raw.scale_in }
+
 // ---------------------------------------------------------------------------
 // Package-Private Constructors & Unpackers (sealed to `namespace raylib`)
 // ---------------------------------------------------------------------------
@@ -405,4 +443,20 @@ priv fn make_model_animations(ptr: u64, count: i32) -> ModelAnimations { ModelAn
 priv fn take_model_animations(move anims: ModelAnimations) -> (u64, i32) {
     let ModelAnimations { ptr, count } = anims
     (ptr, count)
+}
+
+priv fn make_vr_stereo_config(move raw: raylib.sys.VrStereoConfig) -> VrStereoConfig {
+    VrStereoConfig { raw }
+}
+priv fn take_vr_stereo_config(move cfg: VrStereoConfig) -> raylib.sys.VrStereoConfig {
+    let VrStereoConfig { raw } = cfg
+    raw
+}
+
+priv fn make_automation_event_list(handle: u64) -> AutomationEventList {
+    AutomationEventList { handle }
+}
+priv fn take_automation_event_list(move list: AutomationEventList) -> u64 {
+    let AutomationEventList { handle } = list
+    handle
 }

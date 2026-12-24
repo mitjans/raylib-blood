@@ -1,0 +1,373 @@
+/// Live headless tests and complete lowering coverage for `raylib.rlgl` (163/163 rlgl.h v6.0 ops).
+namespace raylib.rlgl
+
+priv fn rl_approx(a: f32, b: f32, tol: f32) -> bool {
+    std.f32.abs(a - b) <= tol
+}
+
+priv fn rl_mat_approx(a: raylib.sys.Matrix, b: raylib.sys.Matrix, tol: f32) -> bool {
+    rl_approx(a.m0, b.m0, tol) && rl_approx(a.m1, b.m1, tol) && rl_approx(a.m2, b.m2, tol) && rl_approx(a.m3, b.m3, tol)
+        && rl_approx(a.m4, b.m4, tol) && rl_approx(a.m5, b.m5, tol) && rl_approx(a.m6, b.m6, tol) && rl_approx(a.m7, b.m7, tol)
+        && rl_approx(a.m8, b.m8, tol) && rl_approx(a.m9, b.m9, tol) && rl_approx(a.m10, b.m10, tol) && rl_approx(a.m11, b.m11, tol)
+        && rl_approx(a.m12, b.m12, tol) && rl_approx(a.m13, b.m13, tol) && rl_approx(a.m14, b.m14, tol) && rl_approx(a.m15, b.m15, tol)
+}
+
+test "Phase 5B rlgl headless matrix_scope, clip planes, stereo matrices, pixel formats & safety guards" {
+    provide { raylib.Live, Live } {
+        let id = raylib.math.matrix_identity()
+
+        // 1. Matrix stack & `matrix_scope` restoring identity headlessly
+        Rlgl.matrix_mode(RL_MODELVIEW)
+        Rlgl.load_identity()
+        assert rl_mat_approx(Rlgl.get_matrix_modelview(), id, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_transform(), id, 0.0001f32)
+
+        let inner_tx: f32 = matrix_scope() {
+            Rlgl.translatef(3.0f32, 4.0f32, 5.0f32)
+            Rlgl.scalef(2.0f32, 2.0f32, 2.0f32)
+            Rlgl.rotatef(90.0f32, 0.0f32, 1.0f32, 0.0f32)
+            let cur = Rlgl.get_matrix_transform()
+            cur.m12
+        }
+        assert rl_approx(inner_tx, 3.0f32, 0.0001f32)
+        // Popping matrix_scope restored transform back to identity!
+        assert rl_mat_approx(Rlgl.get_matrix_transform(), id, 0.0001f32)
+
+        // Projection frustum/ortho + mult_matrixf bounds guard
+        Rlgl.matrix_mode(RL_PROJECTION)
+        Rlgl.load_identity()
+        Rlgl.ortho(-1.0, 1.0, -1.0, 1.0, 0.1, 100.0)
+        assert rl_approx(Rlgl.get_matrix_projection().m0, 1.0f32, 0.0001f32)
+        Rlgl.load_identity()
+        Rlgl.frustum(-1.0, 1.0, -1.0, 1.0, 1.0, 10.0)
+        assert rl_approx(Rlgl.get_matrix_projection().m0, 1.0f32, 0.0001f32)
+        // Degenerate frustum/ortho and short mult_matrixf safely no-op
+        let short_mat: [f32; 4] = [1.0f32, 0.0f32, 0.0f32, 0.0f32]
+        Rlgl.mult_matrixf(short_mat)
+        Rlgl.frustum(1.0, 1.0, -1.0, 1.0, 1.0, 10.0)
+        Rlgl.ortho(1.0, 1.0, -1.0, 1.0, 1.0, 10.0)
+        Rlgl.set_matrix_projection(id)
+        Rlgl.set_matrix_modelview(id)
+        assert rl_mat_approx(Rlgl.get_matrix_projection(), id, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_modelview(), id, 0.0001f32)
+        Rlgl.matrix_mode(RL_MODELVIEW)
+
+        // 2. Clip planes (save/restore defaults) + invalid clip-plane guard
+        let orig_near = Rlgl.get_cull_distance_near()
+        let orig_far = Rlgl.get_cull_distance_far()
+        defer Rlgl.set_clip_planes(orig_near, orig_far)
+        Rlgl.set_clip_planes(0.25, 2500.0)
+        assert Rlgl.get_cull_distance_near() == 0.25
+        assert Rlgl.get_cull_distance_far() == 2500.0
+        Rlgl.set_clip_planes(0.0, 100.0)
+        Rlgl.set_clip_planes(10.0, 5.0)
+        assert Rlgl.get_cull_distance_near() == 0.25
+        assert Rlgl.get_cull_distance_far() == 2500.0
+
+        // 3. OpenGL version, pixel format names & GL texture format lookup
+        assert Rlgl.get_version() == RL_OPENGL_33
+        assert Rlgl.get_pixel_format_name(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8.to_u32()) is .Some(n) && n == "R8G8B8A8"
+        let (gl_int, gl_fmt, gl_type) = Rlgl.get_gl_texture_formats(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+        assert gl_int != 0u32 && gl_fmt != 0u32 && gl_type != 0u32
+        let (bad_int, bad_fmt, bad_type) = Rlgl.get_gl_texture_formats(9999)
+        assert bad_int == 0u32 && bad_fmt == 0u32 && bad_type == 0u32
+
+        // 4. Stereo render state & stereo eye bounds guard (prevents 2-element array OOB)
+        assert !Rlgl.is_stereo_render_enabled()
+        Rlgl.enable_stereo_render()
+        assert Rlgl.is_stereo_render_enabled()
+        Rlgl.disable_stereo_render()
+        assert !Rlgl.is_stereo_render_enabled()
+
+        let m_right = raylib.math.matrix_translate(1.5f32, 0.0f32, 0.0f32)
+        let m_left = raylib.math.matrix_translate(-1.5f32, 0.0f32, 0.0f32)
+        Rlgl.set_matrix_projection_stereo(m_right, m_left)
+        Rlgl.set_matrix_view_offset_stereo(m_right, m_left)
+        assert rl_mat_approx(Rlgl.get_matrix_projection_stereo(0), m_right, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_projection_stereo(1), m_left, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_projection_stereo(-1), id, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_projection_stereo(2), id, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_view_offset_stereo(0), m_right, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_view_offset_stereo(1), m_left, 0.0001f32)
+        assert rl_mat_approx(Rlgl.get_matrix_view_offset_stereo(99), id, 0.0001f32)
+
+        // 5. Framebuffer dimension state & default GPU IDs
+        Rlgl.set_framebuffer_width(640)
+        Rlgl.set_framebuffer_height(480)
+        assert Rlgl.get_framebuffer_width() == 640
+        assert Rlgl.get_framebuffer_height() == 480
+        Rlgl.set_framebuffer_width(-1)
+        Rlgl.set_framebuffer_height(-1)
+        assert Rlgl.get_framebuffer_width() == 640 && Rlgl.get_framebuffer_height() == 480
+        assert Rlgl.get_active_framebuffer() == 0u32
+        assert Rlgl.get_texture_id_default() == 0u32
+        assert Rlgl.get_shader_id_default() == 0u32
+        assert Rlgl.get_shader_locs_default() is .None
+
+        // 6. Headless & invalid-arg guards for GPU-dependent rlgl operations (must never crash!)
+        match Rlgl.load_render_batch(0, 100) {
+            .None => {}
+            .Some(b) => { Rlgl.unload_render_batch(move b); assert false }
+        }
+        match Rlgl.load_render_batch(1, 0) {
+            .None => {}
+            .Some(b) => { Rlgl.unload_render_batch(move b); assert false }
+        }
+        match Rlgl.load_render_batch(1, 512) {
+            .None => {}
+            .Some(b) => { Rlgl.unload_render_batch(move b); assert false }
+        }
+        // Regression check (#80): OOM cap rejects num_buffers * buffer_elements > 2,000,000
+        match Rlgl.load_render_batch(1024, 10000000) {
+            .None => {}
+            .Some(b) => { Rlgl.unload_render_batch(move b); assert false }
+        }
+        assert Rlgl.read_screen_pixels(0, 10) is .None
+        assert Rlgl.read_screen_pixels(100000, 100000) is .None
+        assert Rlgl.read_screen_pixels(16, 16) is .None
+        assert Rlgl.read_texture_pixels(1u32, 16, 16, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8) is .None
+        assert Rlgl.read_texture_pixels(1u32, 16, 16, RL_PIXELFORMAT_COMPRESSED_DXT1_RGB) is .None
+        assert Rlgl.load_framebuffer() == 0u32
+        assert !Rlgl.framebuffer_complete(1u32)
+        assert Rlgl.load_vertex_array() == 0u32
+        assert Rlgl.load_shader("void main(){}", RL_FRAGMENT_SHADER) == 0u32
+        assert Rlgl.load_shader_program(.None, .None) == 0u32
+        assert Rlgl.get_location_uniform(1u32, "mvp") == -1
+        assert Rlgl.get_location_attrib(1u32, "vertexPosition") == -1
+        assert Rlgl.get_proc_address("glClear") is .None
+        assert !Rlgl.check_render_batch_limit(10)
+        assert Rlgl.get_point_size() == 1.0f32
+        assert Rlgl.get_line_width() == 1.0f32
+
+        // Headless draw_batch is safe no-op without GL context
+        draw_batch(RL_TRIANGLES) { mut b =>
+            b.color_4ub(255u8, 0u8, 0u8, 255u8)
+            b.vertex_3f(0.0f32, 0.0f32, 0.0f32)
+        }
+    }
+}
+
+test "Phase 5B full lowering coverage for all 163 safe raylib.rlgl.Rlgl ops and guards" {
+    provide { raylib.Live, Live } {
+        let should_run = false
+        if should_run {
+            let mat16: [f32; 16] = [
+                1.0f32, 0.0f32, 0.0f32, 0.0f32,
+                0.0f32, 1.0f32, 0.0f32, 0.0f32,
+                0.0f32, 0.0f32, 1.0f32, 0.0f32,
+                0.0f32, 0.0f32, 0.0f32, 1.0f32,
+            ]
+            let id = raylib.math.matrix_identity()
+            let mats: [raylib.sys.Matrix; 1] = [id]
+            let buf16: [u8; 16] = [0u8; 16]
+            let copy_buf: [u8; 64] = [0u8; 64]
+
+            // Matrix ops (14)
+            Rlgl.matrix_mode(RL_MODELVIEW)
+            matrix_scope() {
+                Rlgl.load_identity()
+                Rlgl.translatef(1.0f32, 2.0f32, 3.0f32)
+                Rlgl.rotatef(45.0f32, 0.0f32, 1.0f32, 0.0f32)
+                Rlgl.scalef(1.0f32, 1.0f32, 1.0f32)
+                Rlgl.mult_matrixf(mat16)
+                Rlgl.frustum(-1.0, 1.0, -1.0, 1.0, 0.1, 100.0)
+                Rlgl.ortho(-1.0, 1.0, -1.0, 1.0, 0.1, 100.0)
+            }
+            Rlgl.viewport(0, 0, 800, 600)
+            Rlgl.set_clip_planes(0.05, 4000.0)
+            let _ = Rlgl.get_cull_distance_near()
+            let _ = Rlgl.get_cull_distance_far()
+
+            // Immediate-mode vertex batch (10)
+            draw_batch(RL_TRIANGLES) { mut b =>
+                b.tex_coord_2f(0.0f32, 0.0f32)
+                b.normal_3f(0.0f32, 0.0f32, 1.0f32)
+                b.color_4ub(255u8, 255u8, 255u8, 255u8)
+                b.color_3f(1.0f32, 1.0f32, 1.0f32)
+                b.color_4f(1.0f32, 1.0f32, 1.0f32, 1.0f32)
+                b.vertex_2i(0, 0)
+                b.vertex_2f(1.0f32, 0.0f32)
+                b.vertex_3f(0.0f32, 1.0f32, 0.0f32)
+            }
+
+            // VAO/VBO/Texture/Shader/FBO/State (57)
+            let _ = Rlgl.enable_vertex_array(1u32)
+            Rlgl.disable_vertex_array()
+            Rlgl.enable_vertex_buffer(1u32)
+            Rlgl.disable_vertex_buffer()
+            Rlgl.enable_vertex_buffer_element(1u32)
+            Rlgl.disable_vertex_buffer_element()
+            Rlgl.enable_vertex_attribute(0u32)
+            Rlgl.disable_vertex_attribute(0u32)
+            Rlgl.enable_state_pointer(0, .None)
+            Rlgl.disable_state_pointer(0)
+            Rlgl.active_texture_slot(0)
+            Rlgl.enable_texture(1u32)
+            Rlgl.disable_texture()
+            Rlgl.enable_texture_cubemap(1u32)
+            Rlgl.disable_texture_cubemap()
+            Rlgl.texture_parameters(1u32, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_LINEAR)
+            Rlgl.cubemap_parameters(1u32, RL_TEXTURE_MAG_FILTER, RL_TEXTURE_FILTER_LINEAR)
+            Rlgl.enable_shader(1u32)
+            Rlgl.disable_shader()
+            Rlgl.enable_framebuffer(1u32)
+            Rlgl.disable_framebuffer()
+            let _ = Rlgl.get_active_framebuffer()
+            Rlgl.active_draw_buffers(1)
+            Rlgl.blit_framebuffer(0, 0, 10, 10, 0, 0, 10, 10, 0)
+            Rlgl.bind_framebuffer(RL_DRAW_FRAMEBUFFER, 0u32)
+            Rlgl.enable_color_blend()
+            Rlgl.disable_color_blend()
+            Rlgl.enable_depth_test()
+            Rlgl.disable_depth_test()
+            Rlgl.enable_depth_mask()
+            Rlgl.disable_depth_mask()
+            Rlgl.enable_backface_culling()
+            Rlgl.disable_backface_culling()
+            Rlgl.color_mask(ColorMask { r: true, g: true, b: true, a: true })
+            Rlgl.set_cull_face(RL_CULL_FACE_BACK)
+            Rlgl.enable_scissor_test()
+            Rlgl.disable_scissor_test()
+            Rlgl.scissor(0, 0, 100, 100)
+            Rlgl.enable_point_mode()
+            Rlgl.disable_point_mode()
+            Rlgl.set_point_size(2.0f32)
+            let _ = Rlgl.get_point_size()
+            Rlgl.enable_wire_mode()
+            Rlgl.disable_wire_mode()
+            Rlgl.set_line_width(2.0f32)
+            let _ = Rlgl.get_line_width()
+            Rlgl.enable_smooth_lines()
+            Rlgl.disable_smooth_lines()
+            Rlgl.enable_stereo_render()
+            Rlgl.disable_stereo_render()
+            let _ = Rlgl.is_stereo_render_enabled()
+            Rlgl.clear_color(0u8, 0u8, 0u8, 255u8)
+            Rlgl.clear_screen_buffers()
+            Rlgl.check_errors()
+            Rlgl.set_blend_mode(RL_BLEND_ALPHA)
+            Rlgl.set_blend_factors(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_FUNC_ADD)
+            Rlgl.set_blend_factors_separate(RL_SRC_ALPHA, RL_ONE_MINUS_SRC_ALPHA, RL_ONE, RL_ZERO, RL_FUNC_ADD, RL_FUNC_ADD)
+
+            // Init, extensions & defaults (12)
+            Rlgl.rlgl_init(800, 600)
+            Rlgl.rlgl_close()
+            Rlgl.load_extensions(.None)
+            let _ = Rlgl.get_proc_address("glClear")
+            let _ = Rlgl.get_version()
+            Rlgl.set_framebuffer_width(800)
+            let _ = Rlgl.get_framebuffer_width()
+            Rlgl.set_framebuffer_height(600)
+            let _ = Rlgl.get_framebuffer_height()
+            let _ = Rlgl.get_texture_id_default()
+            let def_sh = Rlgl.get_shader_id_default()
+            let def_locs = Rlgl.get_shader_locs_default()
+
+            // RenderBatch lifecycle (7 + default reset + with_render_batch)
+            if Rlgl.load_render_batch(1, 256) is .Some(rb) {
+                defer Rlgl.unload_render_batch(move rb)
+                let _ = rb.buffer_count()
+                let _ = rb.current_buffer()
+                let _ = rb.draw_counter()
+                let _ = rb.current_depth()
+                with_render_batch(rb) {
+                    Rlgl.set_texture(1u32)
+                    let _ = Rlgl.check_render_batch_limit(4)
+                    Rlgl.draw_render_batch_active()
+                }
+                Rlgl.draw_render_batch(rb)
+            }
+
+            // Vertex arrays & buffers (14)
+            let vao = Rlgl.load_vertex_array()
+            let vbo = Rlgl.load_vertex_buffer(.Some(buf16), 16, false)
+            let ebo = Rlgl.load_vertex_buffer_element(.Some(buf16), 16, true)
+            Rlgl.update_vertex_buffer(vbo, buf16, 0)
+            Rlgl.update_vertex_buffer_elements(ebo, buf16, 0)
+            Rlgl.set_vertex_attribute(0u32, 3, RL_FLOAT, false, 12, 0)
+            Rlgl.set_vertex_attribute_divisor(0u32, 0)
+            Rlgl.set_vertex_attribute_default(0, buf16, RL_SHADER_ATTRIB_VEC4, 4)
+            Rlgl.draw_vertex_array(0, 3)
+            Rlgl.draw_vertex_array_elements(0, 3, .Some(buf16))
+            Rlgl.draw_vertex_array_instanced(0, 3, 2)
+            Rlgl.draw_vertex_array_elements_instanced(0, 3, .Some(buf16), 2)
+            Rlgl.unload_vertex_buffer(ebo)
+            Rlgl.unload_vertex_buffer(vbo)
+            Rlgl.unload_vertex_array(vao)
+
+            // Textures & readback (10)
+            let tex = Rlgl.load_texture(.Some(buf16), 2, 2, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1)
+            let depth = Rlgl.load_texture_depth(16, 16, true)
+            let cube = Rlgl.load_texture_cubemap(.None, 4, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, 1)
+            Rlgl.update_texture(tex, 0, 0, 2, 2, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, buf16)
+            let _ = Rlgl.get_gl_texture_formats(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+            let _ = Rlgl.get_pixel_format_name(7u32)
+            let _ = Rlgl.gen_texture_mipmaps(tex, 2, 2, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+            let _ = Rlgl.read_texture_pixels(tex, 2, 2, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+            let _ = Rlgl.read_screen_pixels(4, 4)
+            Rlgl.unload_texture(cube)
+            Rlgl.unload_texture(depth)
+            Rlgl.unload_texture(tex)
+
+            // Framebuffers (6)
+            let fbo = Rlgl.load_framebuffer()
+            Rlgl.framebuffer_attach(fbo, tex, RL_ATTACHMENT_COLOR_CHANNEL0, RL_ATTACHMENT_TEXTURE2D, 0)
+            let _ = Rlgl.framebuffer_complete(fbo)
+            Rlgl.copy_framebuffer(0, 0, 4, 4, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, mut copy_buf)
+            Rlgl.resize_framebuffer(800, 600)
+            Rlgl.unload_framebuffer(fbo)
+
+            // Shaders & uniforms (13 + 6 typed)
+            let vs = Rlgl.load_shader("#version 330\nvoid main(){}", RL_VERTEX_SHADER)
+            let fs = Rlgl.load_shader("#version 330\nvoid main(){}", RL_FRAGMENT_SHADER)
+            let prog1 = Rlgl.load_shader_program(.None, .None)
+            let prog2 = Rlgl.load_shader_program_ex(vs, fs)
+            let comp = Rlgl.load_shader_program_compute(vs)
+            let loc = Rlgl.get_location_uniform(prog1, "u_x")
+            let _ = Rlgl.get_location_attrib(prog1, "vertexPosition")
+            Rlgl.set_uniform(loc, buf16, RL_SHADER_UNIFORM_VEC4, 1)
+            Rlgl.set_uniform_f32(loc, 1.0f32)
+            Rlgl.set_uniform_vec2(loc, raylib.math.vec2_one())
+            Rlgl.set_uniform_vec3(loc, raylib.math.vec3_one())
+            Rlgl.set_uniform_vec4(loc, raylib.math.vec4_one())
+            Rlgl.set_uniform_i32(loc, 1)
+            Rlgl.set_uniform_u32(loc, 1u32)
+            Rlgl.set_uniform_matrix(loc, id)
+            Rlgl.set_uniform_matrices(loc, mats)
+            Rlgl.set_uniform_sampler(loc, tex)
+            Rlgl.set_shader(def_sh, def_locs)
+            Rlgl.unload_shader_program(comp)
+            Rlgl.unload_shader_program(prog2)
+            Rlgl.unload_shader_program(prog1)
+            Rlgl.unload_shader(fs)
+            Rlgl.unload_shader(vs)
+
+            // Compute shaders & SSBOs (9)
+            Rlgl.compute_shader_dispatch(1u32, 1u32, 1u32)
+            let ssbo1 = Rlgl.load_shader_buffer(16u32, .Some(buf16), RL_DYNAMIC_COPY)
+            let ssbo2 = Rlgl.load_shader_buffer(16u32, .None, RL_DYNAMIC_COPY)
+            Rlgl.update_shader_buffer(ssbo1, buf16, 0u32)
+            Rlgl.bind_shader_buffer(ssbo1, 0u32)
+            Rlgl.read_shader_buffer(ssbo1, mut copy_buf, 0u32)
+            Rlgl.copy_shader_buffer(ssbo2, ssbo1, 0u32, 0u32, 16u32)
+            let _ = Rlgl.get_shader_buffer_size(ssbo1)
+            Rlgl.bind_image_texture(tex, 0u32, RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, true)
+            Rlgl.unload_shader_buffer(ssbo2)
+            Rlgl.unload_shader_buffer(ssbo1)
+
+            // Matrix state & quick draw (11)
+            let _ = Rlgl.get_matrix_modelview()
+            let _ = Rlgl.get_matrix_projection()
+            let _ = Rlgl.get_matrix_transform()
+            let _ = Rlgl.get_matrix_projection_stereo(0)
+            let _ = Rlgl.get_matrix_view_offset_stereo(0)
+            Rlgl.set_matrix_projection(id)
+            Rlgl.set_matrix_modelview(id)
+            Rlgl.set_matrix_projection_stereo(id, id)
+            Rlgl.set_matrix_view_offset_stereo(id, id)
+            Rlgl.load_draw_cube()
+            Rlgl.load_draw_quad()
+        }
+        assert !should_run
+    }
+}

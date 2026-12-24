@@ -5,6 +5,8 @@
 //      external Blood packages never require std.Unsafe.
 //   3. Typed shader uniform/location setters (avoiding raw const void *).
 //   4. Bounds-checked Model, Material, Mesh, and ModelAnimation helpers.
+//   5. Dangling-proof AutomationEventList heap handle, hash/random helpers, and
+//      typed rlgl uniform setters.
 
 #include <limits.h>
 #include <stdarg.h>
@@ -14,6 +16,7 @@
 #include <string.h>
 
 #include "raylib/raylib.h"
+#include "raylib/rlgl.h"
 
 // Match Raylib 6.2 defaults (rlgl.h: RL_MAX_SHADER_LOCATIONS = 32, rmodels.c: MAX_MATERIAL_MAPS = 12)
 #define RL_BLOOD_MAX_SHADER_LOCATIONS 32
@@ -397,4 +400,219 @@ bool rl_blood_update_model_animation_ex_at(const Model *model, uint64_t anims_pt
     if (!rl_blood_anim_ready(model, anim_a, frame_a) || !rl_blood_anim_ready(model, anim_b, frame_b)) return false;
     UpdateModelAnimationEx(*model, *anim_a, frame_a, *anim_b, frame_b, blend);
     return true;
+}
+
+//----------------------------------------------------------------------------------
+// Dangling-Proof AutomationEventList Handle
+//----------------------------------------------------------------------------------
+
+static AutomationEventList *g_rl_blood_active_automation_list = NULL;
+
+uint64_t rl_blood_automation_list_load(const char *file_name) {
+    AutomationEventList *ptr = (AutomationEventList *)MemAlloc((unsigned int)sizeof(AutomationEventList));
+    if (ptr == NULL) return 0;
+    *ptr = LoadAutomationEventList(file_name);
+    if (ptr->events == NULL) {
+        MemFree(ptr);
+        return 0;
+    }
+    return (uint64_t)(uintptr_t)ptr;
+}
+
+void rl_blood_automation_list_unload(uint64_t handle) {
+    if (handle == 0) return;
+    AutomationEventList *ptr = (AutomationEventList *)(uintptr_t)handle;
+    if (g_rl_blood_active_automation_list == ptr) {
+        StopAutomationEventRecording();
+        SetAutomationEventList(NULL);
+        g_rl_blood_active_automation_list = NULL;
+    }
+    UnloadAutomationEventList(*ptr);
+    MemFree(ptr);
+}
+
+bool rl_blood_automation_list_export(uint64_t handle, const char *file_name) {
+    if (handle == 0 || file_name == NULL || file_name[0] == '\0') return false;
+    const AutomationEventList *ptr = (const AutomationEventList *)(uintptr_t)handle;
+    if (ptr->events == NULL) return false;
+    return ExportAutomationEventList(*ptr, file_name);
+}
+
+void rl_blood_automation_list_set_active(uint64_t handle) {
+    AutomationEventList *ptr = (handle != 0) ? (AutomationEventList *)(uintptr_t)handle : NULL;
+    if (ptr == NULL) {
+        StopAutomationEventRecording();
+    }
+    g_rl_blood_active_automation_list = ptr;
+    SetAutomationEventList(ptr);
+}
+
+bool rl_blood_automation_start_recording(void) {
+    if (g_rl_blood_active_automation_list == NULL || g_rl_blood_active_automation_list->events == NULL) {
+        return false;
+    }
+    StartAutomationEventRecording();
+    return true;
+}
+
+uint32_t rl_blood_automation_list_count(uint64_t handle) {
+    if (handle == 0) return 0;
+    const AutomationEventList *ptr = (const AutomationEventList *)(uintptr_t)handle;
+    return ptr->count;
+}
+
+uint32_t rl_blood_automation_list_capacity(uint64_t handle) {
+    if (handle == 0) return 0;
+    const AutomationEventList *ptr = (const AutomationEventList *)(uintptr_t)handle;
+    return ptr->capacity;
+}
+
+bool rl_blood_automation_list_get(uint64_t handle, uint32_t index, AutomationEvent *out_event) {
+    if (handle == 0 || out_event == NULL) return false;
+    const AutomationEventList *ptr = (const AutomationEventList *)(uintptr_t)handle;
+    if (ptr->events == NULL || index >= ptr->count) return false;
+    *out_event = ptr->events[index];
+    return true;
+}
+
+//----------------------------------------------------------------------------------
+// Decision D4 Core Random Sequence & Hash Helpers
+//----------------------------------------------------------------------------------
+
+void rl_blood_unload_random_sequence(uint64_t ptr) {
+    if (ptr == 0) return;
+    UnloadRandomSequence((int *)(uintptr_t)ptr);
+}
+
+bool rl_blood_compute_md5(const uint8_t *data, int data_size, uint32_t *out_words) {
+    static const unsigned char empty_byte[1] = { 0 };
+    if (out_words == NULL || data_size < 0 || data_size > 0x1FFFFFFF) return false;
+    if (data_size > 0 && data == NULL) return false;
+    const unsigned char *src = (data_size == 0) ? empty_byte : (const unsigned char *)data;
+    unsigned int *res = ComputeMD5(src, data_size);
+    if (res == NULL) return false;
+    memcpy(out_words, res, 4 * sizeof(uint32_t));
+    return true;
+}
+
+bool rl_blood_compute_sha1(const uint8_t *data, int data_size, uint32_t *out_words) {
+    static const unsigned char empty_byte[1] = { 0 };
+    if (out_words == NULL || data_size < 0 || data_size > 0x1FFFFFFF) return false;
+    if (data_size > 0 && data == NULL) return false;
+    const unsigned char *src = (data_size == 0) ? empty_byte : (const unsigned char *)data;
+    unsigned int *res = ComputeSHA1(src, data_size);
+    if (res == NULL) return false;
+    memcpy(out_words, res, 5 * sizeof(uint32_t));
+    return true;
+}
+
+bool rl_blood_compute_sha256(const uint8_t *data, int data_size, uint32_t *out_words) {
+    static const unsigned char empty_byte[1] = { 0 };
+    if (out_words == NULL || data_size < 0 || data_size > 0x7FFFFF00) return false;
+    if (data_size > 0 && data == NULL) return false;
+    const unsigned char *src = (data_size == 0) ? empty_byte : (const unsigned char *)data;
+    unsigned int *res = ComputeSHA256(src, data_size);
+    if (res == NULL) return false;
+    memcpy(out_words, res, 8 * sizeof(uint32_t));
+    return true;
+}
+
+//----------------------------------------------------------------------------------
+// Typed rlgl Uniform Setters
+//----------------------------------------------------------------------------------
+
+void rl_blood_rlgl_set_uniform_f32(int loc_index, float value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_FLOAT, 1);
+}
+
+void rl_blood_rlgl_set_uniform_vec2(int loc_index, Vector2 value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_VEC2, 1);
+}
+
+void rl_blood_rlgl_set_uniform_vec3(int loc_index, Vector3 value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_VEC3, 1);
+}
+
+void rl_blood_rlgl_set_uniform_vec4(int loc_index, Vector4 value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_VEC4, 1);
+}
+
+void rl_blood_rlgl_set_uniform_i32(int loc_index, int value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_INT, 1);
+}
+
+void rl_blood_rlgl_set_uniform_u32(int loc_index, unsigned int value) {
+    if (loc_index < 0) return;
+    rlSetUniform(loc_index, &value, RL_SHADER_UNIFORM_UINT, 1);
+}
+
+//----------------------------------------------------------------------------------
+// Dangling-Proof rlRenderBatch Handle
+//----------------------------------------------------------------------------------
+
+static rlRenderBatch *g_rl_blood_active_render_batch = NULL;
+
+uint64_t rl_blood_render_batch_load(int num_buffers, int buffer_elements) {
+    if (num_buffers <= 0 || buffer_elements <= 0) return 0;
+    if ((uint64_t)num_buffers * (uint64_t)buffer_elements > 2000000ULL) return 0;
+    rlRenderBatch *ptr = (rlRenderBatch *)MemAlloc((unsigned int)sizeof(rlRenderBatch));
+    if (ptr == NULL) return 0;
+    *ptr = rlLoadRenderBatch(num_buffers, buffer_elements);
+    if (ptr->bufferCount <= 0 || ptr->vertexBuffer == NULL || ptr->draws == NULL) {
+        MemFree(ptr);
+        return 0;
+    }
+    return (uint64_t)(uintptr_t)ptr;
+}
+
+void rl_blood_render_batch_unload(uint64_t handle) {
+    if (handle == 0) return;
+    rlRenderBatch *ptr = (rlRenderBatch *)(uintptr_t)handle;
+    if (g_rl_blood_active_render_batch == ptr) {
+        rlSetRenderBatchActive(NULL);
+        g_rl_blood_active_render_batch = NULL;
+    }
+    rlUnloadRenderBatch(*ptr);
+    MemFree(ptr);
+}
+
+void rl_blood_render_batch_draw(uint64_t handle) {
+    if (handle == 0) return;
+    rlDrawRenderBatch((rlRenderBatch *)(uintptr_t)handle);
+}
+
+void rl_blood_render_batch_set_active(uint64_t handle) {
+    if (handle == 0) {
+        g_rl_blood_active_render_batch = NULL;
+        rlSetRenderBatchActive(NULL);
+        return;
+    }
+    rlRenderBatch *ptr = (rlRenderBatch *)(uintptr_t)handle;
+    g_rl_blood_active_render_batch = ptr;
+    rlSetRenderBatchActive(ptr);
+}
+
+int rl_blood_render_batch_buffer_count(uint64_t handle) {
+    if (handle == 0) return 0;
+    return ((const rlRenderBatch *)(uintptr_t)handle)->bufferCount;
+}
+
+int rl_blood_render_batch_current_buffer(uint64_t handle) {
+    if (handle == 0) return 0;
+    return ((const rlRenderBatch *)(uintptr_t)handle)->currentBuffer;
+}
+
+int rl_blood_render_batch_draw_counter(uint64_t handle) {
+    if (handle == 0) return 0;
+    return ((const rlRenderBatch *)(uintptr_t)handle)->drawCounter;
+}
+
+float rl_blood_render_batch_current_depth(uint64_t handle) {
+    if (handle == 0) return 0.0f;
+    return ((const rlRenderBatch *)(uintptr_t)handle)->currentDepth;
 }

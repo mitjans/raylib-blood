@@ -1,11 +1,12 @@
-/* AUTO-GENERATED from tools/raylib_api_6_2.json by tools/gen_raylib.py.
- * Compile-time C99/C11 ABI layout guard verifying all 35 Raylib 6.2 structs
- * against vendored raylib/raylib.h (sizeof, alignof, and every offsetof).
+/* AUTO-GENERATED from tools/raylib_api_6_2.json and tools/rlgl_api_6_2.json by tools/gen_raylib.py.
+ * Compile-time C99/C11 ABI layout guard verifying all 35 Raylib 6.2 structs and
+ * all 3 rlgl 6.0 structs against vendored raylib/{raylib,rlgl}.h (sizeof, alignof, offsetof).
  */
 
 #include <stddef.h>
 #include <stdint.h>
 #include "raylib/raylib.h"
+#include "raylib/rlgl.h"
 
 #if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
 #define RL_STATIC_ASSERT(cond, tag, msg) _Static_assert((cond), msg)
@@ -325,6 +326,37 @@ RL_STATIC_ASSERT(RL_ALIGNOF(AutomationEventList) == 8, alignof_AutomationEventLi
 RL_STATIC_ASSERT(offsetof(AutomationEventList, capacity) == 0, offsetof_AutomationEventList_capacity, "offsetof(AutomationEventList, capacity) mismatch");
 RL_STATIC_ASSERT(offsetof(AutomationEventList, count) == 4, offsetof_AutomationEventList_count, "offsetof(AutomationEventList, count) mismatch");
 RL_STATIC_ASSERT(offsetof(AutomationEventList, events) == 8, offsetof_AutomationEventList_events, "offsetof(AutomationEventList, events) mismatch");
+
+/* rlgl 6.0 structs (desktop GRAPHICS_API_OPENGL_33 profile) */
+/* rlVertexBuffer: sizeof=72, alignof=8 */
+RL_STATIC_ASSERT(sizeof(rlVertexBuffer) == 72, sizeof_rlVertexBuffer, "sizeof(rlVertexBuffer) mismatch");
+RL_STATIC_ASSERT(RL_ALIGNOF(rlVertexBuffer) == 8, alignof_rlVertexBuffer, "alignof(rlVertexBuffer) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, elementCount) == 0, offsetof_rlVertexBuffer_elementCount, "offsetof(rlVertexBuffer, elementCount) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, vertices) == 8, offsetof_rlVertexBuffer_vertices, "offsetof(rlVertexBuffer, vertices) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, texcoords) == 16, offsetof_rlVertexBuffer_texcoords, "offsetof(rlVertexBuffer, texcoords) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, normals) == 24, offsetof_rlVertexBuffer_normals, "offsetof(rlVertexBuffer, normals) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, colors) == 32, offsetof_rlVertexBuffer_colors, "offsetof(rlVertexBuffer, colors) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, indices) == 40, offsetof_rlVertexBuffer_indices, "offsetof(rlVertexBuffer, indices) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, vaoId) == 48, offsetof_rlVertexBuffer_vaoId, "offsetof(rlVertexBuffer, vaoId) mismatch");
+RL_STATIC_ASSERT(offsetof(rlVertexBuffer, vboId) == 52, offsetof_rlVertexBuffer_vboId, "offsetof(rlVertexBuffer, vboId) mismatch");
+
+/* rlDrawCall: sizeof=16, alignof=4 */
+RL_STATIC_ASSERT(sizeof(rlDrawCall) == 16, sizeof_rlDrawCall, "sizeof(rlDrawCall) mismatch");
+RL_STATIC_ASSERT(RL_ALIGNOF(rlDrawCall) == 4, alignof_rlDrawCall, "alignof(rlDrawCall) mismatch");
+RL_STATIC_ASSERT(offsetof(rlDrawCall, mode) == 0, offsetof_rlDrawCall_mode, "offsetof(rlDrawCall, mode) mismatch");
+RL_STATIC_ASSERT(offsetof(rlDrawCall, vertexCount) == 4, offsetof_rlDrawCall_vertexCount, "offsetof(rlDrawCall, vertexCount) mismatch");
+RL_STATIC_ASSERT(offsetof(rlDrawCall, vertexAlignment) == 8, offsetof_rlDrawCall_vertexAlignment, "offsetof(rlDrawCall, vertexAlignment) mismatch");
+RL_STATIC_ASSERT(offsetof(rlDrawCall, textureId) == 12, offsetof_rlDrawCall_textureId, "offsetof(rlDrawCall, textureId) mismatch");
+
+/* rlRenderBatch: sizeof=32, alignof=8 */
+RL_STATIC_ASSERT(sizeof(rlRenderBatch) == 32, sizeof_rlRenderBatch, "sizeof(rlRenderBatch) mismatch");
+RL_STATIC_ASSERT(RL_ALIGNOF(rlRenderBatch) == 8, alignof_rlRenderBatch, "alignof(rlRenderBatch) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, bufferCount) == 0, offsetof_rlRenderBatch_bufferCount, "offsetof(rlRenderBatch, bufferCount) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, currentBuffer) == 4, offsetof_rlRenderBatch_currentBuffer, "offsetof(rlRenderBatch, currentBuffer) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, vertexBuffer) == 8, offsetof_rlRenderBatch_vertexBuffer, "offsetof(rlRenderBatch, vertexBuffer) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, draws) == 16, offsetof_rlRenderBatch_draws, "offsetof(rlRenderBatch, draws) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, drawCounter) == 24, offsetof_rlRenderBatch_drawCounter, "offsetof(rlRenderBatch, drawCounter) mismatch");
+RL_STATIC_ASSERT(offsetof(rlRenderBatch, currentDepth) == 28, offsetof_rlRenderBatch_currentDepth, "offsetof(rlRenderBatch, currentDepth) mismatch");
 
 int rl_blood_abi_check_ok(void) { return 1; }
 

@@ -190,3 +190,176 @@ priv fn txt_codepoint_to_utf8(codepoint: i32) -> Option<str> needs { raylib.sys.
     }
     cstr_opt_to_str(opt)
 }
+
+// ---------------------------------------------------------------------------
+// Phase 5B: Random Sequence, ExportDataAsCode, Hashes, VR Stereo & Automation
+// ---------------------------------------------------------------------------
+
+priv fn fs_load_random_sequence(count: u32, min: i32, max: i32) -> Vec<i32> needs { raylib.sys.Raw } {
+    // Guard against signed `abs(max - min)` overflow and `count > range` in `rcore.c:1770`.
+    if count == 0u32 || min > max || count > 2147483647u32 {
+        return []
+    }
+    let diff = max.to_i64() - min.to_i64()
+    if diff >= 2147483647i64 || count.to_u64() > (diff.to_u64() + 1u64) {
+        return []
+    }
+    let .Some(ptr) = raylib.sys.Raw.load_random_sequence(count, min, max) else { return [] }
+    let addr = ptr.raw()
+    defer raylib.sys.Raw.rl_blood_unload_random_sequence(addr)
+    let n = count.to_u64()
+    let raw_bytes = copy_from_c_addr(addr, n * 4u64)
+    let view_bytes = raw_bytes.view_of()
+    let out: Vec<i32> = Vec.with_capacity(n)
+    for i in 0..n {
+        out.push(std.bytes.load_i32_le(view_bytes, i * 4u64))
+    }
+    out
+}
+
+priv fn fs_export_data_as_code(data: [u8], file_name: str) -> bool needs { raylib.sys.Raw } {
+    // Guard against `data[dataSize - 1]` OOB on empty and `dataSize * 6 + 2000` signed int overflow in `rcore.c:2055`.
+    if data.len() == 0u64 || data.len() > 357913600u64 || file_name.len() == 0u64 {
+        return false
+    }
+    provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.export_data_as_code(data, data.len().to_i32(), cs)
+    }
+}
+
+priv fn fs_compute_md5(data: [u8]) -> [u32; 4] needs { raylib.sys.Raw } {
+    let out: [u32; 4] = [0u32; 4]
+    if data.len() > 0x1fffffffu64 {
+        return out
+    }
+    if data.len() == 0u64 {
+        let dummy: [u8; 1] = [0u8]
+        let _ = raylib.sys.Raw.rl_blood_compute_md5(dummy, 0, mut out)
+    } else {
+        let _ = raylib.sys.Raw.rl_blood_compute_md5(data, data.len().to_i32(), mut out)
+    }
+    out
+}
+
+priv fn fs_compute_sha1(data: [u8]) -> [u32; 5] needs { raylib.sys.Raw } {
+    let out: [u32; 5] = [0u32; 5]
+    if data.len() > 0x1fffffffu64 {
+        return out
+    }
+    if data.len() == 0u64 {
+        let dummy: [u8; 1] = [0u8]
+        let _ = raylib.sys.Raw.rl_blood_compute_sha1(dummy, 0, mut out)
+    } else {
+        let _ = raylib.sys.Raw.rl_blood_compute_sha1(data, data.len().to_i32(), mut out)
+    }
+    out
+}
+
+priv fn fs_compute_sha256(data: [u8]) -> [u32; 8] needs { raylib.sys.Raw } {
+    let out: [u32; 8] = [0u32; 8]
+    if data.len() > 0x7fffff00u64 {
+        return out
+    }
+    if data.len() == 0u64 {
+        let dummy: [u8; 1] = [0u8]
+        let _ = raylib.sys.Raw.rl_blood_compute_sha256(dummy, 0, mut out)
+    } else {
+        let _ = raylib.sys.Raw.rl_blood_compute_sha256(data, data.len().to_i32(), mut out)
+    }
+    out
+}
+
+priv fn zero_vr_stereo_config() -> raylib.sys.VrStereoConfig {
+    let z = raylib.sys.Matrix {
+        m0: 0.0f32, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32,
+        m1: 0.0f32, m5: 0.0f32, m9: 0.0f32, m13: 0.0f32,
+        m2: 0.0f32, m6: 0.0f32, m10: 0.0f32, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 0.0f32,
+    }
+    raylib.sys.VrStereoConfig {
+        projection: [z, z],
+        view_offset: [z, z],
+        left_lens_center: [0.0f32, 0.0f32],
+        right_lens_center: [0.0f32, 0.0f32],
+        left_screen_center: [0.0f32, 0.0f32],
+        right_screen_center: [0.0f32, 0.0f32],
+        scale: [0.0f32, 0.0f32],
+        scale_in: [0.0f32, 0.0f32],
+    }
+}
+
+priv fn vr_load_stereo_config(device: raylib.sys.VrDeviceInfo) -> VrStereoConfig needs { raylib.sys.Raw } {
+    if device.h_resolution <= 0 || device.v_resolution <= 0 || !(device.h_screen_size > 0.0f32) || !(device.v_screen_size > 0.0f32) {
+        return make_vr_stereo_config(zero_vr_stereo_config())
+    }
+    let raw = raylib.sys.Raw.load_vr_stereo_config(device)
+    make_vr_stereo_config(move raw)
+}
+
+priv fn auto_load_event_list(file_name: Option<str>) -> Option<AutomationEventList> needs { raylib.sys.Raw } {
+    let handle = provide { std.mem.Arena } {
+        let cs_opt: Option<std.ffi.CStr> = match file_name {
+            .Some(path) => .Some(cstr_of(path))
+            .None => .None
+        }
+        raylib.sys.Raw.rl_blood_automation_list_load(cs_opt)
+    }
+    if handle == 0u64 {
+        .None
+    } else {
+        .Some(make_automation_event_list(handle))
+    }
+}
+
+priv fn auto_export_event_list(list: AutomationEventList, file_name: str) -> bool needs { raylib.sys.Raw } {
+    if file_name.len() == 0u64 {
+        return false
+    }
+    provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.rl_blood_automation_list_export(list.handle, cs)
+    }
+}
+
+priv fn auto_event_list_get(list: AutomationEventList, index: u32) -> Option<raylib.sys.AutomationEvent> needs { raylib.sys.Raw } {
+    let out = raylib.sys.AutomationEvent {
+        frame: 0u32,
+        event_type: 0u32,
+        params: [0, 0, 0, 0],
+    }
+    if raylib.sys.Raw.rl_blood_automation_list_get(list.handle, index, mut out) {
+        .Some(out)
+    } else {
+        .None
+    }
+}
+
+/// Validate `AutomationEvent` parameter bounds against Raylib `CORE.Input.*` fixed arrays
+/// (`rcore.c:417-445`, `PlayAutomationEvent`) so malformed events cannot corrupt memory.
+priv fn auto_event_is_safe(ev: raylib.sys.AutomationEvent) -> bool needs { raylib.sys.Raw } {
+    let p0 = ev.params[0u64]
+    let p1 = ev.params[1u64]
+    match ev.event_type {
+        // INPUT_KEY_UP (1), INPUT_KEY_DOWN (2)
+        1u32 | 2u32 => p0 >= 0 && p0 < 512
+        // INPUT_MOUSE_BUTTON_UP (5), INPUT_MOUSE_BUTTON_DOWN (6)
+        5u32 | 6u32 => p0 >= 0 && p0 < 8
+        // INPUT_MOUSE_POSITION (7), INPUT_MOUSE_WHEEL_MOTION (8), INPUT_GESTURE (17), WINDOW_CLOSE (18), ACTION_SETTARGETFPS (23)
+        7u32 | 8u32 | 17u32 | 18u32 | 23u32 => true
+        // INPUT_GAMEPAD_CONNECT (9), INPUT_GAMEPAD_DISCONNECT (10)
+        9u32 | 10u32 => p0 >= 0 && p0 < 4
+        // INPUT_GAMEPAD_BUTTON_UP (11), INPUT_GAMEPAD_BUTTON_DOWN (12)
+        11u32 | 12u32 => p0 >= 0 && p0 < 4 && p1 >= 0 && p1 < 32
+        // INPUT_GAMEPAD_AXIS_MOTION (13)
+        13u32 => p0 >= 0 && p0 < 4 && p1 >= 0 && p1 < 8
+        // INPUT_TOUCH_UP (14), INPUT_TOUCH_DOWN (15), INPUT_TOUCH_POSITION (16)
+        14u32 | 15u32 | 16u32 => p0 >= 0 && p0 < 8
+        // WINDOW_MAXIMIZE (19), WINDOW_MINIMIZE (20), ACTION_TAKE_SCREENSHOT (22)
+        19u32 | 20u32 | 22u32 => raylib.sys.Raw.is_window_ready()
+        // WINDOW_RESIZE (21)
+        21u32 => raylib.sys.Raw.is_window_ready() && p0 > 0 && p1 > 0
+        // EVENT_NONE (0), INPUT_KEY_PRESSED (3), INPUT_KEY_RELEASED (4), or unknown
+        _ => false
+    }
+}

@@ -357,6 +357,7 @@ pub service Raylib {
     fn set_config_flags(flags: std.Flags32<ConfigFlag>)
     fn set_random_seed(seed: u32)
     fn random_value(min: i32, max: i32) -> i32
+    fn load_random_sequence(count: u32, min: i32, max: i32) -> Vec<i32>
     fn wait_time(seconds: f64)
     fn open_url(url: str)
 
@@ -387,6 +388,7 @@ pub service Raylib {
     fn get_application_directory() -> Option<str>
     fn load_file_data(path: str) -> Option<std.bytes.Bytes>
     fn save_file_data(path: str, data: [u8]) -> bool
+    fn export_data_as_code(data: [u8], file_name: str) -> bool
     fn load_file_text(path: str) -> Option<str>
     fn save_file_text(path: str, text: str) -> bool
     fn compress_data(data: [u8]) -> Option<std.bytes.Bytes>
@@ -394,6 +396,24 @@ pub service Raylib {
     fn encode_data_base64(data: [u8]) -> Option<str>
     fn decode_data_base64(text: str) -> Option<std.bytes.Bytes>
     fn compute_crc32(data: [u8]) -> u32
+    fn compute_md5(data: [u8]) -> [u32; 4]
+    fn compute_sha1(data: [u8]) -> [u32; 5]
+    fn compute_sha256(data: [u8]) -> [u32; 8]
+
+    // Dangling-proof Automation Events (8 / 8 = 100%)
+    fn load_automation_event_list(file_name: Option<str>) -> Option<AutomationEventList>
+    fn unload_automation_event_list(move list: AutomationEventList)
+    fn export_automation_event_list(list: AutomationEventList, file_name: str) -> bool
+    fn set_automation_event_list(list: AutomationEventList)
+    fn clear_automation_event_list()
+    fn set_automation_event_base_frame(frame: i32)
+    /// Start recording automation events; returns `false` (no-op) if no active `AutomationEventList` is set.
+    fn start_automation_event_recording() -> bool
+    fn stop_automation_event_recording()
+    fn play_automation_event(event: raylib.sys.AutomationEvent)
+    fn automation_event_list_count(list: AutomationEventList) -> u32
+    fn automation_event_list_capacity(list: AutomationEventList) -> u32
+    fn automation_event_list_get(list: AutomationEventList, index: u32) -> Option<raylib.sys.AutomationEvent>
 
     // Keyboard, mouse, gamepad, touch & gesture input
     fn is_key_pressed(key: Key) -> bool
@@ -459,6 +479,11 @@ pub service Raylib {
     fn end_blend_mode()
     fn begin_shader_mode(shader: Shader)
     fn end_shader_mode()
+    // VR stereo rendering (4 / 4 = 100%; prefer `vr_stereo_mode` scoped guard)
+    fn load_vr_stereo_config(device: raylib.sys.VrDeviceInfo) -> VrStereoConfig
+    fn unload_vr_stereo_config(move config: VrStereoConfig)
+    fn begin_vr_stereo_mode(config: VrStereoConfig)
+    fn end_vr_stereo_mode()
 
     // Shaders (12 / 12 = 100%) & typed uniform setters
     fn load_shader(vs_file: Option<str>, fs_file: Option<str>) -> Option<Shader>
@@ -922,6 +947,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     }
     fn set_random_seed(seed: u32) { raylib.sys.Raw.set_random_seed(seed) }
     fn random_value(min: i32, max: i32) -> i32 { raylib.sys.Raw.get_random_value(min, max) }
+    fn load_random_sequence(count: u32, min: i32, max: i32) -> Vec<i32> {
+        fs_load_random_sequence(count, min, max)
+    }
     fn wait_time(seconds: f64) { raylib.sys.Raw.wait_time(seconds) }
     fn open_url(url: str) {
         provide { std.mem.Arena } {
@@ -1079,6 +1107,9 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
             }
         }
     }
+    fn export_data_as_code(data: [u8], file_name: str) -> bool {
+        fs_export_data_as_code(data, file_name)
+    }
     fn load_file_text(path: str) -> Option<str> {
         let ptr_opt = provide { std.mem.Arena } {
             let cs = cstr_of(path)
@@ -1106,6 +1137,49 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn encode_data_base64(data: [u8]) -> Option<str> { fs_encode_data_base64(data) }
     fn decode_data_base64(text: str) -> Option<std.bytes.Bytes> { fs_decode_data_base64(text) }
     fn compute_crc32(data: [u8]) -> u32 { fs_compute_crc32(data) }
+    fn compute_md5(data: [u8]) -> [u32; 4] { fs_compute_md5(data) }
+    fn compute_sha1(data: [u8]) -> [u32; 5] { fs_compute_sha1(data) }
+    fn compute_sha256(data: [u8]) -> [u32; 8] { fs_compute_sha256(data) }
+
+    // Dangling-proof Automation Events (8 / 8 = 100%)
+    fn load_automation_event_list(file_name: Option<str>) -> Option<AutomationEventList> {
+        auto_load_event_list(file_name)
+    }
+    fn unload_automation_event_list(move list: AutomationEventList) {
+        raylib.sys.Raw.rl_blood_automation_list_unload(take_automation_event_list(move list))
+    }
+    fn export_automation_event_list(list: AutomationEventList, file_name: str) -> bool {
+        auto_export_event_list(list, file_name)
+    }
+    fn set_automation_event_list(list: AutomationEventList) {
+        raylib.sys.Raw.rl_blood_automation_list_set_active(list.handle)
+    }
+    fn clear_automation_event_list() {
+        raylib.sys.Raw.rl_blood_automation_list_set_active(0u64)
+    }
+    fn set_automation_event_base_frame(frame: i32) {
+        if frame < 0 { return }
+        raylib.sys.Raw.set_automation_event_base_frame(frame)
+    }
+    fn start_automation_event_recording() -> bool {
+        raylib.sys.Raw.rl_blood_automation_start_recording()
+    }
+    fn stop_automation_event_recording() {
+        raylib.sys.Raw.stop_automation_event_recording()
+    }
+    fn play_automation_event(event: raylib.sys.AutomationEvent) {
+        if !auto_event_is_safe(event) { return }
+        raylib.sys.Raw.play_automation_event(event)
+    }
+    fn automation_event_list_count(list: AutomationEventList) -> u32 {
+        raylib.sys.Raw.rl_blood_automation_list_count(list.handle)
+    }
+    fn automation_event_list_capacity(list: AutomationEventList) -> u32 {
+        raylib.sys.Raw.rl_blood_automation_list_capacity(list.handle)
+    }
+    fn automation_event_list_get(list: AutomationEventList, index: u32) -> Option<raylib.sys.AutomationEvent> {
+        auto_event_list_get(list, index)
+    }
 
     // Keyboard, mouse, gamepad, touch & gesture input
     fn is_key_pressed(key: Key) -> bool { raylib.sys.Raw.is_key_pressed(key.to_c()) }
@@ -1214,6 +1288,20 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn end_blend_mode() { raylib.sys.Raw.end_blend_mode() }
     fn begin_shader_mode(shader: Shader) { raylib.sys.Raw.begin_shader_mode(shader.raw) }
     fn end_shader_mode() { raylib.sys.Raw.end_shader_mode() }
+
+    // VR stereo rendering (4 / 4 = 100%)
+    fn load_vr_stereo_config(device: raylib.sys.VrDeviceInfo) -> VrStereoConfig {
+        vr_load_stereo_config(device)
+    }
+    fn unload_vr_stereo_config(move config: VrStereoConfig) {
+        raylib.sys.Raw.unload_vr_stereo_config(take_vr_stereo_config(move config))
+    }
+    fn begin_vr_stereo_mode(config: VrStereoConfig) {
+        raylib.sys.Raw.begin_vr_stereo_mode(config.raw.clone())
+    }
+    fn end_vr_stereo_mode() {
+        raylib.sys.Raw.end_vr_stereo_mode()
+    }
 
     // Shaders (12 / 12 = 100%) & typed uniform setters
     fn load_shader(vs_file: Option<str>, fs_file: Option<str>) -> Option<Shader> {

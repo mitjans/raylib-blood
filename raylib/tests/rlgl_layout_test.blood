@@ -1,0 +1,334 @@
+// AUTO-GENERATED from tools/rlgl_api_6_2.json by tools/gen_raylib.py.
+// Verifies:
+//   1. Blood size_of<T>() / align_of<T>() parity with C99/C11 abi_check.c for all 3 rlgl structs.
+//   2. Key rlgl 6.0 constants and enum discriminants.
+//   3. Live headless CPU-side rlgl 6.0 + uniform shim calls.
+//   4. Lowering & link coverage for EVERY raylib.rlgl.Raw op (163 rlgl + 1 default-batch alias + 6 shims).
+
+namespace raylib.rlgl
+
+priv fn zero_rl_vertex_buffer() -> RlVertexBuffer {
+    RlVertexBuffer { element_count: 0i32, vertices: 0u64, texcoords: 0u64, normals: 0u64, colors: 0u64, indices: 0u64, vao_id: 0u32, vbo_id: [0u32; 5] }
+}
+
+priv fn zero_rl_draw_call() -> RlDrawCall {
+    RlDrawCall { mode: 0i32, vertex_count: 0i32, vertex_alignment: 0i32, texture_id: 0u32 }
+}
+
+priv fn zero_rl_render_batch() -> RlRenderBatch {
+    RlRenderBatch { buffer_count: 0i32, current_buffer: 0i32, vertex_buffer: 0u64, draws: 0u64, draw_counter: 0i32, current_depth: 0.0f32 }
+}
+
+priv fn zero_matrix() -> raylib.sys.Matrix {
+    raylib.math.matrix_identity()
+}
+
+priv fn zero_vector2() -> raylib.sys.Vector2 {
+    raylib.sys.Vector2 { x: 0.0f32, y: 0.0f32 }
+}
+
+priv fn zero_vector3() -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }
+}
+
+priv fn zero_vector4() -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: 0.0f32, y: 0.0f32, z: 0.0f32, w: 0.0f32 }
+}
+
+test "rlgl struct sizes and alignments match C ABI" {
+    assert std.mem.size_of<RlVertexBuffer>() == 72u64
+    assert std.mem.align_of<RlVertexBuffer>() == 8u64
+    assert std.mem.size_of<RlDrawCall>() == 16u64
+    assert std.mem.align_of<RlDrawCall>() == 4u64
+    assert std.mem.size_of<RlRenderBatch>() == 32u64
+    assert std.mem.align_of<RlRenderBatch>() == 8u64
+    let vb = zero_rl_vertex_buffer()
+    let dc = zero_rl_draw_call()
+    let rb = zero_rl_render_batch()
+    assert vb.element_count == 0 && dc.vertex_count == 0 && rb.buffer_count == 0
+}
+
+test "rlgl version, mode, and enum constants" {
+    assert RLGL_VERSION == "6.0"
+    assert RL_CULL_DISTANCE_NEAR == 0.05f64
+    assert RL_CULL_DISTANCE_FAR == 4000.0f64
+    assert RL_MAX_MATRIX_STACK_SIZE == 32
+    assert RL_MAX_SHADER_LOCATIONS == 32
+    assert RL_MODELVIEW == 0x1700 && RL_PROJECTION == 0x1701 && RL_TEXTURE == 0x1702
+    assert RL_LINES == 0x0001 && RL_TRIANGLES == 0x0004 && RL_QUADS == 0x0007
+    assert RL_READ_FRAMEBUFFER == 0x8ca8u32 && RL_DRAW_FRAMEBUFFER == 0x8ca9u32
+    assert RL_OPENGL_33 == 3
+    assert RL_ATTACHMENT_DEPTH == 100 && RL_ATTACHMENT_STENCIL == 200
+    assert RL_SHADER_LOC_MAP_DIFFUSE == RL_SHADER_LOC_MAP_ALBEDO
+    assert RL_SHADER_LOC_MAP_SPECULAR == RL_SHADER_LOC_MAP_METALNESS
+}
+
+test "rlgl headless live CPU-state and uniform shim calls" {
+    provide { Raw } {
+        // Cull planes get/set/restore
+        let orig_near = Raw.rl_get_cull_distance_near()
+        let orig_far = Raw.rl_get_cull_distance_far()
+        assert orig_near == 0.05f64 && orig_far == 4000.0f64
+        Raw.rl_set_clip_planes(0.25f64, 2000.0f64)
+        assert Raw.rl_get_cull_distance_near() == 0.25f64 && Raw.rl_get_cull_distance_far() == 2000.0f64
+        Raw.rl_set_clip_planes(orig_near, orig_far)
+
+        // Framebuffer dimensions get/set/restore
+        let orig_w = Raw.rl_get_framebuffer_width()
+        let orig_h = Raw.rl_get_framebuffer_height()
+        Raw.rl_set_framebuffer_width(1280)
+        Raw.rl_set_framebuffer_height(720)
+        assert Raw.rl_get_framebuffer_width() == 1280 && Raw.rl_get_framebuffer_height() == 720
+        Raw.rl_set_framebuffer_width(orig_w)
+        Raw.rl_set_framebuffer_height(orig_h)
+
+        // Pixel format names and GL format lookup
+        let fmt_name = Raw.rl_get_pixel_format_name(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8.cast_unsigned())
+        assert fmt_name is .Some(_)
+        let gl_ifmt = 0u32
+        let gl_fmt = 0u32
+        let gl_ty = 0u32
+        Raw.rl_get_gl_texture_formats(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, mut gl_ifmt, mut gl_fmt, mut gl_ty)
+        assert gl_ifmt != 0u32 && gl_fmt != 0u32 && gl_ty != 0u32
+
+        // Pure-CPU matrix stack (RL_MODELVIEW -> push -> identity -> translate -> get -> pop)
+        Raw.rl_matrix_mode(RL_MODELVIEW)
+        Raw.rl_push_matrix()
+        Raw.rl_load_identity()
+        Raw.rl_translatef(3.0f32, 4.0f32, 5.0f32)
+        let xf = Raw.rl_get_matrix_transform()
+        Raw.rl_pop_matrix()
+        assert xf.m12 == 3.0f32 && xf.m13 == 4.0f32 && xf.m14 == 5.0f32 && xf.m15 == 1.0f32
+
+        // Stereo flag & negative-location uniform shim guards
+        assert !Raw.rl_is_stereo_render_enabled()
+        Raw.rl_blood_rlgl_set_uniform_f32(-1, 1.0f32)
+        Raw.rl_blood_rlgl_set_uniform_vec2(-1, zero_vector2())
+        Raw.rl_blood_rlgl_set_uniform_vec3(-1, zero_vector3())
+        Raw.rl_blood_rlgl_set_uniform_vec4(-1, zero_vector4())
+        Raw.rl_blood_rlgl_set_uniform_i32(-1, 7)
+        Raw.rl_blood_rlgl_set_uniform_u32(-1, 7u32)
+        // Heap RenderBatch guard checks (0 / OOM overflow)
+        assert Raw.rl_blood_render_batch_load(0, 10) == 0u64
+        assert Raw.rl_blood_render_batch_load(1024, 10000000) == 0u64
+        assert Raw.rl_blood_render_batch_buffer_count(0u64) == 0
+        assert Raw.rl_blood_render_batch_current_buffer(0u64) == 0
+        assert Raw.rl_blood_render_batch_draw_counter(0u64) == 0
+        assert Raw.rl_blood_render_batch_current_depth(0u64) == 0.0f32
+        Raw.rl_blood_render_batch_draw(0u64)
+        Raw.rl_blood_render_batch_unload(0u64)
+    }
+}
+
+test "rlgl lowering coverage batch 1 of 3" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_f32_arr: [f32; 16] = [0.0f32; 16]
+            Raw.rl_matrix_mode(0i32)
+            Raw.rl_push_matrix()
+            Raw.rl_pop_matrix()
+            Raw.rl_load_identity()
+            Raw.rl_translatef(0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_rotatef(0.0f32, 0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_scalef(0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_mult_matrixf(dummy_f32_arr)
+            Raw.rl_frustum(0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64)
+            Raw.rl_ortho(0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64)
+            Raw.rl_viewport(0i32, 0i32, 0i32, 0i32)
+            Raw.rl_set_clip_planes(0.0f64, 0.0f64)
+            let _ = Raw.rl_get_cull_distance_near()
+            let _ = Raw.rl_get_cull_distance_far()
+            Raw.rl_begin(0i32)
+            Raw.rl_end()
+            Raw.rl_vertex2i(0i32, 0i32)
+            Raw.rl_vertex2f(0.0f32, 0.0f32)
+            Raw.rl_vertex3f(0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_tex_coord2f(0.0f32, 0.0f32)
+            Raw.rl_normal3f(0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_color4ub(0u8, 0u8, 0u8, 0u8)
+            Raw.rl_color3f(0.0f32, 0.0f32, 0.0f32)
+            Raw.rl_color4f(0.0f32, 0.0f32, 0.0f32, 0.0f32)
+            let _ = Raw.rl_enable_vertex_array(0u32)
+            Raw.rl_disable_vertex_array()
+            Raw.rl_enable_vertex_buffer(0u32)
+            Raw.rl_disable_vertex_buffer()
+            Raw.rl_enable_vertex_buffer_element(0u32)
+            Raw.rl_disable_vertex_buffer_element()
+            Raw.rl_enable_vertex_attribute(0u32)
+            Raw.rl_disable_vertex_attribute(0u32)
+            Raw.rl_enable_state_pointer(0i32, .None)
+            Raw.rl_disable_state_pointer(0i32)
+            Raw.rl_active_texture_slot(0i32)
+            Raw.rl_enable_texture(0u32)
+            Raw.rl_disable_texture()
+            Raw.rl_enable_texture_cubemap(0u32)
+            Raw.rl_disable_texture_cubemap()
+            Raw.rl_texture_parameters(0u32, 0i32, 0i32)
+            Raw.rl_cubemap_parameters(0u32, 0i32, 0i32)
+            Raw.rl_enable_shader(0u32)
+            Raw.rl_disable_shader()
+            Raw.rl_enable_framebuffer(0u32)
+            Raw.rl_disable_framebuffer()
+            let _ = Raw.rl_get_active_framebuffer()
+            Raw.rl_active_draw_buffers(0i32)
+            Raw.rl_blit_framebuffer(0i32, 0i32, 0i32, 0i32, 0i32, 0i32, 0i32, 0i32, 0i32)
+            Raw.rl_bind_framebuffer(0u32, 0u32)
+            Raw.rl_enable_color_blend()
+            Raw.rl_disable_color_blend()
+            Raw.rl_enable_depth_test()
+            Raw.rl_disable_depth_test()
+            Raw.rl_enable_depth_mask()
+            Raw.rl_disable_depth_mask()
+            Raw.rl_enable_backface_culling()
+            Raw.rl_disable_backface_culling()
+            Raw.rl_color_mask(false, false, false, false)
+            Raw.rl_set_cull_face(0i32)
+            Raw.rl_enable_scissor_test()
+        }
+        assert !run_flag
+    }
+}
+
+test "rlgl lowering coverage batch 2 of 3" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u32: u32 = 0u32
+            let dummy_u32_2: u32 = 0u32
+            let dummy_u32_3: u32 = 0u32
+            let dummy_rl_render_batch: RlRenderBatch = zero_rl_render_batch()
+            Raw.rl_disable_scissor_test()
+            Raw.rl_scissor(0i32, 0i32, 0i32, 0i32)
+            Raw.rl_enable_point_mode()
+            Raw.rl_disable_point_mode()
+            Raw.rl_set_point_size(0.0f32)
+            let _ = Raw.rl_get_point_size()
+            Raw.rl_enable_wire_mode()
+            Raw.rl_disable_wire_mode()
+            Raw.rl_set_line_width(0.0f32)
+            let _ = Raw.rl_get_line_width()
+            Raw.rl_enable_smooth_lines()
+            Raw.rl_disable_smooth_lines()
+            Raw.rl_enable_stereo_render()
+            Raw.rl_disable_stereo_render()
+            let _ = Raw.rl_is_stereo_render_enabled()
+            Raw.rl_clear_color(0u8, 0u8, 0u8, 0u8)
+            Raw.rl_clear_screen_buffers()
+            Raw.rl_check_errors()
+            Raw.rl_set_blend_mode(0i32)
+            Raw.rl_set_blend_factors(0i32, 0i32, 0i32)
+            Raw.rl_set_blend_factors_separate(0i32, 0i32, 0i32, 0i32, 0i32, 0i32)
+            Raw.rlgl_init(0i32, 0i32)
+            Raw.rlgl_close()
+            Raw.rl_load_extensions(.None)
+            let _ = Raw.rl_get_proc_address(c"")
+            let _ = Raw.rl_get_version()
+            Raw.rl_set_framebuffer_width(0i32)
+            let _ = Raw.rl_get_framebuffer_width()
+            Raw.rl_set_framebuffer_height(0i32)
+            let _ = Raw.rl_get_framebuffer_height()
+            let _ = Raw.rl_get_texture_id_default()
+            let _ = Raw.rl_get_shader_id_default()
+            let _ = Raw.rl_get_shader_locs_default()
+            let _ = Raw.rl_load_render_batch(0i32, 0i32)
+            Raw.rl_unload_render_batch(zero_rl_render_batch())
+            Raw.rl_draw_render_batch(mut dummy_rl_render_batch)
+            Raw.rl_set_render_batch_active(mut dummy_rl_render_batch)
+            Raw.rl_set_render_batch_active_default(.None)
+            Raw.rl_draw_render_batch_active()
+            let _ = Raw.rl_check_render_batch_limit(0i32)
+            Raw.rl_set_texture(0u32)
+            let _ = Raw.rl_load_vertex_array()
+            let _ = Raw.rl_load_vertex_buffer(.None, 0i32, false)
+            let _ = Raw.rl_load_vertex_buffer_element(.None, 0i32, false)
+            Raw.rl_update_vertex_buffer(0u32, .None, 0i32, 0i32)
+            Raw.rl_update_vertex_buffer_elements(0u32, .None, 0i32, 0i32)
+            Raw.rl_unload_vertex_array(0u32)
+            Raw.rl_unload_vertex_buffer(0u32)
+            Raw.rl_set_vertex_attribute(0u32, 0i32, 0i32, false, 0i32, 0i32)
+            Raw.rl_set_vertex_attribute_divisor(0u32, 0i32)
+            Raw.rl_set_vertex_attribute_default(0i32, .None, 0i32, 0i32)
+            Raw.rl_draw_vertex_array(0i32, 0i32)
+            Raw.rl_draw_vertex_array_elements(0i32, 0i32, .None)
+            Raw.rl_draw_vertex_array_instanced(0i32, 0i32, 0i32)
+            Raw.rl_draw_vertex_array_elements_instanced(0i32, 0i32, .None, 0i32)
+            let _ = Raw.rl_load_texture(.None, 0i32, 0i32, 0i32, 0i32)
+            let _ = Raw.rl_load_texture_depth(0i32, 0i32, false)
+            let _ = Raw.rl_load_texture_cubemap(.None, 0i32, 0i32, 0i32)
+            Raw.rl_update_texture(0u32, 0i32, 0i32, 0i32, 0i32, 0i32, .None)
+            Raw.rl_get_gl_texture_formats(0i32, mut dummy_u32, mut dummy_u32_2, mut dummy_u32_3)
+        }
+        assert !run_flag
+    }
+}
+
+test "rlgl lowering coverage batch 3 of 3" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_matrix_arr: [raylib.sys.Matrix; 1] = [zero_matrix()]
+            let dummy_i32: i32 = 0i32
+            let _ = Raw.rl_get_pixel_format_name(0u32)
+            Raw.rl_unload_texture(0u32)
+            Raw.rl_gen_texture_mipmaps(0u32, 0i32, 0i32, 0i32, mut dummy_i32)
+            let _ = Raw.rl_read_texture_pixels(0u32, 0i32, 0i32, 0i32)
+            let _ = Raw.rl_read_screen_pixels(0i32, 0i32)
+            let _ = Raw.rl_load_framebuffer()
+            Raw.rl_framebuffer_attach(0u32, 0u32, 0i32, 0i32, 0i32)
+            let _ = Raw.rl_framebuffer_complete(0u32)
+            Raw.rl_unload_framebuffer(0u32)
+            Raw.rl_copy_framebuffer(0i32, 0i32, 0i32, 0i32, 0i32, mut dummy_u8_arr)
+            Raw.rl_resize_framebuffer(0i32, 0i32)
+            let _ = Raw.rl_load_shader(c"", 0i32)
+            let _ = Raw.rl_load_shader_program(.None, .None)
+            let _ = Raw.rl_load_shader_program_ex(0u32, 0u32)
+            let _ = Raw.rl_load_shader_program_compute(0u32)
+            Raw.rl_unload_shader(0u32)
+            Raw.rl_unload_shader_program(0u32)
+            let _ = Raw.rl_get_location_uniform(0u32, c"")
+            let _ = Raw.rl_get_location_attrib(0u32, c"")
+            Raw.rl_set_uniform(0i32, .None, 0i32, 0i32)
+            Raw.rl_set_uniform_matrix(0i32, zero_matrix())
+            Raw.rl_set_uniform_matrices(0i32, dummy_matrix_arr, 0i32)
+            Raw.rl_set_uniform_sampler(0i32, 0u32)
+            Raw.rl_set_shader(0u32, .None)
+            Raw.rl_compute_shader_dispatch(0u32, 0u32, 0u32)
+            let _ = Raw.rl_load_shader_buffer(0u32, .None, 0i32)
+            Raw.rl_unload_shader_buffer(0u32)
+            Raw.rl_update_shader_buffer(0u32, .None, 0u32, 0u32)
+            Raw.rl_bind_shader_buffer(0u32, 0u32)
+            Raw.rl_read_shader_buffer(0u32, mut dummy_u8_arr, 0u32, 0u32)
+            Raw.rl_copy_shader_buffer(0u32, 0u32, 0u32, 0u32, 0u32)
+            let _ = Raw.rl_get_shader_buffer_size(0u32)
+            Raw.rl_bind_image_texture(0u32, 0u32, 0i32, false)
+            let _ = Raw.rl_get_matrix_modelview()
+            let _ = Raw.rl_get_matrix_projection()
+            let _ = Raw.rl_get_matrix_transform()
+            let _ = Raw.rl_get_matrix_projection_stereo(0i32)
+            let _ = Raw.rl_get_matrix_view_offset_stereo(0i32)
+            Raw.rl_set_matrix_projection(zero_matrix())
+            Raw.rl_set_matrix_modelview(zero_matrix())
+            Raw.rl_set_matrix_projection_stereo(zero_matrix(), zero_matrix())
+            Raw.rl_set_matrix_view_offset_stereo(zero_matrix(), zero_matrix())
+            Raw.rl_load_draw_cube()
+            Raw.rl_load_draw_quad()
+            Raw.rl_blood_rlgl_set_uniform_f32(0i32, 0.0f32)
+            Raw.rl_blood_rlgl_set_uniform_vec2(0i32, zero_vector2())
+            Raw.rl_blood_rlgl_set_uniform_vec3(0i32, zero_vector3())
+            Raw.rl_blood_rlgl_set_uniform_vec4(0i32, zero_vector4())
+            Raw.rl_blood_rlgl_set_uniform_i32(0i32, 0i32)
+            Raw.rl_blood_rlgl_set_uniform_u32(0i32, 0u32)
+            let _ = Raw.rl_blood_render_batch_load(0i32, 0i32)
+            Raw.rl_blood_render_batch_unload(0u64)
+            Raw.rl_blood_render_batch_draw(0u64)
+            Raw.rl_blood_render_batch_set_active(0u64)
+            let _ = Raw.rl_blood_render_batch_buffer_count(0u64)
+            let _ = Raw.rl_blood_render_batch_current_buffer(0u64)
+            let _ = Raw.rl_blood_render_batch_draw_counter(0u64)
+            let _ = Raw.rl_blood_render_batch_current_depth(0u64)
+        }
+        assert !run_flag
+    }
+}

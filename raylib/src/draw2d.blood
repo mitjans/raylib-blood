@@ -56,6 +56,14 @@ pub fn shader_mode<R>(shader: Shader, body: (mut Draw2D) -> R fails E) -> R need
     body(mut d)?
 }
 
+/// Begin VR stereo rendering (`BeginVrStereoMode`) and guarantee `EndVrStereoMode()` on exit.
+pub fn vr_stereo_mode<R>(config: VrStereoConfig, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_vr_stereo_mode(config)
+    defer Raylib.end_vr_stereo_mode()
+    let d = Draw2D { _sealed: 0u8 }
+    body(mut d)?
+}
+
 // ---------------------------------------------------------------------------
 // Fluent `Draw2D` Companion Methods
 // ---------------------------------------------------------------------------
@@ -88,6 +96,11 @@ pub fn Draw2D.blend_mode<R>(mut _d: Draw2D, mode: BlendMode, body: (mut Draw2D) 
 /// Run a nested custom shader pass (`BeginShaderMode` / `EndShaderMode`).
 pub fn Draw2D.shader_mode<R>(mut _d: Draw2D, shader: Shader, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
     raylib.shader_mode(shader, body)?
+}
+
+/// Run a nested VR stereo pass (`BeginVrStereoMode` / `EndVrStereoMode`).
+pub fn Draw2D.vr_stereo_mode<R>(mut _d: Draw2D, config: VrStereoConfig, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
+    raylib.vr_stereo_mode(config, body)?
 }
 
 pub fn Draw2D.pixel(mut _d: Draw2D, pos_x: i32, pos_y: i32, color: raylib.sys.Color) needs { Raylib } {

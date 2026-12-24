@@ -540,7 +540,217 @@ SHIM_FUNCTIONS: List[Tuple[str, str, List[Tuple[str, str]], Optional[str], str]]
         "bool",
         "Bounds- and blend-checked UpdateModelAnimationEx (Raylib 6.2 2-anim float-frame blender).",
     ),
+    (
+        "rl_blood_automation_list_load",
+        "rl_blood_automation_list_load",
+        [("file_name: Option<std.ffi.CStr>", ".None")],
+        "u64",
+        "Heap-allocate and load an AutomationEventList (.None creates an empty list with MAX_AUTOMATION_EVENTS capacity).",
+    ),
+    (
+        "rl_blood_automation_list_unload",
+        "rl_blood_automation_list_unload",
+        [("handle: u64", "0u64")],
+        None,
+        "Clear Raylib active automation list if pointing at handle, unload events, and free heap wrapper.",
+    ),
+    (
+        "rl_blood_automation_list_export",
+        "rl_blood_automation_list_export",
+        [("handle: u64", "0u64"), ("file_name: std.ffi.CStr", 'c""')],
+        "bool",
+        "Export heap-managed AutomationEventList to file_name.",
+    ),
+    (
+        "rl_blood_automation_list_set_active",
+        "rl_blood_automation_list_set_active",
+        [("handle: u64", "0u64")],
+        None,
+        "Set Raylib active AutomationEventList pointer to handle (0 clears active list to NULL).",
+    ),
+    (
+        "rl_blood_automation_list_count",
+        "rl_blood_automation_list_count",
+        [("handle: u64", "0u64")],
+        "u32",
+        "Return recorded event count of heap-managed AutomationEventList (0 if handle == 0).",
+    ),
+    (
+        "rl_blood_automation_list_capacity",
+        "rl_blood_automation_list_capacity",
+        [("handle: u64", "0u64")],
+        "u32",
+        "Return capacity of heap-managed AutomationEventList (0 if handle == 0).",
+    ),
+    (
+        "rl_blood_automation_list_get",
+        "rl_blood_automation_list_get",
+        [("handle: u64", "0u64"), ("index: u32", "0u32"), ("mut out_event: AutomationEvent", "mut dummy_automation_event")],
+        "bool",
+        "Bounds-checked read of AutomationEvent at index from heap-managed AutomationEventList.",
+    ),
+    (
+        "rl_blood_automation_start_recording",
+        "rl_blood_automation_start_recording",
+        [],
+        "bool",
+        "Start automation event recording only if an active valid AutomationEventList is set (prevents NULL deref in EndDrawing).",
+    ),
+    (
+        "rl_blood_unload_random_sequence",
+        "rl_blood_unload_random_sequence",
+        [("ptr: u64", "0u64")],
+        None,
+        "Call Raylib UnloadRandomSequence on raw u64 address (no-op if 0).",
+    ),
+    (
+        "rl_blood_compute_md5",
+        "rl_blood_compute_md5",
+        [("@ptr data: [u8]", "dummy_u8_arr"), ("data_size: i32", "0i32"), ("@ptr mut out_words: [u32]", "mut dummy_u32_arr")],
+        "bool",
+        "Compute MD5 digest into 4-word out_words buffer (guards empty/NULL data and size overflow).",
+    ),
+    (
+        "rl_blood_compute_sha1",
+        "rl_blood_compute_sha1",
+        [("@ptr data: [u8]", "dummy_u8_arr"), ("data_size: i32", "0i32"), ("@ptr mut out_words: [u32]", "mut dummy_u32_arr")],
+        "bool",
+        "Compute SHA-1 digest into 5-word out_words buffer (guards empty/NULL data and size overflow).",
+    ),
+    (
+        "rl_blood_compute_sha256",
+        "rl_blood_compute_sha256",
+        [("@ptr data: [u8]", "dummy_u8_arr"), ("data_size: i32", "0i32"), ("@ptr mut out_words: [u32]", "mut dummy_u32_arr")],
+        "bool",
+        "Compute SHA-256 digest into 8-word out_words buffer (guards empty/NULL data and size overflow).",
+    ),
 ]
+
+# Layer 0 rlgl C shim bindings (`raylib/native/shim.c`) emitted on `raylib.rlgl.Raw`
+RLGL_SHIM_FUNCTIONS: List[Tuple[str, str, List[Tuple[str, str]], Optional[str], str]] = [
+    (
+        "rl_blood_rlgl_set_uniform_f32",
+        "rl_blood_rlgl_set_uniform_f32",
+        [("loc_index: i32", "0i32"), ("value: f32", "0.0f32")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_FLOAT (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_rlgl_set_uniform_vec2",
+        "rl_blood_rlgl_set_uniform_vec2",
+        [("loc_index: i32", "0i32"), ("move value: raylib.sys.Vector2", "zero_vector2()")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_VEC2 (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_rlgl_set_uniform_vec3",
+        "rl_blood_rlgl_set_uniform_vec3",
+        [("loc_index: i32", "0i32"), ("move value: raylib.sys.Vector3", "zero_vector3()")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_VEC3 (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_rlgl_set_uniform_vec4",
+        "rl_blood_rlgl_set_uniform_vec4",
+        [("loc_index: i32", "0i32"), ("move value: raylib.sys.Vector4", "zero_vector4()")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_VEC4 (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_rlgl_set_uniform_i32",
+        "rl_blood_rlgl_set_uniform_i32",
+        [("loc_index: i32", "0i32"), ("value: i32", "0i32")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_INT (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_rlgl_set_uniform_u32",
+        "rl_blood_rlgl_set_uniform_u32",
+        [("loc_index: i32", "0i32"), ("value: u32", "0u32")],
+        None,
+        "Typed rlSetUniform wrapper for RL_SHADER_UNIFORM_UINT (guards loc_index < 0).",
+    ),
+    (
+        "rl_blood_render_batch_load",
+        "rl_blood_render_batch_load",
+        [("num_buffers: i32", "0i32"), ("buffer_elements: i32", "0i32")],
+        "u64",
+        "Heap-allocate and load an rlRenderBatch (guards <=0 and num_buffers*buffer_elements > 2,000,000).",
+    ),
+    (
+        "rl_blood_render_batch_unload",
+        "rl_blood_render_batch_unload",
+        [("handle: u64", "0u64")],
+        None,
+        "Reset default active batch if handle is active, unload rlRenderBatch, and free heap wrapper.",
+    ),
+    (
+        "rl_blood_render_batch_draw",
+        "rl_blood_render_batch_draw",
+        [("handle: u64", "0u64")],
+        None,
+        "Draw heap-managed rlRenderBatch (no-op if handle == 0).",
+    ),
+    (
+        "rl_blood_render_batch_set_active",
+        "rl_blood_render_batch_set_active",
+        [("handle: u64", "0u64")],
+        None,
+        "Activate heap-managed rlRenderBatch in rlgl (0 resets to default internal render batch).",
+    ),
+    (
+        "rl_blood_render_batch_buffer_count",
+        "rl_blood_render_batch_buffer_count",
+        [("handle: u64", "0u64")],
+        "i32",
+        "Return bufferCount of heap-managed rlRenderBatch (0 if handle == 0).",
+    ),
+    (
+        "rl_blood_render_batch_current_buffer",
+        "rl_blood_render_batch_current_buffer",
+        [("handle: u64", "0u64")],
+        "i32",
+        "Return currentBuffer of heap-managed rlRenderBatch (0 if handle == 0).",
+    ),
+    (
+        "rl_blood_render_batch_draw_counter",
+        "rl_blood_render_batch_draw_counter",
+        [("handle: u64", "0u64")],
+        "i32",
+        "Return drawCounter of heap-managed rlRenderBatch (0 if handle == 0).",
+    ),
+    (
+        "rl_blood_render_batch_current_depth",
+        "rl_blood_render_batch_current_depth",
+        [("handle: u64", "0u64")],
+        "f32",
+        "Return currentDepth of heap-managed rlRenderBatch (0.0 if handle == 0).",
+    ),
+]
+
+RLGL_STRUCT_BLOOD_NAMES = {
+    "rlVertexBuffer": "RlVertexBuffer",
+    "rlDrawCall": "RlDrawCall",
+    "rlRenderBatch": "RlRenderBatch",
+}
+
+RLGL_U32_DEFINES = {"RL_READ_FRAMEBUFFER", "RL_DRAW_FRAMEBUFFER"}
+
+RLGL_NULLABLE_CSTR_PARAMS = {
+    ("rlLoadShaderProgram", "vsCode"),
+    ("rlLoadShaderProgram", "fsCode"),
+}
+
+RLGL_MUTPTR_PARAMS = {
+    ("rlEnableStatePointer", "buffer"): "Option<std.ffi.MutPtr<()>>",
+    ("rlLoadExtensions", "loader"): "Option<std.ffi.MutPtr<()>>",
+    ("rlSetShader", "locs"): "Option<std.ffi.MutPtr<i32>>",
+}
+
+RLGL_MUT_BYTE_SLICE_PARAMS = {
+    ("rlCopyFramebuffer", "pixels"),
+    ("rlReadShaderBuffer", "dest"),
+}
 
 
 def to_snake(name: str) -> str:
@@ -1016,20 +1226,24 @@ def generate_sys_blood(api: dict) -> Tuple[str, List[Tuple[str, List[str], Optio
 
 
 def generate_abi_check_c(
-    api: dict, layouts: Dict[str, Tuple[int, int, List[Tuple[str, str, int]]]]
+    api: dict,
+    layouts: Dict[str, Tuple[int, int, List[Tuple[str, str, int]]]],
+    rlgl_api: Optional[dict] = None,
+    rlgl_layouts: Optional[Dict[str, Tuple[int, int, List[Tuple[str, str, int]]]]] = None,
 ) -> str:
-    """Generate `raylib/native/abi_check.c` with C11 `_Static_assert`s."""
+    """Generate `raylib/native/abi_check.c` with C99/C11 static asserts for raylib.h + rlgl.h."""
     lines: List[str] = []
     w = lines.append
 
-    w("/* AUTO-GENERATED from tools/raylib_api_6_2.json by tools/gen_raylib.py.")
-    w(" * Compile-time C99/C11 ABI layout guard verifying all 35 Raylib 6.2 structs")
-    w(" * against vendored raylib/raylib.h (sizeof, alignof, and every offsetof).")
+    w("/* AUTO-GENERATED from tools/raylib_api_6_2.json and tools/rlgl_api_6_2.json by tools/gen_raylib.py.")
+    w(" * Compile-time C99/C11 ABI layout guard verifying all 35 Raylib 6.2 structs and")
+    w(" * all 3 rlgl 6.0 structs against vendored raylib/{raylib,rlgl}.h (sizeof, alignof, offsetof).")
     w(" */")
     w("")
     w("#include <stddef.h>")
     w("#include <stdint.h>")
     w('#include "raylib/raylib.h"')
+    w('#include "raylib/rlgl.h"')
     w("")
     w("#if defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L")
     w("#define RL_STATIC_ASSERT(cond, tag, msg) _Static_assert((cond), msg)")
@@ -1054,6 +1268,18 @@ def generate_abi_check_c(
             w(f'RL_STATIC_ASSERT(offsetof({sname}, {cname}) == {off}, offsetof_{sname}_{cname}, "offsetof({sname}, {cname}) mismatch");')
         w("")
 
+    if rlgl_api is not None and rlgl_layouts is not None:
+        w("/* rlgl 6.0 structs (desktop GRAPHICS_API_OPENGL_33 profile) */")
+        for s in rlgl_api["structs"]:
+            sname = s["name"]
+            sz, al, foffs = rlgl_layouts[sname]
+            w(f"/* {sname}: sizeof={sz}, alignof={al} */")
+            w(f'RL_STATIC_ASSERT(sizeof({sname}) == {sz}, sizeof_{sname}, "sizeof({sname}) mismatch");')
+            w(f'RL_STATIC_ASSERT(RL_ALIGNOF({sname}) == {al}, alignof_{sname}, "alignof({sname}) mismatch");')
+            for cname, _bname, off in foffs:
+                w(f'RL_STATIC_ASSERT(offsetof({sname}, {cname}) == {off}, offsetof_{sname}_{cname}, "offsetof({sname}, {cname}) mismatch");')
+            w("")
+
     w("int rl_blood_abi_check_ok(void) { return 1; }")
     w("")
     w("static int g_rl_blood_test_log_hits = 0;")
@@ -1061,6 +1287,426 @@ def generate_abi_check_c(
     w("void rl_blood_test_inc_log_hits(void) { g_rl_blood_test_log_hits += 1; }")
     w("int rl_blood_test_get_log_hits(void) { return g_rl_blood_test_log_hits; }")
     w("")
+    return "\n".join(lines)
+
+
+def rlgl_ret_c_to_blood(c_type: str) -> Optional[str]:
+    t = c_type.strip()
+    if t == "void":
+        return None
+    if t in PRIMITIVE_BLOOD:
+        return PRIMITIVE_BLOOD[t]
+    if t == "Matrix":
+        return "raylib.sys.Matrix"
+    if t in RLGL_STRUCT_BLOOD_NAMES:
+        return RLGL_STRUCT_BLOOD_NAMES[t]
+    if t == "const char *":
+        return "Option<std.ffi.CStr>"
+    if t == "void *":
+        return "Option<std.ffi.MutPtr<()>>"
+    if t == "unsigned char *":
+        return "Option<std.ffi.MutPtr<u8>>"
+    if t == "int *":
+        return "Option<std.ffi.MutPtr<i32>>"
+    raise ValueError(f"Unhandled rlgl return C type: {c_type!r}")
+
+
+def rlgl_param_c_to_blood(fn_name: str, p_name: str, c_type: str) -> Tuple[str, str]:
+    t = c_type.strip()
+    bname = sanitize_ident(to_snake(p_name))
+
+    if (fn_name, p_name) in RLGL_MUTPTR_PARAMS:
+        return (f"{bname}: {RLGL_MUTPTR_PARAMS[(fn_name, p_name)]}", ".None")
+
+    if (fn_name, p_name) in RLGL_MUT_BYTE_SLICE_PARAMS:
+        return (f"@ptr mut {bname}: [u8]", "mut dummy_u8_arr")
+
+    if t in PRIMITIVE_BLOOD:
+        bty = PRIMITIVE_BLOOD[t]
+        dummy = {
+            "bool": "false",
+            "u8": "0u8",
+            "i16": "0i16",
+            "u16": "0u16",
+            "i32": "0i32",
+            "u32": "0u32",
+            "f32": "0.0f32",
+            "f64": "0.0f64",
+        }[bty]
+        return (f"{bname}: {bty}", dummy)
+
+    if t == "Matrix":
+        return (f"move {bname}: raylib.sys.Matrix", "zero_matrix()")
+
+    if t in RLGL_STRUCT_BLOOD_NAMES:
+        bs = RLGL_STRUCT_BLOOD_NAMES[t]
+        return (f"move {bname}: {bs}", f"zero_{to_snake(bs)}()")
+
+    if t == "const char *":
+        if (fn_name, p_name) in RLGL_NULLABLE_CSTR_PARAMS:
+            return (f"{bname}: Option<std.ffi.CStr>", ".None")
+        return (f"{bname}: std.ffi.CStr", 'c""')
+
+    if t == "const void *":
+        return (f"@ptr {bname}: Option<[u8]>", ".None")
+
+    if t == "const float *":
+        return (f"@ptr {bname}: [f32]", "dummy_f32_arr")
+
+    if t == "const Matrix *":
+        return (f"@ptr {bname}: [raylib.sys.Matrix]", "dummy_matrix_arr")
+
+    if t.endswith(" *") and not t.startswith("const "):
+        base = t[:-2].strip()
+        if base in PRIMITIVE_BLOOD:
+            bty = PRIMITIVE_BLOOD[base]
+            return (f"mut {bname}: {bty}", f"mut dummy_{bty}")
+        if base in RLGL_STRUCT_BLOOD_NAMES:
+            bs = RLGL_STRUCT_BLOOD_NAMES[base]
+            return (f"mut {bname}: {bs}", f"mut dummy_{to_snake(bs)}")
+
+    raise ValueError(f"Unhandled rlgl param in {fn_name}: {c_type!r} {p_name!r}")
+
+
+def generate_rlgl_sys_blood(
+    rlgl_api: dict, rlgl_layouts: Dict[str, Tuple[int, int, List[Tuple[str, str, int]]]]
+) -> Tuple[str, List[Tuple[str, List[str], Optional[str]]]]:
+    """Generate `raylib/src/rlgl_sys.blood` (`namespace raylib.rlgl`) and return (source, op_call_specs)."""
+    lines: List[str] = []
+    w = lines.append
+
+    w("// AUTO-GENERATED from tools/rlgl_api_6_2.json by tools/gen_raylib.py.")
+    w("// Do not hand-edit; re-run `python3 tools/gen_raylib.py` to regenerate.")
+    w("// Target: Vendored Raylib 6.2.0 / rlgl 6.0 (desktop GRAPHICS_API_OPENGL_33 profile).")
+    w("")
+    w("namespace raylib.rlgl")
+    w("")
+
+    # --- Defines ---
+    w("// ---------------------------------------------------------------------------")
+    w("// rlgl 6.0 Version, Limits & OpenGL Constants")
+    w("// ---------------------------------------------------------------------------")
+    w("")
+    alias_defines = []
+    for d in rlgl_api["defines"]:
+        dt = d["type"]
+        dn = d["name"]
+        dv = d["value"]
+        desc = sanitize_doc(d.get("description", ""))
+        if dt == "ALIAS":
+            alias_defines.append(d)
+            continue
+        if desc:
+            w(f"/// {desc}")
+        if dt == "STRING":
+            w(f'pub const {dn}: str = "{dv}"')
+        elif dt == "DOUBLE":
+            w(f"pub const {dn}: f64 = {dv}")
+        elif dt == "HEX":
+            ty = "u32" if dn in RLGL_U32_DEFINES else "i32"
+            w(f"pub const {dn}: {ty} = 0x{dv:04x}")
+        elif dt == "INT":
+            w(f"pub const {dn}: i32 = {dv}")
+    w("")
+
+    # --- Structs ---
+    w("// ---------------------------------------------------------------------------")
+    w("// rlgl 6.0 @repr(C) Structs (3 structs; raw C pointer fields use u64)")
+    w("// ---------------------------------------------------------------------------")
+    w("")
+    rlgl_struct_names = set(RLGL_STRUCT_BLOOD_NAMES.keys())
+    for s in rlgl_api["structs"]:
+        cname = s["name"]
+        bname = RLGL_STRUCT_BLOOD_NAMES[cname]
+        sz, _al, _ = rlgl_layouts[cname]
+        has_arr = any("[" in fld["type"] for fld in s["fields"])
+        derives: List[str] = []
+        if sz <= 64:
+            derives.append("Copy")
+        if not has_arr:
+            derives.append("Eq")
+        desc = sanitize_doc(s.get("description", ""))
+        if desc:
+            w(f"/// {desc}")
+        w(f"/// C struct `{cname}`.")
+        w("@repr(C)")
+        if derives:
+            w(f"@derive({', '.join(derives)})")
+        w(f"pub struct {bname} {{")
+        for fld in s["fields"]:
+            bty, ptr_note = field_c_to_blood(fld["type"], rlgl_struct_names)
+            fname = to_snake(fld["name"])
+            fdesc = sanitize_doc(fld.get("description", ""))
+            doc_parts = []
+            if ptr_note:
+                doc_parts.append(ptr_note)
+            if fdesc:
+                doc_parts.append(fdesc)
+            if doc_parts:
+                w(f"    /// {' — '.join(doc_parts)}")
+            w(f"    pub {fname}: {bty}")
+        w("}")
+        w("")
+
+    # --- Enums ---
+    w("// ---------------------------------------------------------------------------")
+    w("// rlgl 6.0 Enum Constants (11 enums)")
+    w("// ---------------------------------------------------------------------------")
+    w("")
+    for e in rlgl_api["enums"]:
+        w(f"// {e['name']}")
+        for v in e["values"]:
+            vdesc = sanitize_doc(v.get("description", ""))
+            if vdesc:
+                w(f"/// {vdesc}")
+            w(f"pub const {v['name']}: i32 = {v['value']}")
+        w("")
+
+    if alias_defines:
+        w("// Backwards-compatibility shader location aliases")
+        for d in alias_defines:
+            w(f"pub const {d['name']}: i32 = {d['value']}")
+        w("")
+
+    # --- Extern Service Raw ---
+    w("// ---------------------------------------------------------------------------")
+    w("// Raw C FFI Service (`raylib.rlgl.Raw`)")
+    w("// ---------------------------------------------------------------------------")
+    w("")
+    w("/// Raw 1:1 C FFI bindings for all 163 vendored rlgl 6.0 functions plus typed uniform shims.")
+    w("pub shareable extern service Raw {")
+
+    op_call_specs: List[Tuple[str, List[str], Optional[str]]] = []
+    for fn in rlgl_api["functions"]:
+        cname = fn["name"]
+        bname = to_snake(cname)
+        desc = sanitize_doc(fn.get("description", ""))
+        params = fn.get("params", [])
+        rt = fn["returnType"]
+
+        p_decls: List[str] = []
+        p_dummies: List[str] = []
+        mut_counts: Dict[str, int] = {}
+        for p in params:
+            decl, dummy = rlgl_param_c_to_blood(cname, p["name"], p["type"])
+            if dummy.startswith("mut dummy_"):
+                idx = mut_counts.get(dummy, 0)
+                mut_counts[dummy] = idx + 1
+                if idx > 0:
+                    dummy = f"{dummy}_{idx + 1}"
+            p_decls.append(decl)
+            p_dummies.append(dummy)
+
+        bret = rlgl_ret_c_to_blood(rt)
+        ret_str = f" -> {bret}" if bret is not None else ""
+        if desc:
+            w(f"    /// {desc}")
+        w(f'    fn {bname}({", ".join(p_decls)}){ret_str} = "{cname}"')
+        op_call_specs.append((bname, p_dummies, bret))
+
+        if cname == "rlSetRenderBatchActive":
+            w("    /// Reset active render batch to default internal batch by passing `.None` (NULL).")
+            w('    fn rl_set_render_batch_active_default(batch: Option<std.ffi.MutPtr<RlRenderBatch>>) = "rlSetRenderBatchActive"')
+            op_call_specs.append(("rl_set_render_batch_active_default", [".None"], None))
+
+    w("")
+    w("    // -----------------------------------------------------------------------")
+    w("    // Layer 0 Typed rlgl Uniform Shim Helpers (`raylib/native/shim.c`)")
+    w("    // -----------------------------------------------------------------------")
+    for bname, csym, sparam_specs, sret, sdoc in RLGL_SHIM_FUNCTIONS:
+        pdecls = [p[0] for p in sparam_specs]
+        pdummies = [p[1] for p in sparam_specs]
+        ret_str = f" -> {sret}" if sret is not None else ""
+        w(f"    /// {sdoc}")
+        w(f'    fn {bname}({", ".join(pdecls)}){ret_str} = "{csym}"')
+        op_call_specs.append((bname, pdummies, sret))
+
+    w("}")
+    w("")
+    return "\n".join(lines), op_call_specs
+
+
+def generate_rlgl_layout_tests(
+    rlgl_api: dict,
+    rlgl_layouts: Dict[str, Tuple[int, int, List[Tuple[str, str, int]]]],
+    op_call_specs: List[Tuple[str, List[str], Optional[str]]],
+) -> str:
+    """Generate `raylib/tests/rlgl_layout_test.blood`."""
+    lines: List[str] = []
+    w = lines.append
+
+    w("// AUTO-GENERATED from tools/rlgl_api_6_2.json by tools/gen_raylib.py.")
+    w("// Verifies:")
+    w("//   1. Blood size_of<T>() / align_of<T>() parity with C99/C11 abi_check.c for all 3 rlgl structs.")
+    w("//   2. Key rlgl 6.0 constants and enum discriminants.")
+    w("//   3. Live headless CPU-side rlgl 6.0 + uniform shim calls.")
+    w("//   4. Lowering & link coverage for EVERY raylib.rlgl.Raw op (163 rlgl + 1 default-batch alias + 6 shims).")
+    w("")
+    w("namespace raylib.rlgl")
+    w("")
+
+    w("priv fn zero_rl_vertex_buffer() -> RlVertexBuffer {")
+    w("    RlVertexBuffer { element_count: 0i32, vertices: 0u64, texcoords: 0u64, normals: 0u64, colors: 0u64, indices: 0u64, vao_id: 0u32, vbo_id: [0u32; 5] }")
+    w("}")
+    w("")
+    w("priv fn zero_rl_draw_call() -> RlDrawCall {")
+    w("    RlDrawCall { mode: 0i32, vertex_count: 0i32, vertex_alignment: 0i32, texture_id: 0u32 }")
+    w("}")
+    w("")
+    w("priv fn zero_rl_render_batch() -> RlRenderBatch {")
+    w("    RlRenderBatch { buffer_count: 0i32, current_buffer: 0i32, vertex_buffer: 0u64, draws: 0u64, draw_counter: 0i32, current_depth: 0.0f32 }")
+    w("}")
+    w("")
+    w("priv fn zero_matrix() -> raylib.sys.Matrix {")
+    w("    raylib.math.matrix_identity()")
+    w("}")
+    w("")
+    w("priv fn zero_vector2() -> raylib.sys.Vector2 {")
+    w("    raylib.sys.Vector2 { x: 0.0f32, y: 0.0f32 }")
+    w("}")
+    w("")
+    w("priv fn zero_vector3() -> raylib.sys.Vector3 {")
+    w("    raylib.sys.Vector3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }")
+    w("}")
+    w("")
+    w("priv fn zero_vector4() -> raylib.sys.Vector4 {")
+    w("    raylib.sys.Vector4 { x: 0.0f32, y: 0.0f32, z: 0.0f32, w: 0.0f32 }")
+    w("}")
+    w("")
+
+    # Test 1: struct layouts
+    w('test "rlgl struct sizes and alignments match C ABI" {')
+    for s in rlgl_api["structs"]:
+        cname = s["name"]
+        bname = RLGL_STRUCT_BLOOD_NAMES[cname]
+        sz, al, _ = rlgl_layouts[cname]
+        w(f"    assert std.mem.size_of<{bname}>() == {sz}u64")
+        w(f"    assert std.mem.align_of<{bname}>() == {al}u64")
+    w("    let vb = zero_rl_vertex_buffer()")
+    w("    let dc = zero_rl_draw_call()")
+    w("    let rb = zero_rl_render_batch()")
+    w("    assert vb.element_count == 0 && dc.vertex_count == 0 && rb.buffer_count == 0")
+    w("}")
+    w("")
+
+    # Test 2: constants & enums
+    w('test "rlgl version, mode, and enum constants" {')
+    w('    assert RLGL_VERSION == "6.0"')
+    w("    assert RL_CULL_DISTANCE_NEAR == 0.05f64")
+    w("    assert RL_CULL_DISTANCE_FAR == 4000.0f64")
+    w("    assert RL_MAX_MATRIX_STACK_SIZE == 32")
+    w("    assert RL_MAX_SHADER_LOCATIONS == 32")
+    w("    assert RL_MODELVIEW == 0x1700 && RL_PROJECTION == 0x1701 && RL_TEXTURE == 0x1702")
+    w("    assert RL_LINES == 0x0001 && RL_TRIANGLES == 0x0004 && RL_QUADS == 0x0007")
+    w("    assert RL_READ_FRAMEBUFFER == 0x8ca8u32 && RL_DRAW_FRAMEBUFFER == 0x8ca9u32")
+    w("    assert RL_OPENGL_33 == 3")
+    w("    assert RL_ATTACHMENT_DEPTH == 100 && RL_ATTACHMENT_STENCIL == 200")
+    w("    assert RL_SHADER_LOC_MAP_DIFFUSE == RL_SHADER_LOC_MAP_ALBEDO")
+    w("    assert RL_SHADER_LOC_MAP_SPECULAR == RL_SHADER_LOC_MAP_METALNESS")
+    w("}")
+    w("")
+
+    # Test 3: live headless CPU-only rlgl calls
+    w('test "rlgl headless live CPU-state and uniform shim calls" {')
+    w("    provide { Raw } {")
+    w("        // Cull planes get/set/restore")
+    w("        let orig_near = Raw.rl_get_cull_distance_near()")
+    w("        let orig_far = Raw.rl_get_cull_distance_far()")
+    w("        assert orig_near == 0.05f64 && orig_far == 4000.0f64")
+    w("        Raw.rl_set_clip_planes(0.25f64, 2000.0f64)")
+    w("        assert Raw.rl_get_cull_distance_near() == 0.25f64 && Raw.rl_get_cull_distance_far() == 2000.0f64")
+    w("        Raw.rl_set_clip_planes(orig_near, orig_far)")
+    w("")
+    w("        // Framebuffer dimensions get/set/restore")
+    w("        let orig_w = Raw.rl_get_framebuffer_width()")
+    w("        let orig_h = Raw.rl_get_framebuffer_height()")
+    w("        Raw.rl_set_framebuffer_width(1280)")
+    w("        Raw.rl_set_framebuffer_height(720)")
+    w("        assert Raw.rl_get_framebuffer_width() == 1280 && Raw.rl_get_framebuffer_height() == 720")
+    w("        Raw.rl_set_framebuffer_width(orig_w)")
+    w("        Raw.rl_set_framebuffer_height(orig_h)")
+    w("")
+    w("        // Pixel format names and GL format lookup")
+    w("        let fmt_name = Raw.rl_get_pixel_format_name(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8.cast_unsigned())")
+    w("        assert fmt_name is .Some(_)")
+    w("        let gl_ifmt = 0u32")
+    w("        let gl_fmt = 0u32")
+    w("        let gl_ty = 0u32")
+    w("        Raw.rl_get_gl_texture_formats(RL_PIXELFORMAT_UNCOMPRESSED_R8G8B8A8, mut gl_ifmt, mut gl_fmt, mut gl_ty)")
+    w("        assert gl_ifmt != 0u32 && gl_fmt != 0u32 && gl_ty != 0u32")
+    w("")
+    w("        // Pure-CPU matrix stack (RL_MODELVIEW -> push -> identity -> translate -> get -> pop)")
+    w("        Raw.rl_matrix_mode(RL_MODELVIEW)")
+    w("        Raw.rl_push_matrix()")
+    w("        Raw.rl_load_identity()")
+    w("        Raw.rl_translatef(3.0f32, 4.0f32, 5.0f32)")
+    w("        let xf = Raw.rl_get_matrix_transform()")
+    w("        Raw.rl_pop_matrix()")
+    w("        assert xf.m12 == 3.0f32 && xf.m13 == 4.0f32 && xf.m14 == 5.0f32 && xf.m15 == 1.0f32")
+    w("")
+    w("        // Stereo flag & negative-location uniform shim guards")
+    w("        assert !Raw.rl_is_stereo_render_enabled()")
+    w("        Raw.rl_blood_rlgl_set_uniform_f32(-1, 1.0f32)")
+    w("        Raw.rl_blood_rlgl_set_uniform_vec2(-1, zero_vector2())")
+    w("        Raw.rl_blood_rlgl_set_uniform_vec3(-1, zero_vector3())")
+    w("        Raw.rl_blood_rlgl_set_uniform_vec4(-1, zero_vector4())")
+    w("        Raw.rl_blood_rlgl_set_uniform_i32(-1, 7)")
+    w("        Raw.rl_blood_rlgl_set_uniform_u32(-1, 7u32)")
+    w("        // Heap RenderBatch guard checks (0 / OOM overflow)")
+    w("        assert Raw.rl_blood_render_batch_load(0, 10) == 0u64")
+    w("        assert Raw.rl_blood_render_batch_load(1024, 10000000) == 0u64")
+    w("        assert Raw.rl_blood_render_batch_buffer_count(0u64) == 0")
+    w("        assert Raw.rl_blood_render_batch_current_buffer(0u64) == 0")
+    w("        assert Raw.rl_blood_render_batch_draw_counter(0u64) == 0")
+    w("        assert Raw.rl_blood_render_batch_current_depth(0u64) == 0.0f32")
+    w("        Raw.rl_blood_render_batch_draw(0u64)")
+    w("        Raw.rl_blood_render_batch_unload(0u64)")
+    w("    }")
+    w("}")
+    w("")
+
+    # Chunked lowering & link coverage for all rlgl Raw ops
+    chunk_size = 60
+    total_chunks = (len(op_call_specs) + chunk_size - 1) // chunk_size
+    for ci in range(total_chunks):
+        chunk = op_call_specs[ci * chunk_size : (ci + 1) * chunk_size]
+        w(f'test "rlgl lowering coverage batch {ci + 1} of {total_chunks}" {{')
+        w("    provide { Raw } {")
+        w("        let run_flag: bool = false")
+        w("        if run_flag {")
+        used_tokens = set()
+        for _op, args, _ret in chunk:
+            for a in args:
+                tok = a.removeprefix("mut ").strip()
+                if tok.startswith("dummy_"):
+                    used_tokens.add(tok)
+
+        decls = {
+            "dummy_u8_arr": "let dummy_u8_arr: [u8; 4] = [0u8; 4]",
+            "dummy_f32_arr": "let dummy_f32_arr: [f32; 16] = [0.0f32; 16]",
+            "dummy_matrix_arr": "let dummy_matrix_arr: [raylib.sys.Matrix; 1] = [zero_matrix()]",
+            "dummy_i32": "let dummy_i32: i32 = 0i32",
+            "dummy_u32": "let dummy_u32: u32 = 0u32",
+            "dummy_u32_2": "let dummy_u32_2: u32 = 0u32",
+            "dummy_u32_3": "let dummy_u32_3: u32 = 0u32",
+            "dummy_rl_render_batch": "let dummy_rl_render_batch: RlRenderBatch = zero_rl_render_batch()",
+        }
+        for tok, decl in decls.items():
+            if tok in used_tokens:
+                w(f"            {decl}")
+
+        for op, args, ret in chunk:
+            call_str = f"Raw.{op}({', '.join(args)})"
+            if ret is not None:
+                w(f"            let _ = {call_str}")
+            else:
+                w(f"            {call_str}")
+        w("        }")
+        w("        assert !run_flag")
+        w("    }")
+        w("}")
+        w("")
+
     return "\n".join(lines)
 
 
@@ -1299,6 +1945,29 @@ def generate_layout_and_smoke_tests(
     w("        assert !Raw.rl_blood_update_model_animation_at(empty_model, 0u64, 0, 0, 0.0f32)")
     w("        assert !Raw.rl_blood_update_model_animation_bones_at(empty_model, 0u64, 0, 0, 0.0f32)")
     w("        assert !Raw.rl_blood_update_model_animation_ex_at(empty_model, 0u64, 0, 0.0f32, 0, 0.0f32, 0, 0.5f32)")
+    w("")
+    w("        // Phase 5A shim helpers: heap AutomationEventList + hashes + random sequence")
+    w("        assert !Raw.rl_blood_automation_start_recording()")
+    w("        let auto_h = Raw.rl_blood_automation_list_load(.None)")
+    w("        assert auto_h != 0u64")
+    w("        assert Raw.rl_blood_automation_list_count(auto_h) == 0u32")
+    w("        assert Raw.rl_blood_automation_list_capacity(auto_h) > 0u32")
+    w("        let ev_out = zero_automation_event()")
+    w("        assert !Raw.rl_blood_automation_list_get(auto_h, 0u32, mut ev_out)")
+    w("        Raw.rl_blood_automation_list_set_active(auto_h)")
+    w("        assert Raw.rl_blood_automation_start_recording()")
+    w("        Raw.rl_blood_automation_list_unload(auto_h)")
+    w("        assert !Raw.rl_blood_automation_start_recording()")
+    w("        let md5_out: [u32; 4] = [0u32; 4]")
+    w("        let sha1_out: [u32; 5] = [0u32; 5]")
+    w("        let sha256_out: [u32; 8] = [0u32; 8]")
+    w("        assert Raw.rl_blood_compute_md5(payload, 4, mut md5_out)")
+    w("        assert Raw.rl_blood_compute_sha1(payload, 4, mut sha1_out)")
+    w("        assert Raw.rl_blood_compute_sha256(payload, 4, mut sha256_out)")
+    w("        assert (md5_out[0] | md5_out[1] | md5_out[2] | md5_out[3]) != 0u32")
+    w("        assert (sha1_out[0] | sha1_out[1] | sha1_out[2] | sha1_out[3] | sha1_out[4]) != 0u32")
+    w("        assert (sha256_out[0] | sha256_out[1] | sha256_out[2] | sha256_out[3]) != 0u32")
+    w("        Raw.rl_blood_unload_random_sequence(0u64)")
     w("    }")
     w("}")
     w("")
@@ -1324,7 +1993,7 @@ def generate_layout_and_smoke_tests(
         scalar_arr_decls = {
             "dummy_u8_arr": "let dummy_u8_arr: [u8; 4] = [0u8; 4]",
             "dummy_i32_arr": "let dummy_i32_arr: [i32; 4] = [0i32; 4]",
-            "dummy_u32_arr": "let dummy_u32_arr: [u32; 4] = [0u32; 4]",
+            "dummy_u32_arr": "let dummy_u32_arr: [u32; 8] = [0u32; 8]",
             "dummy_f32_arr": "let dummy_f32_arr: [f32; 4] = [0.0f32; 4]",
             "dummy_i32": "let dummy_i32: i32 = 0i32",
             "dummy_u32": "let dummy_u32: u32 = 0u32",
@@ -1359,26 +2028,41 @@ def generate_layout_and_smoke_tests(
 
 def main() -> int:
     repo_root = pathlib.Path(__file__).resolve().parent.parent
-    ap = argparse.ArgumentParser(description="Generate Raylib 6.2 Blood FFI bindings.")
+    ap = argparse.ArgumentParser(description="Generate Raylib 6.2 & rlgl 6.0 Blood FFI bindings.")
     ap.add_argument("--api", type=pathlib.Path, default=repo_root / "tools/raylib_api_6_2.json")
+    ap.add_argument("--rlgl-api", type=pathlib.Path, default=repo_root / "tools/rlgl_api_6_2.json")
     ap.add_argument("--out-sys", type=pathlib.Path, default=repo_root / "raylib/src/sys.blood")
+    ap.add_argument("--out-rlgl-sys", type=pathlib.Path, default=repo_root / "raylib/src/rlgl_sys.blood")
     ap.add_argument("--out-abi-c", type=pathlib.Path, default=repo_root / "raylib/native/abi_check.c")
     ap.add_argument("--out-test", type=pathlib.Path, default=repo_root / "raylib/tests/sys_layout_test.blood")
+    ap.add_argument("--out-rlgl-test", type=pathlib.Path, default=repo_root / "raylib/tests/rlgl_layout_test.blood")
     ap.add_argument("--dry-run", action="store_true", help="Run generation in memory without writing files")
     args = ap.parse_args()
 
     api = json.loads(args.api.read_text(encoding="utf-8"))
+    rlgl_api = json.loads(args.rlgl_api.read_text(encoding="utf-8"))
     layouts = compute_struct_layouts(api["structs"])
+    rlgl_layouts = compute_struct_layouts(rlgl_api["structs"])
+
     sys_src, op_specs = generate_sys_blood(api)
-    abi_c_src = generate_abi_check_c(api, layouts)
+    rlgl_src, rlgl_op_specs = generate_rlgl_sys_blood(rlgl_api, rlgl_layouts)
+    abi_c_src = generate_abi_check_c(api, layouts, rlgl_api, rlgl_layouts)
     test_src = generate_layout_and_smoke_tests(api, layouts, op_specs)
+    rlgl_test_src = generate_rlgl_layout_tests(rlgl_api, rlgl_layouts, rlgl_op_specs)
 
     print(
         f"Generated Raylib {api['defines'][4]['value']} bindings: "
         f"{len(api['structs'])} structs, {len(api['enums'])} enums, "
         f"{len([d for d in api['defines'] if d['type'] == 'COLOR'])} colors, "
-        f"{len(op_specs)} Raw extern ops "
+        f"{len(op_specs)} raylib.sys.Raw ops "
         f"({len(api['functions']) - 1} Raylib + {len(SHIM_FUNCTIONS)} shim)."
+    )
+    print(
+        f"Generated rlgl {rlgl_api['version']} bindings: "
+        f"{len(rlgl_api['structs'])} structs, {len(rlgl_api['enums'])} enums, "
+        f"{len(rlgl_api['defines'])} defines, "
+        f"{len(rlgl_op_specs)} raylib.rlgl.Raw ops "
+        f"({len(rlgl_api['functions'])} rlgl + 1 default-batch alias + {len(RLGL_SHIM_FUNCTIONS)} shim)."
     )
 
     if args.dry_run:
@@ -1386,8 +2070,10 @@ def main() -> int:
 
     for path, content in [
         (args.out_sys, sys_src),
+        (args.out_rlgl_sys, rlgl_src),
         (args.out_abi_c, abi_c_src),
         (args.out_test, test_src),
+        (args.out_rlgl_test, rlgl_test_src),
     ]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")

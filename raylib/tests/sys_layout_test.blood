@@ -339,6 +339,29 @@ test "sys headless live Raylib 6.2 and shim calls" {
         assert !Raw.rl_blood_update_model_animation_at(empty_model, 0u64, 0, 0, 0.0f32)
         assert !Raw.rl_blood_update_model_animation_bones_at(empty_model, 0u64, 0, 0, 0.0f32)
         assert !Raw.rl_blood_update_model_animation_ex_at(empty_model, 0u64, 0, 0.0f32, 0, 0.0f32, 0, 0.5f32)
+
+        // Phase 5A shim helpers: heap AutomationEventList + hashes + random sequence
+        assert !Raw.rl_blood_automation_start_recording()
+        let auto_h = Raw.rl_blood_automation_list_load(.None)
+        assert auto_h != 0u64
+        assert Raw.rl_blood_automation_list_count(auto_h) == 0u32
+        assert Raw.rl_blood_automation_list_capacity(auto_h) > 0u32
+        let ev_out = zero_automation_event()
+        assert !Raw.rl_blood_automation_list_get(auto_h, 0u32, mut ev_out)
+        Raw.rl_blood_automation_list_set_active(auto_h)
+        assert Raw.rl_blood_automation_start_recording()
+        Raw.rl_blood_automation_list_unload(auto_h)
+        assert !Raw.rl_blood_automation_start_recording()
+        let md5_out: [u32; 4] = [0u32; 4]
+        let sha1_out: [u32; 5] = [0u32; 5]
+        let sha256_out: [u32; 8] = [0u32; 8]
+        assert Raw.rl_blood_compute_md5(payload, 4, mut md5_out)
+        assert Raw.rl_blood_compute_sha1(payload, 4, mut sha1_out)
+        assert Raw.rl_blood_compute_sha256(payload, 4, mut sha256_out)
+        assert (md5_out[0] | md5_out[1] | md5_out[2] | md5_out[3]) != 0u32
+        assert (sha1_out[0] | sha1_out[1] | sha1_out[2] | sha1_out[3] | sha1_out[4]) != 0u32
+        assert (sha256_out[0] | sha256_out[1] | sha256_out[2] | sha256_out[3]) != 0u32
+        Raw.rl_blood_unload_random_sequence(0u64)
     }
 }
 
@@ -1084,8 +1107,9 @@ test "sys lowering coverage batch 9 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
+            let dummy_u8_arr: [u8; 4] = [0u8; 4]
             let dummy_i32_arr: [i32; 4] = [0i32; 4]
-            let dummy_u32_arr: [u32; 4] = [0u32; 4]
+            let dummy_u32_arr: [u32; 8] = [0u32; 8]
             let dummy_f32_arr: [f32; 4] = [0.0f32; 4]
             let dummy_vector2_arr: [Vector2; 1] = [zero_vector2()]
             let dummy_vector3_arr: [Vector3; 1] = [zero_vector3()]
@@ -1094,6 +1118,7 @@ test "sys lowering coverage batch 9 of 9" {
             let dummy_material: Material = zero_material()
             let dummy_model: Model = zero_model()
             let dummy_model_animation: ModelAnimation = zero_model_animation()
+            let dummy_automation_event: AutomationEvent = zero_automation_event()
             Raw.rl_blood_set_shader_vec3(zero_shader(), 0i32, zero_vector3())
             Raw.rl_blood_set_shader_vec4(zero_shader(), 0i32, zero_vector4())
             Raw.rl_blood_set_shader_i32(zero_shader(), 0i32, 0i32)
@@ -1127,6 +1152,18 @@ test "sys lowering coverage batch 9 of 9" {
             let _ = Raw.rl_blood_update_model_animation_at(dummy_model, 0u64, 0i32, 0i32, 0.0f32)
             let _ = Raw.rl_blood_update_model_animation_bones_at(dummy_model, 0u64, 0i32, 0i32, 0.0f32)
             let _ = Raw.rl_blood_update_model_animation_ex_at(dummy_model, 0u64, 0i32, 0.0f32, 0i32, 0.0f32, 0i32, 0.0f32)
+            let _ = Raw.rl_blood_automation_list_load(.None)
+            Raw.rl_blood_automation_list_unload(0u64)
+            let _ = Raw.rl_blood_automation_list_export(0u64, c"")
+            Raw.rl_blood_automation_list_set_active(0u64)
+            let _ = Raw.rl_blood_automation_list_count(0u64)
+            let _ = Raw.rl_blood_automation_list_capacity(0u64)
+            let _ = Raw.rl_blood_automation_list_get(0u64, 0u32, mut dummy_automation_event)
+            let _ = Raw.rl_blood_automation_start_recording()
+            Raw.rl_blood_unload_random_sequence(0u64)
+            let _ = Raw.rl_blood_compute_md5(dummy_u8_arr, 0i32, mut dummy_u32_arr)
+            let _ = Raw.rl_blood_compute_sha1(dummy_u8_arr, 0i32, mut dummy_u32_arr)
+            let _ = Raw.rl_blood_compute_sha256(dummy_u8_arr, 0i32, mut dummy_u32_arr)
         }
         assert !run_flag
     }

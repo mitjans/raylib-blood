@@ -2647,4 +2647,28 @@ pub shareable extern service Raw {
     fn rl_blood_update_model_animation_bones_at(model: Model, anims_ptr: u64, anim_index: i32, anim_count: i32, frame: f32) -> bool = "rl_blood_update_model_animation_bones_at"
     /// Bounds- and blend-checked UpdateModelAnimationEx (Raylib 6.2 2-anim float-frame blender).
     fn rl_blood_update_model_animation_ex_at(model: Model, anims_ptr: u64, anim_a_index: i32, frame_a: f32, anim_b_index: i32, frame_b: f32, anim_count: i32, blend: f32) -> bool = "rl_blood_update_model_animation_ex_at"
+    /// Heap-allocate and load an AutomationEventList (.None creates an empty list with MAX_AUTOMATION_EVENTS capacity).
+    fn rl_blood_automation_list_load(file_name: Option<std.ffi.CStr>) -> u64 = "rl_blood_automation_list_load"
+    /// Clear Raylib active automation list if pointing at handle, unload events, and free heap wrapper.
+    fn rl_blood_automation_list_unload(handle: u64) = "rl_blood_automation_list_unload"
+    /// Export heap-managed AutomationEventList to file_name.
+    fn rl_blood_automation_list_export(handle: u64, file_name: std.ffi.CStr) -> bool = "rl_blood_automation_list_export"
+    /// Set Raylib active AutomationEventList pointer to handle (0 clears active list to NULL).
+    fn rl_blood_automation_list_set_active(handle: u64) = "rl_blood_automation_list_set_active"
+    /// Return recorded event count of heap-managed AutomationEventList (0 if handle == 0).
+    fn rl_blood_automation_list_count(handle: u64) -> u32 = "rl_blood_automation_list_count"
+    /// Return capacity of heap-managed AutomationEventList (0 if handle == 0).
+    fn rl_blood_automation_list_capacity(handle: u64) -> u32 = "rl_blood_automation_list_capacity"
+    /// Bounds-checked read of AutomationEvent at index from heap-managed AutomationEventList.
+    fn rl_blood_automation_list_get(handle: u64, index: u32, mut out_event: AutomationEvent) -> bool = "rl_blood_automation_list_get"
+    /// Start automation event recording only if an active valid AutomationEventList is set (prevents NULL deref in EndDrawing).
+    fn rl_blood_automation_start_recording() -> bool = "rl_blood_automation_start_recording"
+    /// Call Raylib UnloadRandomSequence on raw u64 address (no-op if 0).
+    fn rl_blood_unload_random_sequence(ptr: u64) = "rl_blood_unload_random_sequence"
+    /// Compute MD5 digest into 4-word out_words buffer (guards empty/NULL data and size overflow).
+    fn rl_blood_compute_md5(@ptr data: [u8], data_size: i32, @ptr mut out_words: [u32]) -> bool = "rl_blood_compute_md5"
+    /// Compute SHA-1 digest into 5-word out_words buffer (guards empty/NULL data and size overflow).
+    fn rl_blood_compute_sha1(@ptr data: [u8], data_size: i32, @ptr mut out_words: [u32]) -> bool = "rl_blood_compute_sha1"
+    /// Compute SHA-256 digest into 8-word out_words buffer (guards empty/NULL data and size overflow).
+    fn rl_blood_compute_sha256(@ptr data: [u8], data_size: i32, @ptr mut out_words: [u32]) -> bool = "rl_blood_compute_sha256"
 }

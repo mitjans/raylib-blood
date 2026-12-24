@@ -1,0 +1,1146 @@
+/// Safe idiomatic `raylib.rlgl` wrapper over all 163 vendored `rlgl.h` v6.0 functions,
+/// sealed `linear struct RenderBatch`, and scoped `draw_batch` / `matrix_scope` / `with_render_batch` guards.
+/// Zero `std.Unsafe` (Decision D4).
+namespace raylib.rlgl
+
+// ---------------------------------------------------------------------------
+// Sealed Resource Handle, Value Types & Scoped Batch Token
+// ---------------------------------------------------------------------------
+
+/// Dangling-proof heap-managed `rlgl` render batch handle; must be explicitly unloaded via `Rlgl.unload_render_batch(move batch)`.
+pub linear struct RenderBatch {
+    priv handle: u64
+}
+
+/// Number of vertex buffers allocated for multi-buffering.
+pub fn RenderBatch.buffer_count(batch: RenderBatch) -> i32 needs { Rlgl } {
+    Rlgl.render_batch_buffer_count(batch)
+}
+
+/// Active vertex buffer index inside the render batch.
+pub fn RenderBatch.current_buffer(batch: RenderBatch) -> i32 needs { Rlgl } {
+    Rlgl.render_batch_current_buffer(batch)
+}
+
+/// Number of queued draw calls in the batch.
+pub fn RenderBatch.draw_counter(batch: RenderBatch) -> i32 needs { Rlgl } {
+    Rlgl.render_batch_draw_counter(batch)
+}
+
+/// Current depth increment used for consecutive 2D draws.
+pub fn RenderBatch.current_depth(batch: RenderBatch) -> f32 needs { Rlgl } {
+    Rlgl.render_batch_current_depth(batch)
+}
+
+priv fn make_render_batch(handle: u64) -> RenderBatch { RenderBatch { handle } }
+
+priv fn take_render_batch(move batch: RenderBatch) -> u64 {
+    let RenderBatch { handle } = batch
+    handle
+}
+
+/// RGBA channel write mask passed to `Rlgl.color_mask`.
+@derive(Copy, Eq)
+pub struct ColorMask {
+    pub r: bool = true
+    pub g: bool = true
+    pub b: bool = true
+    pub a: bool = true
+}
+
+/// Scoped immediate-mode vertex batch token passed into `raylib.rlgl.draw_batch`.
+@derive(Copy)
+pub struct Batch {
+    priv _sealed: u8
+}
+
+/// Begin an immediate-mode `rlgl` primitive batch (`rlBegin(mode)`) and guarantee `rlEnd()` on exit.
+pub fn draw_batch<R>(mode: i32, body: (mut Batch) -> R fails E) -> R needs { Rlgl } fails E {
+    Rlgl.begin(mode)
+    defer Rlgl.end()
+    let b = Batch { _sealed: 0u8 }
+    body(mut b)?
+}
+
+/// Push the current `rlgl` matrix (`rlPushMatrix`) and guarantee `rlPopMatrix()` on exit.
+pub fn matrix_scope<R>(body: () -> R fails E) -> R needs { Rlgl } fails E {
+    Rlgl.push_matrix()
+    defer Rlgl.pop_matrix()
+    body()?
+}
+
+/// Temporarily bind a custom `RenderBatch` as active (`rlSetRenderBatchActive`) and restore the
+/// default internal batch on exit.
+pub fn with_render_batch<R>(batch: RenderBatch, body: () -> R fails E) -> R needs { Rlgl } fails E {
+    Rlgl.set_render_batch_active(batch)
+    defer Rlgl.set_render_batch_active_default()
+    body()?
+}
+
+// Fluent `Batch` vertex submission methods
+pub fn Batch.vertex_2i(mut _b: Batch, x: i32, y: i32) needs { Rlgl } { Rlgl.vertex_2i(x, y) }
+pub fn Batch.vertex_2f(mut _b: Batch, x: f32, y: f32) needs { Rlgl } { Rlgl.vertex_2f(x, y) }
+pub fn Batch.vertex_3f(mut _b: Batch, x: f32, y: f32, z: f32) needs { Rlgl } { Rlgl.vertex_3f(x, y, z) }
+pub fn Batch.tex_coord_2f(mut _b: Batch, x: f32, y: f32) needs { Rlgl } { Rlgl.tex_coord_2f(x, y) }
+pub fn Batch.normal_3f(mut _b: Batch, x: f32, y: f32, z: f32) needs { Rlgl } { Rlgl.normal_3f(x, y, z) }
+pub fn Batch.color_4ub(mut _b: Batch, r: u8, g: u8, b: u8, a: u8) needs { Rlgl } { Rlgl.color_4ub(r, g, b, a) }
+pub fn Batch.color_3f(mut _b: Batch, x: f32, y: f32, z: f32) needs { Rlgl } { Rlgl.color_3f(x, y, z) }
+pub fn Batch.color_4f(mut _b: Batch, x: f32, y: f32, z: f32, w: f32) needs { Rlgl } { Rlgl.color_4f(x, y, z, w) }
+
+// ---------------------------------------------------------------------------
+// Internal Marshaling, Matrix Initialization & Bounds Helpers (Zero `std.Unsafe`)
+// ---------------------------------------------------------------------------
+
+priv fn rlgl_find_first_nul(s: str) -> u64 {
+    let n = s.len()
+    for i in 0..n {
+        if s.byte(i) == 0u8 {
+            return i
+        }
+    }
+    n
+}
+
+priv fn rlgl_cstr_of(s: str) -> std.ffi.CStr needs { std.mem.Arena } {
+    let end = rlgl_find_first_nul(s)
+    if end == s.len() {
+        try {
+            std.ffi.CStr.from_str(s)?
+        } catch {
+            std.Malformed { .. } => c""
+        }
+    } else {
+        try {
+            std.ffi.CStr.from_bytes(s[0..end])?
+        } catch {
+            std.Malformed { .. } => c""
+        }
+    }
+}
+
+priv fn rlgl_cstr_opt_to_str(opt: Option<std.ffi.CStr>) -> Option<str> {
+    let .Some(cs) = opt else { return .None }
+    match (try cs.to_str()) {
+        .Ok(s) => .Some(s)
+        .Err(_) => .None
+    }
+}
+
+priv fn rlgl_copy_from_c_addr(addr: u64, byte_len: u64) -> std.bytes.Bytes needs { raylib.sys.Raw } {
+    if addr == 0u64 || byte_len == 0u64 {
+        return std.bytes.Bytes.new()
+    }
+    let b = std.bytes.Bytes.zeroed(byte_len)
+    let dst = b.slice_mut(0u64, byte_len)
+    raylib.sys.Raw.rl_blood_copy_from_addr(addr, mut dst, byte_len)
+    b
+}
+
+/// Initialize `RLGL.State.{transform, projection, modelview, currentMatrix}` to identity
+/// when `rlgl` is provided headlessly prior to `InitWindow()`.
+priv fn rlgl_init_headless_if_needed() -> () needs { Raw, raylib.sys.Raw } {
+    if !raylib.sys.Raw.is_window_ready() {
+        // 1. Set RLGL.State.transform = Identity without leaving stackCounter > 0
+        Raw.rl_matrix_mode(RL_MODELVIEW)
+        Raw.rl_push_matrix()
+        Raw.rl_load_identity()
+        // 2. Pop into projection so transform stays Identity, then reset projection = Identity
+        Raw.rl_matrix_mode(RL_PROJECTION)
+        Raw.rl_pop_matrix()
+        Raw.rl_load_identity()
+        // 3. Reset modelview = Identity and restore currentMatrix = &modelview, transformRequired = false
+        Raw.rl_matrix_mode(RL_MODELVIEW)
+        Raw.rl_load_identity()
+        Raw.rl_pop_matrix()
+    }
+}
+
+/// Compute total byte size across `mipmap_count` levels for `rlLoadTexture` / `rlLoadTextureCubemap`.
+priv fn rlgl_mipmap_bytes(width: i32, height: i32, format: i32, mipmap_count: i32) -> Option<u64> needs { raylib.sys.Raw } {
+    if width <= 0 || height <= 0 || mipmap_count <= 0 || mipmap_count > 32 {
+        return .None
+    }
+    let mw = width
+    let mh = height
+    let total: u64 = 0u64
+    for _ in 0..mipmap_count {
+        let level_bytes = raylib.sys.Raw.get_pixel_data_size(mw, mh, format)
+        if level_bytes <= 0 {
+            return .None
+        }
+        total += level_bytes.to_u64()
+        mw = mw / 2
+        mh = mh / 2
+        if mw < 1 { mw = 1 }
+        if mh < 1 { mh = 1 }
+    }
+    .Some(total)
+}
+
+/// Return byte size per element for `rlSetUniform`, or `0` for unrecognized uniform types.
+priv fn rlgl_uniform_elem_bytes(uniform_type: i32) -> u64 {
+    match uniform_type {
+        0 | 4 | 8 | 12 => 4u64
+        1 | 5 | 9 => 8u64
+        2 | 6 | 10 => 12u64
+        3 | 7 | 11 => 16u64
+        _ => 0u64
+    }
+}
+
+/// Return expected float component count for `rlSetVertexAttributeDefault`, or `0` if invalid.
+priv fn rlgl_attrib_elem_count(attrib_type: i32) -> i32 {
+    match attrib_type {
+        0 => 1
+        1 => 2
+        2 => 3
+        3 => 4
+        _ => 0
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Safe `Rlgl` Capability Service (All 163 rlgl.h v6.0 ops + Typed Uniforms)
+// ---------------------------------------------------------------------------
+
+/// Safe capability interface over all 163 vendored `rlgl.h` v6.0 functions plus typed uniform setters.
+pub service Rlgl {
+    // Matrix operations (14)
+    fn matrix_mode(mode: i32)
+    fn push_matrix()
+    fn pop_matrix()
+    fn load_identity()
+    fn translatef(x: f32, y: f32, z: f32)
+    fn rotatef(angle: f32, x: f32, y: f32, z: f32)
+    fn scalef(x: f32, y: f32, z: f32)
+    fn mult_matrixf(matf: [f32])
+    fn frustum(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64)
+    fn ortho(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64)
+    fn viewport(x: i32, y: i32, width: i32, height: i32)
+    fn set_clip_planes(near_plane: f64, far_plane: f64)
+    fn get_cull_distance_near() -> f64
+    fn get_cull_distance_far() -> f64
+
+    // Vertex-level immediate mode (10; prefer `draw_batch` scoped guard)
+    fn begin(mode: i32)
+    fn end()
+    fn vertex_2i(x: i32, y: i32)
+    fn vertex_2f(x: f32, y: f32)
+    fn vertex_3f(x: f32, y: f32, z: f32)
+    fn tex_coord_2f(x: f32, y: f32)
+    fn normal_3f(x: f32, y: f32, z: f32)
+    fn color_4ub(r: u8, g: u8, b: u8, a: u8)
+    fn color_3f(x: f32, y: f32, z: f32)
+    fn color_4f(x: f32, y: f32, z: f32, w: f32)
+
+    // OpenGL VAO/VBO/Texture/Shader/FBO/Render-State management (57)
+    fn enable_vertex_array(vao_id: u32) -> bool
+    fn disable_vertex_array()
+    fn enable_vertex_buffer(id: u32)
+    fn disable_vertex_buffer()
+    fn enable_vertex_buffer_element(id: u32)
+    fn disable_vertex_buffer_element()
+    fn enable_vertex_attribute(index: u32)
+    fn disable_vertex_attribute(index: u32)
+    fn enable_state_pointer(vertex_attrib_type: i32, buffer: Option<std.ffi.MutPtr<()>>)
+    fn disable_state_pointer(vertex_attrib_type: i32)
+    fn active_texture_slot(slot: i32)
+    fn enable_texture(id: u32)
+    fn disable_texture()
+    fn enable_texture_cubemap(id: u32)
+    fn disable_texture_cubemap()
+    fn texture_parameters(id: u32, param: i32, value: i32)
+    fn cubemap_parameters(id: u32, param: i32, value: i32)
+    fn enable_shader(id: u32)
+    fn disable_shader()
+    fn enable_framebuffer(id: u32)
+    fn disable_framebuffer()
+    fn get_active_framebuffer() -> u32
+    fn active_draw_buffers(count: i32)
+    fn blit_framebuffer(src_x: i32, src_y: i32, src_width: i32, src_height: i32, dst_x: i32, dst_y: i32, dst_width: i32, dst_height: i32, buffer_mask: i32)
+    fn bind_framebuffer(target: u32, framebuffer: u32)
+    fn enable_color_blend()
+    fn disable_color_blend()
+    fn enable_depth_test()
+    fn disable_depth_test()
+    fn enable_depth_mask()
+    fn disable_depth_mask()
+    fn enable_backface_culling()
+    fn disable_backface_culling()
+    fn color_mask(mask: ColorMask)
+    fn set_cull_face(mode: i32)
+    fn enable_scissor_test()
+    fn disable_scissor_test()
+    fn scissor(x: i32, y: i32, width: i32, height: i32)
+    fn enable_point_mode()
+    fn disable_point_mode()
+    fn set_point_size(size: f32)
+    fn get_point_size() -> f32
+    fn enable_wire_mode()
+    fn disable_wire_mode()
+    fn set_line_width(width: f32)
+    fn get_line_width() -> f32
+    fn enable_smooth_lines()
+    fn disable_smooth_lines()
+    fn enable_stereo_render()
+    fn disable_stereo_render()
+    fn is_stereo_render_enabled() -> bool
+    fn clear_color(r: u8, g: u8, b: u8, a: u8)
+    fn clear_screen_buffers()
+    fn check_errors()
+    fn set_blend_mode(mode: i32)
+    fn set_blend_factors(gl_src_factor: i32, gl_dst_factor: i32, gl_equation: i32)
+    fn set_blend_factors_separate(gl_src_rgb: i32, gl_dst_rgb: i32, gl_src_alpha: i32, gl_dst_alpha: i32, gl_eq_rgb: i32, gl_eq_alpha: i32)
+
+    // Initialization, extensions, version & defaults (12)
+    fn rlgl_init(width: i32, height: i32)
+    fn rlgl_close()
+    fn load_extensions(loader: Option<std.ffi.MutPtr<()>>)
+    fn get_proc_address(proc_name: str) -> Option<std.ffi.MutPtr<()>>
+    fn get_version() -> i32
+    fn set_framebuffer_width(width: i32)
+    fn get_framebuffer_width() -> i32
+    fn set_framebuffer_height(height: i32)
+    fn get_framebuffer_height() -> i32
+    fn get_texture_id_default() -> u32
+    fn get_shader_id_default() -> u32
+    fn get_shader_locs_default() -> Option<std.ffi.MutPtr<i32>>
+
+    // RenderBatch lifecycle & submission (7 + default reset + heap-handle accessors)
+    fn load_render_batch(num_buffers: i32, buffer_elements: i32) -> Option<RenderBatch>
+    fn unload_render_batch(move batch: RenderBatch)
+    fn draw_render_batch(batch: RenderBatch)
+    fn set_render_batch_active(batch: RenderBatch)
+    fn set_render_batch_active_default()
+    fn draw_render_batch_active()
+    fn check_render_batch_limit(v_count: i32) -> bool
+    fn set_texture(id: u32)
+    fn render_batch_buffer_count(batch: RenderBatch) -> i32
+    fn render_batch_current_buffer(batch: RenderBatch) -> i32
+    fn render_batch_draw_counter(batch: RenderBatch) -> i32
+    fn render_batch_current_depth(batch: RenderBatch) -> f32
+
+    // Vertex arrays & buffers (14)
+    fn load_vertex_array() -> u32
+    fn load_vertex_buffer(buffer: Option<[u8]>, size: i32, dynamic: bool) -> u32
+    fn load_vertex_buffer_element(buffer: Option<[u8]>, size: i32, dynamic: bool) -> u32
+    fn update_vertex_buffer(buffer_id: u32, data: [u8], offset: i32)
+    fn update_vertex_buffer_elements(id: u32, data: [u8], offset: i32)
+    fn unload_vertex_array(vao_id: u32)
+    fn unload_vertex_buffer(vbo_id: u32)
+    fn set_vertex_attribute(index: u32, comp_size: i32, attr_type: i32, normalized: bool, stride: i32, offset: i32)
+    fn set_vertex_attribute_divisor(index: u32, divisor: i32)
+    fn set_vertex_attribute_default(loc_index: i32, value: [u8], attrib_type: i32, count: i32)
+    fn draw_vertex_array(offset: i32, count: i32)
+    fn draw_vertex_array_elements(offset: i32, count: i32, buffer: Option<[u8]>)
+    fn draw_vertex_array_instanced(offset: i32, count: i32, instances: i32)
+    fn draw_vertex_array_elements_instanced(offset: i32, count: i32, buffer: Option<[u8]>, instances: i32)
+
+    // Textures & GPU pixel readback (10)
+    fn load_texture(data: Option<[u8]>, width: i32, height: i32, format: i32, mipmap_count: i32) -> u32
+    fn load_texture_depth(width: i32, height: i32, use_render_buffer: bool) -> u32
+    fn load_texture_cubemap(data: Option<[u8]>, size: i32, format: i32, mipmap_count: i32) -> u32
+    fn update_texture(id: u32, offset_x: i32, offset_y: i32, width: i32, height: i32, format: i32, data: [u8])
+    fn get_gl_texture_formats(format: i32) -> (u32, u32, u32)
+    fn get_pixel_format_name(format: u32) -> Option<str>
+    fn unload_texture(id: u32)
+    fn gen_texture_mipmaps(id: u32, width: i32, height: i32, format: i32) -> i32
+    fn read_texture_pixels(id: u32, width: i32, height: i32, format: i32) -> Option<std.bytes.Bytes>
+    fn read_screen_pixels(width: i32, height: i32) -> Option<std.bytes.Bytes>
+
+    // Framebuffer management (6)
+    fn load_framebuffer() -> u32
+    fn framebuffer_attach(id: u32, tex_id: u32, attach_type: i32, tex_type: i32, mip_level: i32)
+    fn framebuffer_complete(id: u32) -> bool
+    fn unload_framebuffer(id: u32)
+    fn copy_framebuffer(x: i32, y: i32, width: i32, height: i32, format: i32, mut pixels: [u8])
+    fn resize_framebuffer(width: i32, height: i32)
+
+    // Shaders & uniforms (13 + 6 typed uniform setters)
+    fn load_shader(code: str, shader_type: i32) -> u32
+    fn load_shader_program(vs_code: Option<str>, fs_code: Option<str>) -> u32
+    fn load_shader_program_ex(vs_id: u32, fs_id: u32) -> u32
+    fn load_shader_program_compute(cs_id: u32) -> u32
+    fn unload_shader(id: u32)
+    fn unload_shader_program(id: u32)
+    fn get_location_uniform(id: u32, uniform_name: str) -> i32
+    fn get_location_attrib(id: u32, attrib_name: str) -> i32
+    fn set_uniform(loc_index: i32, value: [u8], uniform_type: i32, count: i32)
+    fn set_uniform_f32(loc_index: i32, value: f32)
+    fn set_uniform_vec2(loc_index: i32, value: raylib.sys.Vector2)
+    fn set_uniform_vec3(loc_index: i32, value: raylib.sys.Vector3)
+    fn set_uniform_vec4(loc_index: i32, value: raylib.sys.Vector4)
+    fn set_uniform_i32(loc_index: i32, value: i32)
+    fn set_uniform_u32(loc_index: i32, value: u32)
+    fn set_uniform_matrix(loc_index: i32, mat: raylib.sys.Matrix)
+    fn set_uniform_matrices(loc_index: i32, mats: [raylib.sys.Matrix])
+    fn set_uniform_sampler(loc_index: i32, texture_id: u32)
+    fn set_shader(id: u32, locs: Option<std.ffi.MutPtr<i32>>)
+
+    // Compute shaders & SSBOs (9)
+    fn compute_shader_dispatch(group_x: u32, group_y: u32, group_z: u32)
+    fn load_shader_buffer(size: u32, data: Option<[u8]>, usage_hint: i32) -> u32
+    fn unload_shader_buffer(ssbo_id: u32)
+    fn update_shader_buffer(id: u32, data: [u8], offset: u32)
+    fn bind_shader_buffer(id: u32, index: u32)
+    fn read_shader_buffer(id: u32, mut dest: [u8], offset: u32)
+    fn copy_shader_buffer(dest_id: u32, src_id: u32, dest_offset: u32, src_offset: u32, count: u32)
+    fn get_shader_buffer_size(id: u32) -> u32
+    fn bind_image_texture(id: u32, index: u32, format: i32, readonly: bool)
+
+    // Matrix state management & quick-draw primitives (11)
+    fn get_matrix_modelview() -> raylib.sys.Matrix
+    fn get_matrix_projection() -> raylib.sys.Matrix
+    fn get_matrix_transform() -> raylib.sys.Matrix
+    fn get_matrix_projection_stereo(eye: i32) -> raylib.sys.Matrix
+    fn get_matrix_view_offset_stereo(eye: i32) -> raylib.sys.Matrix
+    fn set_matrix_projection(proj: raylib.sys.Matrix)
+    fn set_matrix_modelview(view_mat: raylib.sys.Matrix)
+    fn set_matrix_projection_stereo(right: raylib.sys.Matrix, left: raylib.sys.Matrix)
+    fn set_matrix_view_offset_stereo(right: raylib.sys.Matrix, left: raylib.sys.Matrix)
+    fn load_draw_cube()
+    fn load_draw_quad()
+}
+
+/// Live implementation of `raylib.rlgl.Rlgl` backed by `raylib.rlgl.Raw` and `raylib.sys.Raw`.
+pub layer Rlgl.Live: Rlgl needs { Raw, raylib.sys.Raw } {
+    let headless_init: () = rlgl_init_headless_if_needed()
+
+    // Matrix operations (14)
+    fn matrix_mode(mode: i32) {
+        if mode != RL_MODELVIEW && mode != RL_PROJECTION { return }
+        Raw.rl_matrix_mode(mode)
+    }
+    fn push_matrix() { Raw.rl_push_matrix() }
+    fn pop_matrix() { Raw.rl_pop_matrix() }
+    fn load_identity() { Raw.rl_load_identity() }
+    fn translatef(x: f32, y: f32, z: f32) { Raw.rl_translatef(x, y, z) }
+    fn rotatef(angle: f32, x: f32, y: f32, z: f32) { Raw.rl_rotatef(angle, x, y, z) }
+    fn scalef(x: f32, y: f32, z: f32) { Raw.rl_scalef(x, y, z) }
+    fn mult_matrixf(matf: [f32]) {
+        if matf.len() < 16u64 { return }
+        Raw.rl_mult_matrixf(matf)
+    }
+    fn frustum(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64) {
+        if right == left || top == bottom || zfar == znear { return }
+        Raw.rl_frustum(left, right, bottom, top, znear, zfar)
+    }
+    fn ortho(left: f64, right: f64, bottom: f64, top: f64, znear: f64, zfar: f64) {
+        if right == left || top == bottom || zfar == znear { return }
+        Raw.rl_ortho(left, right, bottom, top, znear, zfar)
+    }
+    fn viewport(x: i32, y: i32, width: i32, height: i32) {
+        if !raylib.sys.Raw.is_window_ready() || width < 0 || height < 0 { return }
+        Raw.rl_viewport(x, y, width, height)
+    }
+    fn set_clip_planes(near_plane: f64, far_plane: f64) {
+        if !(near_plane > 0.0 && far_plane > near_plane) { return }
+        Raw.rl_set_clip_planes(near_plane, far_plane)
+    }
+    fn get_cull_distance_near() -> f64 { Raw.rl_get_cull_distance_near() }
+    fn get_cull_distance_far() -> f64 { Raw.rl_get_cull_distance_far() }
+
+    // Vertex-level immediate mode (10)
+    fn begin(mode: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        if mode != RL_LINES && mode != RL_TRIANGLES && mode != RL_QUADS { return }
+        Raw.rl_begin(mode)
+    }
+    fn end() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_end()
+    }
+    fn vertex_2i(x: i32, y: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_vertex2i(x, y)
+    }
+    fn vertex_2f(x: f32, y: f32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_vertex2f(x, y)
+    }
+    fn vertex_3f(x: f32, y: f32, z: f32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_vertex3f(x, y, z)
+    }
+    fn tex_coord_2f(x: f32, y: f32) { Raw.rl_tex_coord2f(x, y) }
+    fn normal_3f(x: f32, y: f32, z: f32) { Raw.rl_normal3f(x, y, z) }
+    fn color_4ub(r: u8, g: u8, b: u8, a: u8) { Raw.rl_color4ub(r, g, b, a) }
+    fn color_3f(x: f32, y: f32, z: f32) { Raw.rl_color3f(x, y, z) }
+    fn color_4f(x: f32, y: f32, z: f32, w: f32) { Raw.rl_color4f(x, y, z, w) }
+
+    // OpenGL VAO/VBO/Texture/Shader/FBO/Render-State management (57)
+    fn enable_vertex_array(vao_id: u32) -> bool {
+        if !raylib.sys.Raw.is_window_ready() { return false }
+        Raw.rl_enable_vertex_array(vao_id)
+    }
+    fn disable_vertex_array() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_vertex_array()
+    }
+    fn enable_vertex_buffer(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_vertex_buffer(id)
+    }
+    fn disable_vertex_buffer() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_vertex_buffer()
+    }
+    fn enable_vertex_buffer_element(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_vertex_buffer_element(id)
+    }
+    fn disable_vertex_buffer_element() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_vertex_buffer_element()
+    }
+    fn enable_vertex_attribute(index: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_vertex_attribute(index)
+    }
+    fn disable_vertex_attribute(index: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_vertex_attribute(index)
+    }
+    fn enable_state_pointer(vertex_attrib_type: i32, buffer: Option<std.ffi.MutPtr<()>>) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_state_pointer(vertex_attrib_type, buffer)
+    }
+    fn disable_state_pointer(vertex_attrib_type: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_state_pointer(vertex_attrib_type)
+    }
+    fn active_texture_slot(slot: i32) {
+        if !raylib.sys.Raw.is_window_ready() || slot < 0 || slot >= 32 { return }
+        Raw.rl_active_texture_slot(slot)
+    }
+    fn enable_texture(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_texture(id)
+    }
+    fn disable_texture() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_texture()
+    }
+    fn enable_texture_cubemap(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_texture_cubemap(id)
+    }
+    fn disable_texture_cubemap() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_texture_cubemap()
+    }
+    fn texture_parameters(id: u32, param: i32, value: i32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_texture_parameters(id, param, value)
+    }
+    fn cubemap_parameters(id: u32, param: i32, value: i32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_cubemap_parameters(id, param, value)
+    }
+    fn enable_shader(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_shader(id)
+    }
+    fn disable_shader() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_shader()
+    }
+    fn enable_framebuffer(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_framebuffer(id)
+    }
+    fn disable_framebuffer() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_framebuffer()
+    }
+    fn get_active_framebuffer() -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        Raw.rl_get_active_framebuffer()
+    }
+    fn active_draw_buffers(count: i32) {
+        if !raylib.sys.Raw.is_window_ready() || count <= 0 || count > 8 { return }
+        Raw.rl_active_draw_buffers(count)
+    }
+    fn blit_framebuffer(src_x: i32, src_y: i32, src_width: i32, src_height: i32, dst_x: i32, dst_y: i32, dst_width: i32, dst_height: i32, buffer_mask: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_blit_framebuffer(src_x, src_y, src_width, src_height, dst_x, dst_y, dst_width, dst_height, buffer_mask)
+    }
+    fn bind_framebuffer(target: u32, framebuffer: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_bind_framebuffer(target, framebuffer)
+    }
+    fn enable_color_blend() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_color_blend()
+    }
+    fn disable_color_blend() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_color_blend()
+    }
+    fn enable_depth_test() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_depth_test()
+    }
+    fn disable_depth_test() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_depth_test()
+    }
+    fn enable_depth_mask() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_depth_mask()
+    }
+    fn disable_depth_mask() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_depth_mask()
+    }
+    fn enable_backface_culling() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_backface_culling()
+    }
+    fn disable_backface_culling() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_backface_culling()
+    }
+    fn color_mask(mask: ColorMask) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_color_mask(mask.r, mask.g, mask.b, mask.a)
+    }
+    fn set_cull_face(mode: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_set_cull_face(mode)
+    }
+    fn enable_scissor_test() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_scissor_test()
+    }
+    fn disable_scissor_test() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_scissor_test()
+    }
+    fn scissor(x: i32, y: i32, width: i32, height: i32) {
+        if !raylib.sys.Raw.is_window_ready() || width < 0 || height < 0 { return }
+        Raw.rl_scissor(x, y, width, height)
+    }
+    fn enable_point_mode() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_point_mode()
+    }
+    fn disable_point_mode() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_point_mode()
+    }
+    fn set_point_size(size: f32) {
+        if !raylib.sys.Raw.is_window_ready() || !(size > 0.0f32) { return }
+        Raw.rl_set_point_size(size)
+    }
+    fn get_point_size() -> f32 {
+        if !raylib.sys.Raw.is_window_ready() { return 1.0f32 }
+        Raw.rl_get_point_size()
+    }
+    fn enable_wire_mode() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_wire_mode()
+    }
+    fn disable_wire_mode() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_wire_mode()
+    }
+    fn set_line_width(width: f32) {
+        if !raylib.sys.Raw.is_window_ready() || !(width > 0.0f32) { return }
+        Raw.rl_set_line_width(width)
+    }
+    fn get_line_width() -> f32 {
+        if !raylib.sys.Raw.is_window_ready() { return 1.0f32 }
+        Raw.rl_get_line_width()
+    }
+    fn enable_smooth_lines() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_enable_smooth_lines()
+    }
+    fn disable_smooth_lines() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_disable_smooth_lines()
+    }
+    fn enable_stereo_render() { Raw.rl_enable_stereo_render() }
+    fn disable_stereo_render() { Raw.rl_disable_stereo_render() }
+    fn is_stereo_render_enabled() -> bool { Raw.rl_is_stereo_render_enabled() }
+    fn clear_color(r: u8, g: u8, b: u8, a: u8) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_clear_color(r, g, b, a)
+    }
+    fn clear_screen_buffers() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_clear_screen_buffers()
+    }
+    fn check_errors() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_check_errors()
+    }
+    fn set_blend_mode(mode: i32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_set_blend_mode(mode)
+    }
+    fn set_blend_factors(gl_src_factor: i32, gl_dst_factor: i32, gl_equation: i32) {
+        Raw.rl_set_blend_factors(gl_src_factor, gl_dst_factor, gl_equation)
+    }
+    fn set_blend_factors_separate(gl_src_rgb: i32, gl_dst_rgb: i32, gl_src_alpha: i32, gl_dst_alpha: i32, gl_eq_rgb: i32, gl_eq_alpha: i32) {
+        Raw.rl_set_blend_factors_separate(gl_src_rgb, gl_dst_rgb, gl_src_alpha, gl_dst_alpha, gl_eq_rgb, gl_eq_alpha)
+    }
+
+    // Initialization, extensions, version & defaults (12)
+    fn rlgl_init(width: i32, height: i32) {
+        if !raylib.sys.Raw.is_window_ready() || width <= 0 || height <= 0 { return }
+        Raw.rlgl_init(width, height)
+    }
+    fn rlgl_close() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rlgl_close()
+    }
+    fn load_extensions(loader: Option<std.ffi.MutPtr<()>>) {
+        if loader is .None { return }
+        Raw.rl_load_extensions(loader)
+    }
+    fn get_proc_address(proc_name: str) -> Option<std.ffi.MutPtr<()>> {
+        if !raylib.sys.Raw.is_window_ready() || proc_name.len() == 0u64 { return .None }
+        provide { std.mem.Arena } {
+            let cs = rlgl_cstr_of(proc_name)
+            Raw.rl_get_proc_address(cs)
+        }
+    }
+    fn get_version() -> i32 { Raw.rl_get_version() }
+    fn set_framebuffer_width(width: i32) {
+        if width < 0 { return }
+        Raw.rl_set_framebuffer_width(width)
+    }
+    fn get_framebuffer_width() -> i32 { Raw.rl_get_framebuffer_width() }
+    fn set_framebuffer_height(height: i32) {
+        if height < 0 { return }
+        Raw.rl_set_framebuffer_height(height)
+    }
+    fn get_framebuffer_height() -> i32 { Raw.rl_get_framebuffer_height() }
+    fn get_texture_id_default() -> u32 { Raw.rl_get_texture_id_default() }
+    fn get_shader_id_default() -> u32 { Raw.rl_get_shader_id_default() }
+    fn get_shader_locs_default() -> Option<std.ffi.MutPtr<i32>> { Raw.rl_get_shader_locs_default() }
+
+    // RenderBatch lifecycle & submission (7 + default reset + heap-handle accessors)
+    fn load_render_batch(num_buffers: i32, buffer_elements: i32) -> Option<RenderBatch> {
+        if !raylib.sys.Raw.is_window_ready() || num_buffers <= 0 || buffer_elements <= 0 {
+            return .None
+        }
+        if (num_buffers.to_u64() * buffer_elements.to_u64()) > 2000000u64 {
+            return .None
+        }
+        let handle = Raw.rl_blood_render_batch_load(num_buffers, buffer_elements)
+        if handle == 0u64 { .None } else { .Some(make_render_batch(handle)) }
+    }
+    fn unload_render_batch(move batch: RenderBatch) {
+        let handle = take_render_batch(move batch)
+        if !raylib.sys.Raw.is_window_ready() || handle == 0u64 { return }
+        // `rl_blood_render_batch_unload` resets RLGL.currentBatch ONLY if this batch is active, then frees.
+        Raw.rl_blood_render_batch_unload(handle)
+    }
+    fn draw_render_batch(batch: RenderBatch) {
+        if !raylib.sys.Raw.is_window_ready() || batch.handle == 0u64 { return }
+        Raw.rl_blood_render_batch_draw(batch.handle)
+    }
+    fn set_render_batch_active(batch: RenderBatch) {
+        if !raylib.sys.Raw.is_window_ready() || batch.handle == 0u64 { return }
+        Raw.rl_blood_render_batch_set_active(batch.handle)
+    }
+    fn set_render_batch_active_default() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_blood_render_batch_set_active(0u64)
+    }
+    fn draw_render_batch_active() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_draw_render_batch_active()
+    }
+    fn check_render_batch_limit(v_count: i32) -> bool {
+        if !raylib.sys.Raw.is_window_ready() || v_count < 0 { return false }
+        Raw.rl_check_render_batch_limit(v_count)
+    }
+    fn set_texture(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_set_texture(id)
+    }
+    fn render_batch_buffer_count(batch: RenderBatch) -> i32 {
+        Raw.rl_blood_render_batch_buffer_count(batch.handle)
+    }
+    fn render_batch_current_buffer(batch: RenderBatch) -> i32 {
+        Raw.rl_blood_render_batch_current_buffer(batch.handle)
+    }
+    fn render_batch_draw_counter(batch: RenderBatch) -> i32 {
+        Raw.rl_blood_render_batch_draw_counter(batch.handle)
+    }
+    fn render_batch_current_depth(batch: RenderBatch) -> f32 {
+        Raw.rl_blood_render_batch_current_depth(batch.handle)
+    }
+
+    // Vertex arrays & buffers (14)
+    fn load_vertex_array() -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        Raw.rl_load_vertex_array()
+    }
+    fn load_vertex_buffer(buffer: Option<[u8]>, size: i32, dynamic: bool) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || size <= 0 { return 0u32 }
+        match buffer {
+            .Some(b) => {
+                if b.len() < size.to_u64() { return 0u32 }
+                Raw.rl_load_vertex_buffer(.Some(b), size, dynamic)
+            }
+            .None => Raw.rl_load_vertex_buffer(.None, size, dynamic)
+        }
+    }
+    fn load_vertex_buffer_element(buffer: Option<[u8]>, size: i32, dynamic: bool) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || size <= 0 { return 0u32 }
+        match buffer {
+            .Some(b) => {
+                if b.len() < size.to_u64() { return 0u32 }
+                Raw.rl_load_vertex_buffer_element(.Some(b), size, dynamic)
+            }
+            .None => Raw.rl_load_vertex_buffer_element(.None, size, dynamic)
+        }
+    }
+    fn update_vertex_buffer(buffer_id: u32, data: [u8], offset: i32) {
+        if !raylib.sys.Raw.is_window_ready() || buffer_id == 0u32 || offset < 0 || data.len() == 0u64 || data.len() > 2147483647u64 {
+            return
+        }
+        Raw.rl_update_vertex_buffer(buffer_id, .Some(data), data.len().to_i32(), offset)
+    }
+    fn update_vertex_buffer_elements(id: u32, data: [u8], offset: i32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || offset < 0 || data.len() == 0u64 || data.len() > 2147483647u64 {
+            return
+        }
+        Raw.rl_update_vertex_buffer_elements(id, .Some(data), data.len().to_i32(), offset)
+    }
+    fn unload_vertex_array(vao_id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || vao_id == 0u32 { return }
+        Raw.rl_unload_vertex_array(vao_id)
+    }
+    fn unload_vertex_buffer(vbo_id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || vbo_id == 0u32 { return }
+        Raw.rl_unload_vertex_buffer(vbo_id)
+    }
+    fn set_vertex_attribute(index: u32, comp_size: i32, attr_type: i32, normalized: bool, stride: i32, offset: i32) {
+        if !raylib.sys.Raw.is_window_ready() || comp_size < 1 || comp_size > 4 || stride < 0 || offset < 0 { return }
+        Raw.rl_set_vertex_attribute(index, comp_size, attr_type, normalized, stride, offset)
+    }
+    fn set_vertex_attribute_divisor(index: u32, divisor: i32) {
+        if !raylib.sys.Raw.is_window_ready() || divisor < 0 { return }
+        Raw.rl_set_vertex_attribute_divisor(index, divisor)
+    }
+    fn set_vertex_attribute_default(loc_index: i32, value: [u8], attrib_type: i32, count: i32) {
+        let expected = rlgl_attrib_elem_count(attrib_type)
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 || expected == 0 || count != expected { return }
+        if value.len() < (expected.to_u64() * 4u64) { return }
+        Raw.rl_set_vertex_attribute_default(loc_index, .Some(value), attrib_type, count)
+    }
+    fn draw_vertex_array(offset: i32, count: i32) {
+        if !raylib.sys.Raw.is_window_ready() || offset < 0 || count <= 0 { return }
+        Raw.rl_draw_vertex_array(offset, count)
+    }
+    fn draw_vertex_array_elements(offset: i32, count: i32, buffer: Option<[u8]>) {
+        if !raylib.sys.Raw.is_window_ready() || offset < 0 || count <= 0 { return }
+        match buffer {
+            .Some(b) => {
+                let needed = (offset.to_u64() + count.to_u64()) * 2u64
+                if b.len() < needed { return }
+                Raw.rl_draw_vertex_array_elements(offset, count, .Some(b))
+            }
+            .None => Raw.rl_draw_vertex_array_elements(offset, count, .None)
+        }
+    }
+    fn draw_vertex_array_instanced(offset: i32, count: i32, instances: i32) {
+        if !raylib.sys.Raw.is_window_ready() || offset < 0 || count <= 0 || instances <= 0 { return }
+        Raw.rl_draw_vertex_array_instanced(offset, count, instances)
+    }
+    fn draw_vertex_array_elements_instanced(offset: i32, count: i32, buffer: Option<[u8]>, instances: i32) {
+        if !raylib.sys.Raw.is_window_ready() || offset < 0 || count <= 0 || instances <= 0 { return }
+        match buffer {
+            .Some(b) => {
+                let needed = (offset.to_u64() + count.to_u64()) * 2u64
+                if b.len() < needed { return }
+                Raw.rl_draw_vertex_array_elements_instanced(offset, count, .Some(b), instances)
+            }
+            .None => Raw.rl_draw_vertex_array_elements_instanced(offset, count, .None, instances)
+        }
+    }
+
+    // Textures & GPU pixel readback (10)
+    fn load_texture(data: Option<[u8]>, width: i32, height: i32, format: i32, mipmap_count: i32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        let .Some(needed) = rlgl_mipmap_bytes(width, height, format, mipmap_count) else { return 0u32 }
+        match data {
+            .Some(b) => {
+                if b.len() < needed { return 0u32 }
+                Raw.rl_load_texture(.Some(b), width, height, format, mipmap_count)
+            }
+            .None => Raw.rl_load_texture(.None, width, height, format, mipmap_count)
+        }
+    }
+    fn load_texture_depth(width: i32, height: i32, use_render_buffer: bool) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || width <= 0 || height <= 0 { return 0u32 }
+        Raw.rl_load_texture_depth(width, height, use_render_buffer)
+    }
+    fn load_texture_cubemap(data: Option<[u8]>, size: i32, format: i32, mipmap_count: i32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        let .Some(face_bytes) = rlgl_mipmap_bytes(size, size, format, mipmap_count) else { return 0u32 }
+        match data {
+            .Some(b) => {
+                if b.len() < (face_bytes * 6u64) { return 0u32 }
+                Raw.rl_load_texture_cubemap(.Some(b), size, format, mipmap_count)
+            }
+            .None => Raw.rl_load_texture_cubemap(.None, size, format, mipmap_count)
+        }
+    }
+    fn update_texture(id: u32, offset_x: i32, offset_y: i32, width: i32, height: i32, format: i32, data: [u8]) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || offset_x < 0 || offset_y < 0 || width <= 0 || height <= 0 { return }
+        let needed = raylib.sys.Raw.get_pixel_data_size(width, height, format)
+        if needed <= 0 || data.len() < needed.to_u64() { return }
+        Raw.rl_update_texture(id, offset_x, offset_y, width, height, format, .Some(data))
+    }
+    fn get_gl_texture_formats(format: i32) -> (u32, u32, u32) {
+        let gl_internal: u32 = 0u32
+        let gl_fmt: u32 = 0u32
+        let gl_type: u32 = 0u32
+        Raw.rl_get_gl_texture_formats(format, mut gl_internal, mut gl_fmt, mut gl_type)
+        (gl_internal, gl_fmt, gl_type)
+    }
+    fn get_pixel_format_name(format: u32) -> Option<str> {
+        rlgl_cstr_opt_to_str(Raw.rl_get_pixel_format_name(format))
+    }
+    fn unload_texture(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_unload_texture(id)
+    }
+    fn gen_texture_mipmaps(id: u32, width: i32, height: i32, format: i32) -> i32 {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || width <= 0 || height <= 0 { return 0 }
+        let mipmaps: i32 = 1
+        Raw.rl_gen_texture_mipmaps(id, width, height, format, mut mipmaps)
+        mipmaps
+    }
+    fn read_texture_pixels(id: u32, width: i32, height: i32, format: i32) -> Option<std.bytes.Bytes> {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || width <= 0 || height <= 0 { return .None }
+        if format <= 0 || format >= RL_PIXELFORMAT_COMPRESSED_DXT1_RGB { return .None }
+        if (width.to_u64() * height.to_u64()) > 134217727u64 { return .None }
+        let size = raylib.sys.Raw.get_pixel_data_size(width, height, format)
+        if size <= 0 { return .None }
+        let .Some(ptr) = Raw.rl_read_texture_pixels(id, width, height, format) else { return .None }
+        let addr = ptr.raw()
+        defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+        .Some(rlgl_copy_from_c_addr(addr, size.to_u64()))
+    }
+    fn read_screen_pixels(width: i32, height: i32) -> Option<std.bytes.Bytes> {
+        if !raylib.sys.Raw.is_window_ready() || width <= 0 || height <= 0 { return .None }
+        let pixels = width.to_u64() * height.to_u64()
+        if pixels > 536870911u64 { return .None }
+        let .Some(ptr) = Raw.rl_read_screen_pixels(width, height) else { return .None }
+        let addr = ptr.raw()
+        defer raylib.sys.Raw.rl_blood_free_raylib_mem(addr)
+        .Some(rlgl_copy_from_c_addr(addr, pixels * 4u64))
+    }
+
+    // Framebuffer management (6)
+    fn load_framebuffer() -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        Raw.rl_load_framebuffer()
+    }
+    fn framebuffer_attach(id: u32, tex_id: u32, attach_type: i32, tex_type: i32, mip_level: i32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || mip_level < 0 { return }
+        Raw.rl_framebuffer_attach(id, tex_id, attach_type, tex_type, mip_level)
+    }
+    fn framebuffer_complete(id: u32) -> bool {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return false }
+        Raw.rl_framebuffer_complete(id)
+    }
+    fn unload_framebuffer(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_unload_framebuffer(id)
+    }
+    fn copy_framebuffer(x: i32, y: i32, width: i32, height: i32, format: i32, mut pixels: [u8]) {
+        if !raylib.sys.Raw.is_window_ready() || width <= 0 || height <= 0 { return }
+        let needed = raylib.sys.Raw.get_pixel_data_size(width, height, format)
+        if needed <= 0 || pixels.len() < needed.to_u64() { return }
+        Raw.rl_copy_framebuffer(x, y, width, height, format, mut pixels)
+    }
+    fn resize_framebuffer(width: i32, height: i32) {
+        if !raylib.sys.Raw.is_window_ready() || width <= 0 || height <= 0 { return }
+        Raw.rl_resize_framebuffer(width, height)
+    }
+
+    // Shaders & uniforms (13 + 6 typed uniform setters)
+    fn load_shader(code: str, shader_type: i32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || code.len() == 0u64 { return 0u32 }
+        provide { std.mem.Arena } {
+            let cs = rlgl_cstr_of(code)
+            Raw.rl_load_shader(cs, shader_type)
+        }
+    }
+    fn load_shader_program(vs_code: Option<str>, fs_code: Option<str>) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() { return 0u32 }
+        provide { std.mem.Arena } {
+            let vs_cs: Option<std.ffi.CStr> = match vs_code {
+                .Some(s) => .Some(rlgl_cstr_of(s))
+                .None => .None
+            }
+            let fs_cs: Option<std.ffi.CStr> = match fs_code {
+                .Some(s) => .Some(rlgl_cstr_of(s))
+                .None => .None
+            }
+            Raw.rl_load_shader_program(vs_cs, fs_cs)
+        }
+    }
+    fn load_shader_program_ex(vs_id: u32, fs_id: u32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || vs_id == 0u32 || fs_id == 0u32 { return 0u32 }
+        Raw.rl_load_shader_program_ex(vs_id, fs_id)
+    }
+    fn load_shader_program_compute(cs_id: u32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || cs_id == 0u32 { return 0u32 }
+        Raw.rl_load_shader_program_compute(cs_id)
+    }
+    fn unload_shader(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_unload_shader(id)
+    }
+    fn unload_shader_program(id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return }
+        Raw.rl_unload_shader_program(id)
+    }
+    fn get_location_uniform(id: u32, uniform_name: str) -> i32 {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || uniform_name.len() == 0u64 { return -1 }
+        provide { std.mem.Arena } {
+            let cs = rlgl_cstr_of(uniform_name)
+            Raw.rl_get_location_uniform(id, cs)
+        }
+    }
+    fn get_location_attrib(id: u32, attrib_name: str) -> i32 {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || attrib_name.len() == 0u64 { return -1 }
+        provide { std.mem.Arena } {
+            let cs = rlgl_cstr_of(attrib_name)
+            Raw.rl_get_location_attrib(id, cs)
+        }
+    }
+    fn set_uniform(loc_index: i32, value: [u8], uniform_type: i32, count: i32) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 || count <= 0 { return }
+        let elem = rlgl_uniform_elem_bytes(uniform_type)
+        if elem == 0u64 || value.len() < (elem * count.to_u64()) { return }
+        Raw.rl_set_uniform(loc_index, .Some(value), uniform_type, count)
+    }
+    fn set_uniform_f32(loc_index: i32, value: f32) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_f32(loc_index, value)
+    }
+    fn set_uniform_vec2(loc_index: i32, value: raylib.sys.Vector2) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_vec2(loc_index, value)
+    }
+    fn set_uniform_vec3(loc_index: i32, value: raylib.sys.Vector3) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_vec3(loc_index, value)
+    }
+    fn set_uniform_vec4(loc_index: i32, value: raylib.sys.Vector4) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_vec4(loc_index, value)
+    }
+    fn set_uniform_i32(loc_index: i32, value: i32) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_i32(loc_index, value)
+    }
+    fn set_uniform_u32(loc_index: i32, value: u32) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_blood_rlgl_set_uniform_u32(loc_index, value)
+    }
+    fn set_uniform_matrix(loc_index: i32, mat: raylib.sys.Matrix) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_set_uniform_matrix(loc_index, mat)
+    }
+    fn set_uniform_matrices(loc_index: i32, mats: [raylib.sys.Matrix]) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 || mats.len() == 0u64 || mats.len() > 2147483647u64 { return }
+        Raw.rl_set_uniform_matrices(loc_index, mats, mats.len().to_i32())
+    }
+    fn set_uniform_sampler(loc_index: i32, texture_id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || loc_index < 0 { return }
+        Raw.rl_set_uniform_sampler(loc_index, texture_id)
+    }
+    fn set_shader(id: u32, locs: Option<std.ffi.MutPtr<i32>>) {
+        // Reject `.None` locs so `RLGL.State.currentShaderLocs` is never NULL during subsequent draws.
+        if !raylib.sys.Raw.is_window_ready() || locs is .None { return }
+        Raw.rl_set_shader(id, locs)
+    }
+
+    // Compute shaders & SSBOs (9)
+    fn compute_shader_dispatch(group_x: u32, group_y: u32, group_z: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_compute_shader_dispatch(group_x, group_y, group_z)
+    }
+    fn load_shader_buffer(size: u32, data: Option<[u8]>, usage_hint: i32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || size == 0u32 { return 0u32 }
+        match data {
+            .Some(b) => {
+                if b.len() < size.to_u64() { return 0u32 }
+                Raw.rl_load_shader_buffer(size, .Some(b), usage_hint)
+            }
+            .None => Raw.rl_load_shader_buffer(size, .None, usage_hint)
+        }
+    }
+    fn unload_shader_buffer(ssbo_id: u32) {
+        if !raylib.sys.Raw.is_window_ready() || ssbo_id == 0u32 { return }
+        Raw.rl_unload_shader_buffer(ssbo_id)
+    }
+    fn update_shader_buffer(id: u32, data: [u8], offset: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || data.len() == 0u64 || data.len() > 4294967295u64 { return }
+        Raw.rl_update_shader_buffer(id, .Some(data), data.len().to_u32(), offset)
+    }
+    fn bind_shader_buffer(id: u32, index: u32) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_bind_shader_buffer(id, index)
+    }
+    fn read_shader_buffer(id: u32, mut dest: [u8], offset: u32) {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 || dest.len() == 0u64 || dest.len() > 4294967295u64 { return }
+        Raw.rl_read_shader_buffer(id, mut dest, dest.len().to_u32(), offset)
+    }
+    fn copy_shader_buffer(dest_id: u32, src_id: u32, dest_offset: u32, src_offset: u32, count: u32) {
+        if !raylib.sys.Raw.is_window_ready() || dest_id == 0u32 || src_id == 0u32 || count == 0u32 { return }
+        Raw.rl_copy_shader_buffer(dest_id, src_id, dest_offset, src_offset, count)
+    }
+    fn get_shader_buffer_size(id: u32) -> u32 {
+        if !raylib.sys.Raw.is_window_ready() || id == 0u32 { return 0u32 }
+        Raw.rl_get_shader_buffer_size(id)
+    }
+    fn bind_image_texture(id: u32, index: u32, format: i32, readonly: bool) {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_bind_image_texture(id, index, format, readonly)
+    }
+
+    // Matrix state management & quick-draw primitives (11)
+    fn get_matrix_modelview() -> raylib.sys.Matrix { Raw.rl_get_matrix_modelview() }
+    fn get_matrix_projection() -> raylib.sys.Matrix { Raw.rl_get_matrix_projection() }
+    fn get_matrix_transform() -> raylib.sys.Matrix { Raw.rl_get_matrix_transform() }
+    fn get_matrix_projection_stereo(eye: i32) -> raylib.sys.Matrix {
+        if eye < 0 || eye > 1 { return raylib.math.matrix_identity() }
+        Raw.rl_get_matrix_projection_stereo(eye)
+    }
+    fn get_matrix_view_offset_stereo(eye: i32) -> raylib.sys.Matrix {
+        if eye < 0 || eye > 1 { return raylib.math.matrix_identity() }
+        Raw.rl_get_matrix_view_offset_stereo(eye)
+    }
+    fn set_matrix_projection(proj: raylib.sys.Matrix) { Raw.rl_set_matrix_projection(proj) }
+    fn set_matrix_modelview(view_mat: raylib.sys.Matrix) { Raw.rl_set_matrix_modelview(view_mat) }
+    fn set_matrix_projection_stereo(right: raylib.sys.Matrix, left: raylib.sys.Matrix) {
+        Raw.rl_set_matrix_projection_stereo(right, left)
+    }
+    fn set_matrix_view_offset_stereo(right: raylib.sys.Matrix, left: raylib.sys.Matrix) {
+        Raw.rl_set_matrix_view_offset_stereo(right, left)
+    }
+    fn load_draw_cube() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_load_draw_cube()
+    }
+    fn load_draw_quad() {
+        if !raylib.sys.Raw.is_window_ready() { return }
+        Raw.rl_load_draw_quad()
+    }
+}
+
+/// Bundle wiring `raylib.rlgl.Raw` and `raylib.rlgl.Rlgl.Live` alongside `raylib.Live`.
+pub bundle Live = { Raw, Rlgl.Live }

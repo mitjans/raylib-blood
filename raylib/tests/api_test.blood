@@ -1167,3 +1167,226 @@ test "Phase 4B Shaders, Models, Meshes, Materials, Animations & Audio Callbacks 
         assert !should_run
     }
 }
+
+test "Phase 5B VR Stereo, AutomationEventList, LoadRandomSequence, ExportDataAsCode & RFC Hashes" {
+    provide { std.sys.Host, Live } {
+        Raylib.set_trace_log_level(.Warning)
+
+        // 1. VR Stereo config (headless-safe calculation + accessors + invalid-device guard)
+        let hmd = raylib.sys.VrDeviceInfo {
+            h_resolution: 2160,
+            v_resolution: 1200,
+            h_screen_size: 0.133793f32,
+            v_screen_size: 0.0669f32,
+            eye_to_screen_distance: 0.041f32,
+            lens_separation_distance: 0.07f32,
+            interpupillary_distance: 0.07f32,
+            lens_distortion_values: [1.0f32, 0.22f32, 0.24f32, 0.0f32],
+            chroma_ab_correction: [0.996f32, -0.004f32, 1.014f32, 0.0f32],
+        }
+        let vr = Raylib.load_vr_stereo_config(hmd)
+        defer Raylib.unload_vr_stereo_config(move vr)
+        assert vr.projection(0u64) is .Some(p0) && p0.m0 > 0.0f32
+        assert vr.projection(1u64) is .Some(p1) && p1.m0 > 0.0f32
+        assert vr.projection(2u64) is .None
+        assert vr.view_offset(0u64) is .Some(v0) && api_approx(v0.m12, 0.035f32, 0.0001f32)
+        assert vr.view_offset(1u64) is .Some(v1) && api_approx(v1.m12, -0.035f32, 0.0001f32)
+        assert vr.view_offset(2u64) is .None
+        let llc = vr.left_lens_center()
+        let rlc = vr.right_lens_center()
+        let lsc = vr.left_screen_center()
+        let rsc = vr.right_screen_center()
+        let sc = vr.scale()
+        let sci = vr.scale_in()
+        assert api_approx(lsc[0u64], 0.25f32, 0.0001f32) && api_approx(rsc[0u64], 0.75f32, 0.0001f32)
+        assert llc[1u64] == 0.5f32 && rlc[1u64] == 0.5f32
+        assert sc[0u64] > 0.0f32 && sci[0u64] > 0.0f32
+
+        // Invalid VR device dimensions return zeroed config safely without div-by-zero
+        let bad_hmd = raylib.sys.VrDeviceInfo {
+            h_resolution: 0,
+            v_resolution: 0,
+            h_screen_size: 0.0f32,
+            v_screen_size: 0.0f32,
+            eye_to_screen_distance: 0.041f32,
+            lens_separation_distance: 0.07f32,
+            interpupillary_distance: 0.07f32,
+            lens_distortion_values: [1.0f32, 0.0f32, 0.0f32, 0.0f32],
+            chroma_ab_correction: [1.0f32, 0.0f32, 1.0f32, 0.0f32],
+        }
+        let bad_vr = Raylib.load_vr_stereo_config(bad_hmd)
+        defer Raylib.unload_vr_stereo_config(move bad_vr)
+        assert bad_vr.scale()[0u64] == 0.0f32
+
+        // Scoped vr_stereo_mode works headlessly (only sets rlgl stereo flag & matrices)
+        let vr_ran: i32 = vr_stereo_mode(vr) { mut _d => 42i32 }
+        assert vr_ran == 42i32
+
+        // 2. Dangling-proof AutomationEventList lifecycle (load, set, clear, export, reload, OOB-get, unload)
+        let tmp = std.r#test.TempDir.with_prefix("raylib_p5b")?
+        defer std.r#test.TempDir.close_quiet(move tmp)
+        let rae_path = tmp.join("events.rae")?
+
+        let .Some(list) = Raylib.load_automation_event_list(.None) else { assert false; return }
+        assert Raylib.automation_event_list_capacity(list) == 16384u32
+        assert Raylib.automation_event_list_count(list) == 0u32
+        assert Raylib.automation_event_list_get(list, 0u32) is .None
+        assert Raylib.automation_event_list_get(list, 99999u32) is .None
+
+        // Regression check (#80): starting recording with no active list must safely return false
+        Raylib.clear_automation_event_list()
+        assert !Raylib.start_automation_event_recording()
+
+        Raylib.set_automation_event_list(list)
+        Raylib.set_automation_event_base_frame(0)
+        assert Raylib.start_automation_event_recording()
+        Raylib.stop_automation_event_recording()
+        assert Raylib.export_automation_event_list(list, rae_path)
+        assert Raylib.file_exists(rae_path)
+
+        // Write a real .rae file with one valid INPUT_MOUSE_POSITION event and reload it
+        let rae_text = "# Automation Events List File (v1.0)\nc 1\ne 12 7 120 240 0 0\n"
+        assert Raylib.save_file_text(rae_path, rae_text)
+        let .Some(reloaded) = Raylib.load_automation_event_list(.Some(rae_path)) else { assert false; return }
+        defer Raylib.unload_automation_event_list(move reloaded)
+        assert Raylib.automation_event_list_count(reloaded) == 1u32
+        let .Some(ev0) = Raylib.automation_event_list_get(reloaded, 0u32) else { assert false; return }
+        assert ev0.frame == 12u32 && ev0.event_type == 7u32 && ev0.params[0u64] == 120 && ev0.params[1u64] == 240
+        assert Raylib.automation_event_list_get(reloaded, 1u32) is .None
+        Raylib.play_automation_event(ev0)
+
+        // Malformed out-of-bounds event indices are safely rejected (no CORE.Input corruption)
+        let oob_key_ev = raylib.sys.AutomationEvent { frame: 0u32, event_type: 2u32, params: [99999, 0, 0, 0] }
+        let oob_pad_ev = raylib.sys.AutomationEvent { frame: 0u32, event_type: 12u32, params: [-1, 99, 0, 0] }
+        Raylib.play_automation_event(oob_key_ev)
+        Raylib.play_automation_event(oob_pad_ev)
+
+        // Unloading the active list while recording stops recording & clears active pointer (no NULL-deref SIGSEGV)
+        assert Raylib.start_automation_event_recording()
+        Raylib.unload_automation_event_list(move list)
+        assert !Raylib.start_automation_event_recording()
+        Raylib.clear_automation_event_list()
+
+        // 3. LoadRandomSequence uniqueness, range & bounds/overflow guards
+        Raylib.set_random_seed(2026u32)
+        let seq = Raylib.load_random_sequence(10u32, 100, 109)
+        assert seq.len() == 10u64
+        let sum: i64 = 0i64
+        for x in seq {
+            assert x >= 100 && x <= 109
+            sum += x.to_i64()
+        }
+        // Sum of unique integers 100..=109 must be exactly 1045
+        assert sum == 1045i64
+        assert Raylib.load_random_sequence(0u32, 0, 10).len() == 0u64
+        assert Raylib.load_random_sequence(5u32, 10, 5).len() == 0u64
+        assert Raylib.load_random_sequence(12u32, 0, 10).len() == 0u64
+        assert Raylib.load_random_sequence(4u32, -2000000000, 2000000000).len() == 0u64
+
+        // 4. ExportDataAsCode live header generation & empty-slice guard
+        let hdr_path = tmp.join("blob.h")?
+        let empty_u8: Vec<u8> = []
+        assert !Raylib.export_data_as_code(empty_u8.view_of(), hdr_path)
+        let payload: [u8; 4] = [0xdeu8, 0xadu8, 0xbeu8, 0xefu8]
+        assert Raylib.export_data_as_code(payload, hdr_path)
+        let .Some(hdr_txt) = Raylib.load_file_text(hdr_path) else { assert false; return }
+        assert hdr_txt.contains("0xde") && hdr_txt.contains("0xef")
+
+        // 5. Cryptographic hashes verified against exact RFC 1321 (MD5) & FIPS 180-4 (SHA-1 / SHA-256) vectors
+        let abc: [u8; 3] = [97u8, 98u8, 99u8]
+
+        // MD5("") = d41d8cd9 8f00b204 e9800998 ecf8427e (little-endian 32-bit state words)
+        let md5_empty = Raylib.compute_md5(empty_u8.view_of())
+        assert md5_empty[0u64] == 0xd98c1dd4u32
+        assert md5_empty[1u64] == 0x04b2008fu32
+        assert md5_empty[2u64] == 0x980980e9u32
+        assert md5_empty[3u64] == 0x7e42f8ecu32
+
+        // MD5("abc") = 90015098 3cd24fb0 d6963f7d 28e17f72 (little-endian 32-bit state words)
+        let md5_abc = Raylib.compute_md5(abc)
+        assert md5_abc[0u64] == 0x98500190u32
+        assert md5_abc[1u64] == 0xb04fd23cu32
+        assert md5_abc[2u64] == 0x7d3f96d6u32
+        assert md5_abc[3u64] == 0x727fe128u32
+
+        // SHA-1("") = da39a3ee 5e6b4b0d 3255bfef 95601890 afd80709
+        let sha1_empty = Raylib.compute_sha1(empty_u8.view_of())
+        assert sha1_empty[0u64] == 0xda39a3eeu32
+        assert sha1_empty[1u64] == 0x5e6b4b0du32
+        assert sha1_empty[2u64] == 0x3255bfefu32
+        assert sha1_empty[3u64] == 0x95601890u32
+        assert sha1_empty[4u64] == 0xafd80709u32
+
+        // SHA-1("abc") = a9993e36 4706816a ba3e2571 7850c26c 9cd0d89d
+        let sha1_abc = Raylib.compute_sha1(abc)
+        assert sha1_abc[0u64] == 0xa9993e36u32
+        assert sha1_abc[1u64] == 0x4706816au32
+        assert sha1_abc[2u64] == 0xba3e2571u32
+        assert sha1_abc[3u64] == 0x7850c26cu32
+        assert sha1_abc[4u64] == 0x9cd0d89du32
+
+        // SHA-256("") = e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855
+        let sha256_empty = Raylib.compute_sha256(empty_u8.view_of())
+        assert sha256_empty[0u64] == 0xe3b0c442u32
+        assert sha256_empty[1u64] == 0x98fc1c14u32
+        assert sha256_empty[2u64] == 0x9afbf4c8u32
+        assert sha256_empty[3u64] == 0x996fb924u32
+        assert sha256_empty[4u64] == 0x27ae41e4u32
+        assert sha256_empty[5u64] == 0x649b934cu32
+        assert sha256_empty[6u64] == 0xa495991bu32
+        assert sha256_empty[7u64] == 0x7852b855u32
+
+        // SHA-256("abc") = ba7816bf 8f01cfea 414140de 5dae2223 b00361a3 96177a9c b410ff61 f20015ad
+        let sha256_abc = Raylib.compute_sha256(abc)
+        assert sha256_abc[0u64] == 0xba7816bfu32
+        assert sha256_abc[1u64] == 0x8f01cfeau32
+        assert sha256_abc[2u64] == 0x414140deu32
+        assert sha256_abc[3u64] == 0x5dae2223u32
+        assert sha256_abc[4u64] == 0xb00361a3u32
+        assert sha256_abc[5u64] == 0x96177a9cu32
+        assert sha256_abc[6u64] == 0xb410ff61u32
+        assert sha256_abc[7u64] == 0xf20015adu32
+    }
+}
+
+test "Phase 5B Draw2D/Draw3D vr_stereo_mode guards lower cleanly" {
+    provide { Live } {
+        let should_run = false
+        if should_run {
+            let cfg = WindowConfig { width: 320, height: 240, title: "SmokeVR" }
+            provide { Window.Live(cfg) } {
+                let hmd = raylib.sys.VrDeviceInfo {
+                    h_resolution: 2160,
+                    v_resolution: 1200,
+                    h_screen_size: 0.133793f32,
+                    v_screen_size: 0.0669f32,
+                    eye_to_screen_distance: 0.041f32,
+                    lens_separation_distance: 0.07f32,
+                    interpupillary_distance: 0.07f32,
+                    lens_distortion_values: [1.0f32, 0.22f32, 0.24f32, 0.0f32],
+                    chroma_ab_correction: [0.996f32, -0.004f32, 1.014f32, 0.0f32],
+                }
+                let vr = Raylib.load_vr_stereo_config(hmd)
+                defer Raylib.unload_vr_stereo_config(move vr)
+                let cam = raylib.sys.Camera3D {
+                    position: raylib.math.vec3(4.0f32, 4.0f32, 4.0f32),
+                    target: raylib.math.vec3_zero(),
+                    up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                    fovy: 45.0f32,
+                    projection: CameraProjection.Perspective.to_c(),
+                }
+                draw { mut d =>
+                    d.vr_stereo_mode(vr) { mut vd =>
+                        vd.mode_3d(cam) { mut d3 =>
+                            d3.grid(8, 1.0f32)
+                            d3.vr_stereo_mode(vr) { mut d3_vr =>
+                                d3_vr.cube(raylib.math.vec3_zero(), 1.0f32, 1.0f32, 1.0f32, GOLD)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert !should_run
+    }
+}

@@ -1,0 +1,295 @@
+/// Interactive `raylib.rlgl` Immediate-Mode Geometry, VR Stereo & Automation Events demo in Blood.
+/// Run via: `blood run examples_rlgl.main`
+/// Demonstrates:
+///   - Zero `ffi` block in `examples_rlgl/package.blood` (`Dep { allow_ffi: true }` only)
+///   - Scoped `raylib.rlgl.matrix_scope` + `raylib.rlgl.draw_batch(RL_TRIANGLES / RL_LINES)` custom 3D crystal octahedron
+///   - Live `VrStereoConfig` split-screen stereo rendering toggle (`V` key via `d.vr_stereo_mode`)
+///   - Dangling-proof heap-managed `AutomationEventList` live recording (`R`) and replay (`P`)
+///   - Compile-time leak-proof `defer` unloading of `VrStereoConfig` and `AutomationEventList`
+namespace examples_rlgl
+
+priv fn draw_rlgl_octahedron(angle_deg: f32, pos: raylib.sys.Vector3, scale: f32) needs { raylib.rlgl.Rlgl } {
+    raylib.rlgl.matrix_scope() {
+        raylib.rlgl.Rlgl.translatef(pos.x, pos.y, pos.z)
+        raylib.rlgl.Rlgl.rotatef(angle_deg, 0.0f32, 1.0f32, 0.0f32)
+        raylib.rlgl.Rlgl.rotatef(angle_deg * 0.45f32, 1.0f32, 0.0f32, 0.35f32)
+        raylib.rlgl.Rlgl.scalef(scale, scale, scale)
+
+        // 8 colored triangular faces submitted via scoped `draw_batch(RL_TRIANGLES)`
+        raylib.rlgl.draw_batch(raylib.rlgl.RL_TRIANGLES) { mut b =>
+            // Upper pyramid (apex y = +1.3)
+            b.color_4ub(255u8, 92u8, 92u8, 255u8)
+            b.vertex_3f(0.0f32, 1.3f32, 0.0f32)
+            b.color_4ub(255u8, 200u8, 70u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, 1.0f32)
+            b.color_4ub(80u8, 230u8, 170u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, 1.0f32)
+
+            b.color_4ub(255u8, 92u8, 92u8, 255u8)
+            b.vertex_3f(0.0f32, 1.3f32, 0.0f32)
+            b.color_4ub(80u8, 230u8, 170u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, 1.0f32)
+            b.color_4ub(80u8, 170u8, 255u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, -1.0f32)
+
+            b.color_4ub(255u8, 92u8, 92u8, 255u8)
+            b.vertex_3f(0.0f32, 1.3f32, 0.0f32)
+            b.color_4ub(80u8, 170u8, 255u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, -1.0f32)
+            b.color_4ub(210u8, 110u8, 255u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, -1.0f32)
+
+            b.color_4ub(255u8, 92u8, 92u8, 255u8)
+            b.vertex_3f(0.0f32, 1.3f32, 0.0f32)
+            b.color_4ub(210u8, 110u8, 255u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, -1.0f32)
+            b.color_4ub(255u8, 200u8, 70u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, 1.0f32)
+
+            // Lower pyramid (apex y = -1.3)
+            b.color_4ub(45u8, 90u8, 210u8, 255u8)
+            b.vertex_3f(0.0f32, -1.3f32, 0.0f32)
+            b.color_4ub(80u8, 230u8, 170u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, 1.0f32)
+            b.color_4ub(255u8, 200u8, 70u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, 1.0f32)
+
+            b.color_4ub(45u8, 90u8, 210u8, 255u8)
+            b.vertex_3f(0.0f32, -1.3f32, 0.0f32)
+            b.color_4ub(80u8, 170u8, 255u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, -1.0f32)
+            b.color_4ub(80u8, 230u8, 170u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, 1.0f32)
+
+            b.color_4ub(45u8, 90u8, 210u8, 255u8)
+            b.vertex_3f(0.0f32, -1.3f32, 0.0f32)
+            b.color_4ub(210u8, 110u8, 255u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, -1.0f32)
+            b.color_4ub(80u8, 170u8, 255u8, 255u8)
+            b.vertex_3f(1.0f32, 0.0f32, -1.0f32)
+
+            b.color_4ub(45u8, 90u8, 210u8, 255u8)
+            b.vertex_3f(0.0f32, -1.3f32, 0.0f32)
+            b.color_4ub(255u8, 200u8, 70u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, 1.0f32)
+            b.color_4ub(210u8, 110u8, 255u8, 255u8)
+            b.vertex_3f(-1.0f32, 0.0f32, -1.0f32)
+        }
+
+        // Orbiting wireframe ring submitted via scoped `draw_batch(RL_LINES)`
+        raylib.rlgl.draw_batch(raylib.rlgl.RL_LINES) { mut b =>
+            b.color_4ub(255u8, 240u8, 170u8, 220u8)
+            let segs: i32 = 24
+            let r = 1.65f32
+            for i in 0..segs {
+                let a0 = (i.to_f32() / segs.to_f32()) * 2.0f32 * raylib.math.PI
+                let a1 = ((i + 1).to_f32() / segs.to_f32()) * 2.0f32 * raylib.math.PI
+                b.vertex_3f(std.f32.cos(a0) * r, 0.0f32, std.f32.sin(a0) * r)
+                b.vertex_3f(std.f32.cos(a1) * r, 0.0f32, std.f32.sin(a1) * r)
+            }
+        }
+    }
+}
+
+priv fn draw_scene_3d(mut d3: raylib.Draw3D, elapsed: f32, crystal_pos: raylib.sys.Vector3) needs { raylib.Raylib, raylib.rlgl.Rlgl } {
+    d3.grid(16, 1.0f32)
+    draw_rlgl_octahedron(elapsed * 55.0f32, crystal_pos, 1.15f32)
+
+    // Two orbiting companion pyramids drawn with nested `matrix_scope`
+    for idx in 0..2 {
+        let sign = if idx == 0 { 1.0f32 } else { -1.0f32 }
+        let orbit_a = elapsed * 1.15f32 + idx.to_f32() * raylib.math.PI
+        let sat_pos = raylib.math.vec3(
+            crystal_pos.x + std.f32.cos(orbit_a) * 2.8f32,
+            1.1f32 + 0.35f32 * std.f32.sin(elapsed * 2.2f32 * sign),
+            crystal_pos.z + std.f32.sin(orbit_a) * 2.8f32,
+        )
+        draw_rlgl_octahedron(-elapsed * 85.0f32 * sign, sat_pos, 0.42f32)
+    }
+}
+
+priv fn unload_opt_automation_list(move list: Option<raylib.AutomationEventList>) needs { raylib.Raylib } {
+    if move list is .Some(l) {
+        raylib.Raylib.unload_automation_event_list(move l)
+    }
+}
+
+priv fn run_rlgl_demo() needs { raylib.Raylib, raylib.Window, raylib.rlgl.Rlgl } {
+    // 1. Load Oculus Rift CV1 VR stereo configuration (leak-proof linear handle)
+    let hmd = raylib.sys.VrDeviceInfo {
+        h_resolution: 2160,
+        v_resolution: 1200,
+        h_screen_size: 0.133793f32,
+        v_screen_size: 0.0669f32,
+        eye_to_screen_distance: 0.041f32,
+        lens_separation_distance: 0.07f32,
+        interpupillary_distance: 0.07f32,
+        lens_distortion_values: [1.0f32, 0.22f32, 0.24f32, 0.0f32],
+        chroma_ab_correction: [0.996f32, -0.004f32, 1.014f32, 0.0f32],
+    }
+    let vr_cfg = raylib.Raylib.load_vr_stereo_config(hmd)
+    defer raylib.Raylib.unload_vr_stereo_config(move vr_cfg)
+
+    // 2. Allocate dangling-proof heap AutomationEventList for live input recording/replay
+    let events = raylib.Raylib.load_automation_event_list(.None)
+    defer unload_opt_automation_list(move events)
+    if events is .Some(el) {
+        raylib.Raylib.set_automation_event_list(el)
+    }
+
+    let cam = raylib.sys.Camera3D {
+        position: raylib.math.vec3(5.6f32, 3.8f32, 6.2f32),
+        target: raylib.math.vec3(0.0f32, 1.1f32, 0.0f32),
+        up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 50.0f32,
+        projection: raylib.CameraProjection.Perspective.to_c(),
+    }
+
+    let vr_enabled = false
+    let recording = false
+    let replaying = false
+    let frame_counter: i32 = 0
+    let play_frame: u32 = 0u32
+    let play_cursor: u32 = 0u32
+    let elapsed: f32 = 0.0f32
+    let crystal_pos = raylib.math.vec3(0.0f32, 1.4f32, 0.0f32)
+
+    let bg_col = raylib.math.rgb(12u8, 16u8, 26u8)
+    let hud_bg = raylib.math.rgba(8u8, 12u8, 22u8, 220u8)
+
+    while !raylib.Window.should_close() {
+        let dt = raylib.math.clamp(raylib.Window.frame_time(), 0.0f32, 0.05f32)
+        elapsed += dt
+
+        // Toggle VR Stereo split-screen rendering
+        if raylib.Raylib.is_key_pressed(.V) {
+            vr_enabled = !vr_enabled
+        }
+
+        // Toggle AutomationEvent recording (`R`)
+        if raylib.Raylib.is_key_pressed(.R) && !replaying {
+            if !recording {
+                events = match move events {
+                    .Some(old) => {
+                        raylib.Raylib.unload_automation_event_list(move old)
+                        raylib.Raylib.load_automation_event_list(.None)
+                    }
+                    .None => raylib.Raylib.load_automation_event_list(.None)
+                }
+                if events is .Some(el) {
+                    raylib.Raylib.set_automation_event_list(el)
+                    frame_counter = 0
+                    raylib.Raylib.set_automation_event_base_frame(0)
+                    recording = raylib.Raylib.start_automation_event_recording()
+                }
+            } else {
+                raylib.Raylib.stop_automation_event_recording()
+                recording = false
+            }
+        }
+
+        // Trigger AutomationEvent playback (`P`)
+        if raylib.Raylib.is_key_pressed(.P) && !recording {
+            if events is .Some(el) {
+                if raylib.Raylib.automation_event_list_count(el) > 0u32 {
+                    replaying = true
+                    play_frame = 0u32
+                    play_cursor = 0u32
+                    crystal_pos = raylib.math.vec3(0.0f32, 1.4f32, 0.0f32)
+                }
+            }
+        }
+
+        // Replay recorded events matching the current playback frame
+        if replaying {
+            if events is .Some(el) {
+                let total = raylib.Raylib.automation_event_list_count(el)
+                while play_cursor < total {
+                    let .Some(ev) = raylib.Raylib.automation_event_list_get(el, play_cursor) else { break }
+                    if ev.frame <= play_frame {
+                        raylib.Raylib.play_automation_event(ev)
+                        play_cursor += 1u32
+                    } else {
+                        break
+                    }
+                }
+                play_frame += 1u32
+                if play_cursor >= total {
+                    replaying = false
+                }
+            } else {
+                replaying = false
+            }
+        }
+
+        // Move crystal with WASD / Arrow keys (recordable & replayable via AutomationEventList)
+        let speed = 2.8f32 * dt
+        if raylib.Raylib.is_key_down(.D) || raylib.Raylib.is_key_down(.Right) { crystal_pos.x += speed }
+        if raylib.Raylib.is_key_down(.A) || raylib.Raylib.is_key_down(.Left) { crystal_pos.x -= speed }
+        if raylib.Raylib.is_key_down(.W) || raylib.Raylib.is_key_down(.Up) { crystal_pos.z -= speed }
+        if raylib.Raylib.is_key_down(.S) || raylib.Raylib.is_key_down(.Down) { crystal_pos.z += speed }
+        crystal_pos.y = 1.4f32 + 0.2f32 * std.f32.sin(elapsed * 2.5f32)
+
+        let wheel = raylib.Raylib.mouse_wheel_move()
+        if wheel != 0.0f32 {
+            raylib.camera.camera_move_to_target(mut cam, -wheel * 0.8f32)
+        }
+
+        let recorded_count: u32 = if events is .Some(el) {
+            raylib.Raylib.automation_event_list_count(el)
+        } else {
+            0u32
+        }
+
+        raylib.draw { mut d =>
+            d.clear(bg_col)
+            if vr_enabled {
+                d.vr_stereo_mode(vr_cfg) { mut vd =>
+                    vd.mode_3d(cam) { mut d3 =>
+                        draw_scene_3d(mut d3, elapsed, crystal_pos)
+                    }
+                }
+            } else {
+                d.mode_3d(cam) { mut d3 =>
+                    draw_scene_3d(mut d3, elapsed, crystal_pos)
+                }
+            }
+
+            let vr_txt = if vr_enabled { "VR STEREO ON" } else { "MONO" }
+            let auto_txt = if recording {
+                "REC ($recorded_count events)"
+            } else if replaying {
+                "REPLAY ($play_cursor/$recorded_count)"
+            } else {
+                "IDLE ($recorded_count recorded)"
+            }
+            d.rectangle_rounded(raylib.math.rect(12.0f32, 12.0f32, 620.0f32, 102.0f32), 0.16f32, 8, hud_bg)
+            d.fps(24, 22)
+            d.text_cstr(c"Blood + Raylib 6.2 | rlgl Immediate Batch, VR Stereo & Automation", 118, 22, 16, raylib.SKYBLUE)
+            d.text("View: $vr_txt  |  Automation: $auto_txt", 24, 48, 15, raylib.GOLD)
+            d.text_cstr(c"V: Toggle VR Stereo | R: Record/Stop | P: Replay | WASD/Arrows: Move Crystal", 24, 76, 13, raylib.LIGHTGRAY)
+        }
+
+        if recording {
+            frame_counter += 1
+        }
+    }
+}
+
+/// Interactive `raylib.rlgl` + VR Stereo + Automation Events demo (`blood run examples_rlgl.main`).
+pub fn main() {
+    let flags = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
+        .with(raylib.ConfigFlag.WindowResizable)
+        .with(raylib.ConfigFlag.Msaa4xHint)
+    let cfg = raylib.WindowConfig {
+        width: 1024,
+        height: 600,
+        title: "Blood Raylib 6.2 — rlgl Batching, VR Stereo & Automation",
+        target_fps: 60,
+        flags,
+        log_level: .Some(.Warning),
+    }
+    provide { raylib.Live, raylib.rlgl.Live, raylib.Window.Live(cfg) } {
+        run_rlgl_demo()
+    }
+}

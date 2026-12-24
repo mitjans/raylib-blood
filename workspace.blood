@@ -4,5 +4,6 @@ Workspace {
         "examples"
         "examples_3d"
         "examples_shaders"
+        "examples_rlgl"
     ]
 }

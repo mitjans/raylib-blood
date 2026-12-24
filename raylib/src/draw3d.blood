@@ -27,6 +27,14 @@ pub fn Draw3D.shader_mode<R>(mut _d: Draw3D, shader: Shader, body: (mut Draw3D) 
     body(mut inner)?
 }
 
+/// Run a nested VR stereo pass inside 3D mode (`BeginVrStereoMode` / `EndVrStereoMode`).
+pub fn Draw3D.vr_stereo_mode<R>(mut _d: Draw3D, config: VrStereoConfig, body: (mut Draw3D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_vr_stereo_mode(config)
+    defer Raylib.end_vr_stereo_mode()
+    let inner = Draw3D { _sealed: 0u8 }
+    body(mut inner)?
+}
+
 pub fn Draw3D.line_3d(mut _d: Draw3D, start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_line_3d(start_pos, end_pos, color)
 }

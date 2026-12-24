@@ -1,0 +1,254 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  BLOOD_VERSION: "0.0.19"
+
+jobs:
+  c-abi-and-codegen:
+    name: C ABI, Codegen & Vendored Raylib (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux X11 & OpenGL development packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang \
+            libx11-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxi-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev
+
+      - name: Verify repo hygiene (zero symlinks & zero std.Unsafe)
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          "$PY" - <<'PY'
+          import os, re, sys
+
+          symlinks = []
+          for root, dirs, files in os.walk("."):
+              if ".git" in dirs:
+                  dirs.remove(".git")
+              if ".blood" in dirs:
+                  dirs.remove(".blood")
+              for name in dirs + files:
+                  p = os.path.join(root, name)
+                  if os.path.islink(p):
+                      symlinks.append(p)
+          if symlinks:
+              print("ERROR: symlinks found:", symlinks, file=sys.stderr)
+              sys.exit(1)
+
+          unsafe_hits = []
+          for root, dirs, files in os.walk("."):
+              if ".git" in dirs:
+                  dirs.remove(".git")
+              if ".blood" in dirs:
+                  dirs.remove(".blood")
+              for name in files:
+                  if not name.endswith(".blood"):
+                      continue
+                  p = os.path.join(root, name)
+                  with open(p, "r", encoding="utf-8") as fh:
+                      for lineno, line in enumerate(fh, 1):
+                          code = line.split("//", 1)[0]
+                          if re.search(r"\bstd\.Unsafe\b", code):
+                              unsafe_hits.append(f"{p}:{lineno}: {line.strip()}")
+          if unsafe_hits:
+              print("ERROR: std.Unsafe found in Blood code:", file=sys.stderr)
+              for hit in unsafe_hits:
+                  print(" ", hit, file=sys.stderr)
+              sys.exit(1)
+
+          print("OK: 0 symlinks, 0 std.Unsafe occurrences")
+          PY
+
+      - name: Verify deterministic code generation
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          "$PY" tools/gen_raylib.py
+          git diff --exit-code
+
+      - name: Strict C99 & C11 checks on shim.c and abi_check.c
+        shell: bash
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            EXTRA_FLAGS="-DGL_SILENCE_DEPRECATION"
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            EXTRA_FLAGS="-D_DEFAULT_SOURCE -D_GLFW_X11"
+          else
+            EXTRA_FLAGS="-DUNICODE"
+          fi
+          clang -fsyntax-only -Wall -Wextra -Werror -std=c99 \
+            -Iraylib/native -Iraylib/native/raylib \
+            -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_33 $EXTRA_FLAGS \
+            raylib/native/shim.c raylib/native/abi_check.c
+          clang -fsyntax-only -Wall -Wextra -Werror -std=c11 \
+            -Iraylib/native -Iraylib/native/raylib \
+            -DPLATFORM_DESKTOP -DGRAPHICS_API_OPENGL_33 $EXTRA_FLAGS \
+            raylib/native/shim.c raylib/native/abi_check.c
+
+      - name: Compile all vendored Raylib 6.2.0 C/Obj-C sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          OBJ_DIR=".ci_objs"
+          mkdir -p "$OBJ_DIR"
+          trap 'rm -rf "$OBJ_DIR"' EXIT
+          COMMON_FLAGS=(
+            -std=c99
+            -DPLATFORM_DESKTOP
+            -DGRAPHICS_API_OPENGL_33
+            -fno-strict-aliasing
+            -Wno-missing-braces
+            -Iraylib/native
+            -Iraylib/native/raylib
+            -Iraylib/native/raylib/external/glfw/include
+          )
+          SOURCES=(
+            raylib/native/raylib/rcore.c
+            raylib/native/raylib/rshapes.c
+            raylib/native/raylib/rtextures.c
+            raylib/native/raylib/rtext.c
+            raylib/native/raylib/rmodels.c
+            raylib/native/raylib/raudio.c
+            raylib/native/shim.c
+            raylib/native/abi_check.c
+          )
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            PLATFORM_FLAGS=(-DGL_SILENCE_DEPRECATION)
+            SOURCES+=(raylib/native/raylib/rglfw_macos.m)
+          elif [ "${{ runner.os }}" = "Linux" ]; then
+            PLATFORM_FLAGS=(-D_DEFAULT_SOURCE -D_GLFW_X11 -fPIC)
+            SOURCES+=(raylib/native/raylib/rglfw.c)
+          else
+            PLATFORM_FLAGS=(-DUNICODE)
+            SOURCES+=(raylib/native/raylib/rglfw.c)
+          fi
+          for src in "${SOURCES[@]}"; do
+            obj="${OBJ_DIR}/$(basename "$src").o"
+            echo "Compiling $src"
+            clang -c "${COMMON_FLAGS[@]}" "${PLATFORM_FLAGS[@]}" "$src" -o "$obj"
+          done
+
+  blood-build-and-test:
+    name: Blood Build, Lint & Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    needs: c-abi-and-codegen
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang \
+            libx11-dev \
+            libxcursor-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxi-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev
+
+      - name: Install Blood toolchain (if release archive is published)
+        id: install_blood
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -sm)" in
+            "Darwin arm64") host="macos-arm64" ;;
+            "Linux x86_64") host="linux-x86_64" ;;
+            "Linux aarch64") host="linux-arm64" ;;
+            *)
+              echo "::notice::No prebuilt Blood archive for $(uname -sm); skipping Blood build/test."
+              echo "installed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          archive="blood-${BLOOD_VERSION}-${host}.tar.gz"
+          base="https://github.com/anomalyco/blood/releases/download/v${BLOOD_VERSION}"
+          if ! curl -fsI "$base/$archive" >/dev/null 2>&1; then
+            echo "::notice::Blood v${BLOOD_VERSION} release archive ($archive) is not yet published on github.com/anomalyco/blood/releases; skipping Blood build/test steps."
+            echo "installed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl -fsSL "$base/$archive" -o "$tmp/$archive"
+          curl -fsSL "$base/SHA256SUMS.txt" -o "$tmp/SHA256SUMS.txt"
+          (
+            cd "$tmp"
+            grep "  ${archive}\$" SHA256SUMS.txt > archive.sha256
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum -c archive.sha256
+            else
+              shasum -a 256 -c archive.sha256
+            fi
+          )
+          install_dir="$HOME/.local/blood"
+          rm -rf "$install_dir"
+          mkdir -p "$install_dir"
+          tar -xzf "$tmp/$archive" -C "$install_dir"
+          echo "$install_dir" >> "$GITHUB_PATH"
+          echo "installed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Load, check & lint Blood workspace
+        if: steps.install_blood.outputs.installed == 'true'
+        run: |
+          blood --version
+          blood load .
+          blood check
+          blood lint
+
+      - name: Run pure VM unit tests
+        if: steps.install_blood.outputs.installed == 'true'
+        run: blood test raylib/tests/math_test.blood --engine vm
+
+      - name: Run native test suite (dev & release)
+        if: steps.install_blood.outputs.installed == 'true'
+        run: |
+          blood test --show-output
+          blood test --release --show-output
+
+      - name: Build all example binaries (dev & release)
+        if: steps.install_blood.outputs.installed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pkg in examples examples_3d examples_shaders examples_rlgl; do
+            if [ -f "$pkg/package.blood" ]; then
+              echo "Building ${pkg}.main (dev & release)"
+              blood build "${pkg}.main" --dev -o "/tmp/${pkg}_dev"
+              blood build "${pkg}.main" -o "/tmp/${pkg}_rel"
+              rm -f "/tmp/${pkg}_dev" "/tmp/${pkg}_rel"
+            fi
+          done

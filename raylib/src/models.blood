@@ -1,0 +1,168 @@
+/// Internal Decision D4 safe Model, Mesh, Material, and Skeletal Animation helpers (zero `std.Unsafe`).
+namespace raylib
+
+/// Return a zero-initialized `raylib.sys.Mesh` for out-parameters.
+priv fn empty_raw_mesh() -> raylib.sys.Mesh {
+    raylib.sys.Mesh {
+        vertex_count: 0,
+        triangle_count: 0,
+        vertices: 0u64,
+        texcoords: 0u64,
+        texcoords2: 0u64,
+        normals: 0u64,
+        tangents: 0u64,
+        colors: 0u64,
+        indices: 0u64,
+        bone_count: 0,
+        bone_indices: 0u64,
+        bone_weights: 0u64,
+        anim_vertices: 0u64,
+        anim_normals: 0u64,
+        vao_id: 0u32,
+        vbo_id: 0u64,
+    }
+}
+
+/// Return a zero-initialized `raylib.sys.ModelAnimation` for out-parameters.
+priv fn empty_raw_anim() -> raylib.sys.ModelAnimation {
+    raylib.sys.ModelAnimation {
+        name: [0u8; 32],
+        bone_count: 0u32,
+        keyframe_count: 0,
+        keyframe_poses: 0u64,
+    }
+}
+
+/// Validate a freshly generated `raylib.sys.Mesh`, unloading and returning `.None` if empty/invalid.
+priv fn validate_mesh(move raw: raylib.sys.Mesh) -> Option<Mesh> needs { raylib.sys.Raw } {
+    if raw.vertex_count > 0 && raw.vertices != 0u64 {
+        .Some(make_mesh(move raw))
+    } else {
+        raylib.sys.Raw.unload_mesh(move raw)
+        .None
+    }
+}
+
+/// Validate a freshly loaded `raylib.sys.Model`, unloading and returning `.None` if invalid.
+priv fn validate_model(move raw: raylib.sys.Model) -> Option<Model> needs { raylib.sys.Raw } {
+    if raylib.sys.Raw.is_model_valid(raw.clone()) {
+        .Some(make_model(move raw))
+    } else {
+        raylib.sys.Raw.unload_model(move raw)
+        .None
+    }
+}
+
+priv fn mdl_load_model(file_name: str) -> Option<Model> needs { raylib.sys.Raw } {
+    if !raylib.sys.Raw.is_window_ready() {
+        return .None
+    }
+    let raw = provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.load_model(cs)
+    }
+    validate_model(move raw)
+}
+
+/// Transfer linear ownership of `mesh` into a Raylib `Model` without leaking or double-freeing on failure.
+priv fn mdl_load_model_from_mesh(move mesh: Mesh) -> Option<Model> needs { raylib.sys.Raw } {
+    let raw_mesh = take_mesh(move mesh)
+    if !raylib.sys.Raw.is_window_ready() {
+        raylib.sys.Raw.unload_mesh(move raw_mesh)
+        return .None
+    }
+    let fallback_mesh = raw_mesh.clone()
+    let raw = raylib.sys.Raw.load_model_from_mesh(move raw_mesh)
+    if raylib.sys.Raw.is_model_valid(raw.clone()) {
+        .Some(make_model(move raw))
+    } else {
+        // If LoadModelFromMesh failed to allocate `model.meshes`, free the input mesh;
+        // otherwise `UnloadModel` frees `model.meshes[0]`.
+        if raw.meshes == 0u64 {
+            raylib.sys.Raw.unload_mesh(move fallback_mesh)
+        }
+        raylib.sys.Raw.unload_model(move raw)
+        .None
+    }
+}
+
+priv fn mdl_load_materials(file_name: str) -> Option<MaterialList> needs { raylib.sys.Raw } {
+    if !raylib.sys.Raw.is_window_ready() {
+        return .None
+    }
+    let count: i32 = 0
+    let ptr_opt = provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.load_materials(cs, mut count)
+    }
+    let .Some(ptr) = ptr_opt else { return .None }
+    let addr = ptr.raw()
+    if count <= 0 {
+        raylib.sys.Raw.rl_blood_unload_material_list(addr, 0)
+        return .None
+    }
+    .Some(make_material_list(addr, count))
+}
+
+priv fn mdl_load_animations(file_name: str) -> Option<ModelAnimations> needs { raylib.sys.Raw } {
+    let count: i32 = 0
+    let ptr_opt = provide { std.mem.Arena } {
+        let cs = cstr_of(file_name)
+        raylib.sys.Raw.load_model_animations(cs, mut count)
+    }
+    let .Some(ptr) = ptr_opt else { return .None }
+    let addr = ptr.raw()
+    if count <= 0 {
+        raylib.sys.Raw.rl_blood_unload_model_animations(addr, 0)
+        return .None
+    }
+    .Some(make_model_animations(addr, count))
+}
+
+/// Reset a standalone `Material`'s shader back to Raylib's default shader so unloading `mat`
+/// will not double-free an owned `Shader` handle that was attached via `material_set_shader`.
+priv fn mdl_material_reset_shader(mut mat: Material) -> bool needs { raylib.sys.Raw } {
+    let def = raylib.sys.Raw.load_material_default()
+    let ok = raylib.sys.Raw.rl_blood_material_set_shader(mut mat.raw, def.shader)
+    raylib.sys.Raw.unload_material(def)
+    ok
+}
+
+/// Clear a standalone `Material`'s texture slot (id = 0) so unloading `mat` will not
+/// double-free an owned `Texture2D` handle attached via `material_set_texture`.
+priv fn mdl_material_reset_texture(mut mat: Material, map: MaterialMapIndex) -> bool needs { raylib.sys.Raw } {
+    let zero_tex = raylib.sys.Texture { id: 0u32, width: 0, height: 0, mipmaps: 0, format: 0 }
+    raylib.sys.Raw.rl_blood_material_set_texture(mut mat.raw, map.to_c(), zero_tex)
+}
+
+priv fn mdl_ray_collision_model_mesh(ray: raylib.sys.Ray, model: Model, mesh_index: i32, transform: raylib.sys.Matrix) -> raylib.sys.RayCollision needs { raylib.sys.Raw } {
+    if raylib.math.vec3_length_sqr(ray.direction) == 0.0f32 {
+        return miss_ray_collision()
+    }
+    let m = empty_raw_mesh()
+    if !raylib.sys.Raw.rl_blood_model_get_mesh(model.raw, mesh_index, mut m) {
+        return miss_ray_collision()
+    }
+    if m.vertices == 0u64 || m.triangle_count <= 0 {
+        return miss_ray_collision()
+    }
+    raylib.sys.Raw.get_ray_collision_mesh(ray, move m, transform)
+}
+
+priv fn mdl_anim_keyframe_count(anims: ModelAnimations, index: i32) -> Option<i32> needs { raylib.sys.Raw } {
+    let anim = empty_raw_anim()
+    if raylib.sys.Raw.rl_blood_model_anim_get(anims.ptr, index, anims.count, mut anim) {
+        .Some(anim.keyframe_count)
+    } else {
+        .None
+    }
+}
+
+priv fn mdl_anim_bone_count(anims: ModelAnimations, index: i32) -> Option<u32> needs { raylib.sys.Raw } {
+    let anim = empty_raw_anim()
+    if raylib.sys.Raw.rl_blood_model_anim_get(anims.ptr, index, anims.count, mut anim) {
+        .Some(anim.bone_count)
+    } else {
+        .None
+    }
+}

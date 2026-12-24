@@ -189,6 +189,35 @@ test "safe Raylib enums and Flags32 bitflags round-trip" {
     assert raylib.CameraProjection.from_c(1) is .Some(cp2) && cp2 == raylib.CameraProjection.Orthographic
     assert raylib.CameraProjection.from_c(2) is .None
 
+    assert raylib.MaterialMapIndex.Albedo.to_c() == raylib.sys.MATERIAL_MAP_ALBEDO
+    assert raylib.MaterialMapIndex.Brdf.to_c() == raylib.sys.MATERIAL_MAP_BRDF
+    assert raylib.MaterialMapIndex.from_c(0) is .Some(mm0) && mm0 == raylib.MaterialMapIndex.Albedo
+    assert raylib.MaterialMapIndex.from_c(10) is .Some(mm10) && mm10 == raylib.MaterialMapIndex.Brdf
+    assert raylib.MaterialMapIndex.from_c(-1) is .None
+    assert raylib.MaterialMapIndex.from_c(11) is .None
+
+    assert raylib.ShaderLocationIndex.VertexPosition.to_c() == raylib.sys.SHADER_LOC_VERTEX_POSITION
+    assert raylib.ShaderLocationIndex.MatrixMvp.to_c() == raylib.sys.SHADER_LOC_MATRIX_MVP
+    assert raylib.ShaderLocationIndex.MapAlbedo.to_c() == raylib.sys.SHADER_LOC_MAP_ALBEDO
+    assert raylib.ShaderLocationIndex.VertexInstancetransform.to_c() == raylib.sys.SHADER_LOC_VERTEX_INSTANCETRANSFORM
+    assert raylib.ShaderLocationIndex.from_c(6) is .Some(sl6) && sl6 == raylib.ShaderLocationIndex.MatrixMvp
+    assert raylib.ShaderLocationIndex.from_c(29) is .Some(sl29) && sl29 == raylib.ShaderLocationIndex.VertexInstancetransform
+    assert raylib.ShaderLocationIndex.from_c(30) is .None
+
+    assert raylib.ShaderUniformDataType.Float.to_c() == raylib.sys.SHADER_UNIFORM_FLOAT
+    assert raylib.ShaderUniformDataType.Uint.to_c() == raylib.sys.SHADER_UNIFORM_UINT
+    assert raylib.ShaderUniformDataType.Uivec4.to_c() == raylib.sys.SHADER_UNIFORM_UIVEC4
+    assert raylib.ShaderUniformDataType.Sampler2d.to_c() == raylib.sys.SHADER_UNIFORM_SAMPLER2D
+    assert raylib.ShaderUniformDataType.from_c(8) is .Some(su8) && su8 == raylib.ShaderUniformDataType.Uint
+    assert raylib.ShaderUniformDataType.from_c(12) is .Some(su12) && su12 == raylib.ShaderUniformDataType.Sampler2d
+    assert raylib.ShaderUniformDataType.from_c(13) is .None
+
+    assert raylib.ShaderAttributeDataType.Float.to_c() == raylib.sys.SHADER_ATTRIB_FLOAT
+    assert raylib.ShaderAttributeDataType.Vec4.to_c() == raylib.sys.SHADER_ATTRIB_VEC4
+    assert raylib.ShaderAttributeDataType.from_c(0) is .Some(sa0) && sa0 == raylib.ShaderAttributeDataType.Float
+    assert raylib.ShaderAttributeDataType.from_c(3) is .Some(sa3) && sa3 == raylib.ShaderAttributeDataType.Vec4
+    assert raylib.ShaderAttributeDataType.from_c(4) is .None
+
     let cfg = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
         .with(raylib.ConfigFlag.WindowResizable)
         .with(raylib.ConfigFlag.WindowHighdpi)

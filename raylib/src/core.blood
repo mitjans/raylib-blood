@@ -330,10 +330,30 @@ pub layer Window.Live(cfg: WindowConfig): Window needs { raylib.sys.Raw } {
 
 /// Core Raylib 2D, input, CPU image/wave, GPU texture/font, collision, logging, and file capability.
 pub service Raylib {
-    // Logging, timing, random & config
+    // Logging, timing, random, config & callbacks
     fn set_trace_log_level(level: LogLevel)
     fn trace_log(level: LogLevel, msg: str)
     fn trace_log_cstr(level: LogLevel, msg: std.ffi.CStr)
+    /// Install a formatted TraceLog callback (`@c_fn("sym")` via `@c_symbol("sym")`).
+    /// The Layer 0 C shim formats Raylib's `va_list` via `vsnprintf` before calling `callback(level, msg)`.
+    /// External packages registering callbacks must list them in `allow_callbacks`.
+    fn set_trace_log_callback(callback: std.ffi.CFn<fn(i32, std.ffi.CStr)>)
+    /// Restore Raylib's default TraceLog output by clearing any installed TraceLog callback.
+    fn clear_trace_log_callback()
+    /// Install or clear (`.None`) a custom binary file loader callback.
+    /// Returned buffers must be allocated with Raylib `MemAlloc` (e.g. `Raylib.mem_alloc_copy`).
+    fn set_load_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.MutPtr<i32>) -> u64>>)
+    /// Install or clear (`.None`) a custom binary file saver callback.
+    fn set_save_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.Ptr<()>, i32) -> bool>>)
+    /// Install or clear (`.None`) a custom text file loader callback.
+    /// Returned NUL-terminated strings must be allocated with Raylib `MemAlloc` (e.g. `Raylib.mem_alloc_cstr`).
+    fn set_load_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr) -> u64>>)
+    /// Install or clear (`.None`) a custom text file saver callback.
+    fn set_save_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.CStr) -> bool>>)
+    /// Allocate a Raylib `MemAlloc` copy of `data` (returns `0` on empty/OOM) for `LoadFileDataCallback`.
+    fn mem_alloc_copy(data: [u8]) -> u64
+    /// Allocate a NUL-terminated Raylib `MemAlloc` copy of `text` (truncating at interior NUL) for `LoadFileTextCallback`.
+    fn mem_alloc_cstr(text: str) -> u64
     fn set_config_flags(flags: std.Flags32<ConfigFlag>)
     fn set_random_seed(seed: u32)
     fn random_value(min: i32, max: i32) -> i32
@@ -437,6 +457,98 @@ pub service Raylib {
     fn end_scissor_mode()
     fn begin_blend_mode(mode: BlendMode)
     fn end_blend_mode()
+    fn begin_shader_mode(shader: Shader)
+    fn end_shader_mode()
+
+    // Shaders (12 / 12 = 100%) & typed uniform setters
+    fn load_shader(vs_file: Option<str>, fs_file: Option<str>) -> Option<Shader>
+    fn load_shader_from_memory(vs_code: Option<str>, fs_code: Option<str>) -> Option<Shader>
+    fn is_shader_valid(shader: Shader) -> bool
+    fn unload_shader(move shader: Shader)
+    fn get_shader_location(shader: Shader, uniform_name: str) -> i32
+    fn get_shader_location_attrib(shader: Shader, attrib_name: str) -> i32
+    fn shader_get_loc(shader: Shader, loc: ShaderLocationIndex) -> i32
+    fn shader_set_loc(mut shader: Shader, loc: ShaderLocationIndex, value: i32) -> bool
+    fn set_shader_f32(shader: Shader, loc_index: i32, value: f32)
+    fn set_shader_vec2(shader: Shader, loc_index: i32, value: raylib.sys.Vector2)
+    fn set_shader_vec3(shader: Shader, loc_index: i32, value: raylib.sys.Vector3)
+    fn set_shader_vec4(shader: Shader, loc_index: i32, value: raylib.sys.Vector4)
+    fn set_shader_i32(shader: Shader, loc_index: i32, value: i32)
+    fn set_shader_u32(shader: Shader, loc_index: i32, value: u32)
+    fn set_shader_ivec2(shader: Shader, loc_index: i32, x: i32, y: i32)
+    fn set_shader_ivec3(shader: Shader, loc_index: i32, x: i32, y: i32, z: i32)
+    fn set_shader_ivec4(shader: Shader, loc_index: i32, x: i32, y: i32, z: i32, w: i32)
+    fn set_shader_uivec2(shader: Shader, loc_index: i32, x: u32, y: u32)
+    fn set_shader_uivec3(shader: Shader, loc_index: i32, x: u32, y: u32, z: u32)
+    fn set_shader_uivec4(shader: Shader, loc_index: i32, x: u32, y: u32, z: u32, w: u32)
+    fn set_shader_f32_v(shader: Shader, loc_index: i32, values: [f32])
+    fn set_shader_vec2_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector2])
+    fn set_shader_vec3_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector3])
+    fn set_shader_vec4_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector4])
+    fn set_shader_i32_v(shader: Shader, loc_index: i32, values: [i32])
+    fn set_shader_u32_v(shader: Shader, loc_index: i32, values: [u32])
+    fn set_shader_matrix(shader: Shader, loc_index: i32, mat: raylib.sys.Matrix)
+    fn set_shader_texture(shader: Shader, loc_index: i32, texture: Texture2D)
+
+    // Models, Meshes, Materials & Skeletal Animations (41 / 41 -> 82 / 82 Models & 3D = 100%)
+    fn load_model(file_name: str) -> Option<Model>
+    fn load_model_from_mesh(move mesh: Mesh) -> Option<Model>
+    fn is_model_valid(model: Model) -> bool
+    fn unload_model(move model: Model)
+    fn get_model_bounding_box(model: Model) -> raylib.sys.BoundingBox
+    fn draw_model(model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color)
+    fn draw_model_ex(model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color)
+    fn draw_model_wires(model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color)
+    fn draw_model_wires_ex(model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color)
+    fn model_set_material_texture(mut model: Model, material_index: i32, map: MaterialMapIndex, texture: Texture2D) -> bool
+    fn model_set_material_color(mut model: Model, material_index: i32, map: MaterialMapIndex, color: raylib.sys.Color) -> bool
+    fn model_set_material_value(mut model: Model, material_index: i32, map: MaterialMapIndex, value: f32) -> bool
+    fn model_set_material_shader(mut model: Model, material_index: i32, shader: Shader) -> bool
+    fn set_model_mesh_material(mut model: Model, mesh_id: i32, material_id: i32) -> bool
+    fn get_ray_collision_model_mesh(ray: raylib.sys.Ray, model: Model, mesh_index: i32, transform: raylib.sys.Matrix) -> raylib.sys.RayCollision
+
+    fn upload_mesh(mut mesh: Mesh, dynamic: bool)
+    fn update_mesh_buffer(mesh: Mesh, index: i32, data: [u8], offset: i32)
+    fn unload_mesh(move mesh: Mesh)
+    fn draw_mesh(mesh: Mesh, material: Material, transform: raylib.sys.Matrix)
+    fn draw_mesh_instanced(mesh: Mesh, material: Material, transforms: [raylib.sys.Matrix])
+    fn get_mesh_bounding_box(mesh: Mesh) -> raylib.sys.BoundingBox
+    fn gen_mesh_tangents(mut mesh: Mesh)
+    fn export_mesh(mesh: Mesh, file_name: str) -> bool
+    fn export_mesh_as_code(mesh: Mesh, file_name: str) -> bool
+    fn get_ray_collision_mesh(ray: raylib.sys.Ray, mesh: Mesh, transform: raylib.sys.Matrix) -> raylib.sys.RayCollision
+    fn gen_mesh_poly(sides: i32, radius: f32) -> Option<Mesh>
+    fn gen_mesh_plane(width: f32, length: f32, res_x: i32, res_z: i32) -> Option<Mesh>
+    fn gen_mesh_cube(width: f32, height: f32, length: f32) -> Option<Mesh>
+    fn gen_mesh_sphere(radius: f32, rings: i32, slices: i32) -> Option<Mesh>
+    fn gen_mesh_hemi_sphere(radius: f32, rings: i32, slices: i32) -> Option<Mesh>
+    fn gen_mesh_cylinder(radius: f32, height: f32, slices: i32) -> Option<Mesh>
+    fn gen_mesh_cone(radius: f32, height: f32, slices: i32) -> Option<Mesh>
+    fn gen_mesh_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Option<Mesh>
+    fn gen_mesh_knot(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Option<Mesh>
+    fn gen_mesh_heightmap(heightmap: Image, size: raylib.sys.Vector3) -> Option<Mesh>
+    fn gen_mesh_cubicmap(cubicmap: Image, cube_size: raylib.sys.Vector3) -> Option<Mesh>
+
+    fn load_materials(file_name: str) -> Option<MaterialList>
+    fn unload_material_list(move list: MaterialList)
+    fn load_material_default() -> Material
+    fn is_material_valid(material: Material) -> bool
+    fn unload_material(move material: Material)
+    fn material_set_texture(mut material: Material, map: MaterialMapIndex, texture: Texture2D) -> bool
+    fn material_reset_texture(mut material: Material, map: MaterialMapIndex) -> bool
+    fn material_set_shader(mut material: Material, shader: Shader) -> bool
+    fn material_reset_shader(mut material: Material) -> bool
+    fn material_set_color(mut material: Material, map: MaterialMapIndex, color: raylib.sys.Color) -> bool
+    fn material_set_value(mut material: Material, map: MaterialMapIndex, value: f32) -> bool
+
+    fn load_model_animations(file_name: str) -> Option<ModelAnimations>
+    fn unload_model_animations(move anims: ModelAnimations)
+    fn is_model_animation_valid(model: Model, anims: ModelAnimations, index: i32) -> bool
+    fn update_model_animation(model: Model, anims: ModelAnimations, index: i32, frame: f32) -> bool
+    fn update_model_animation_bones(model: Model, anims: ModelAnimations, index: i32, frame: f32) -> bool
+    fn update_model_animation_ex(model: Model, anims: ModelAnimations, anim_a: i32, frame_a: f32, anim_b: i32, frame_b: f32, blend: f32) -> bool
+    fn model_anim_keyframe_count(anims: ModelAnimations, index: i32) -> Option<i32>
+    fn model_anim_bone_count(anims: ModelAnimations, index: i32) -> Option<u32>
 
     // 3D camera, projection, rays & 3D collisions
     fn update_camera(mut camera: raylib.sys.Camera3D, mode: CameraMode)
@@ -755,6 +867,56 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn trace_log_cstr(level: LogLevel, msg: std.ffi.CStr) {
         raylib.sys.Raw.trace_log(level.to_c(), msg)
     }
+    fn set_trace_log_callback(callback: std.ffi.CFn<fn(i32, std.ffi.CStr)>) {
+        if callback.is_null() {
+            raylib.sys.Raw.rl_blood_set_trace_log_cb(.None)
+        } else {
+            raylib.sys.Raw.rl_blood_set_trace_log_cb(.Some(callback))
+        }
+    }
+    fn clear_trace_log_callback() {
+        raylib.sys.Raw.rl_blood_set_trace_log_cb(.None)
+    }
+    fn set_load_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.MutPtr<i32>) -> u64>>) {
+        let cb: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.MutPtr<i32>) -> u64>> = match callback {
+            .Some(f) => if !f.is_null() { .Some(f) } else { .None }
+            .None => .None
+        }
+        raylib.sys.Raw.set_load_file_data_callback(cb)
+    }
+    fn set_save_file_data_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.Ptr<()>, i32) -> bool>>) {
+        let cb: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.Ptr<()>, i32) -> bool>> = match callback {
+            .Some(f) => if !f.is_null() { .Some(f) } else { .None }
+            .None => .None
+        }
+        raylib.sys.Raw.set_save_file_data_callback(cb)
+    }
+    fn set_load_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr) -> u64>>) {
+        let cb: Option<std.ffi.CFn<fn(std.ffi.CStr) -> u64>> = match callback {
+            .Some(f) => if !f.is_null() { .Some(f) } else { .None }
+            .None => .None
+        }
+        raylib.sys.Raw.set_load_file_text_callback(cb)
+    }
+    fn set_save_file_text_callback(callback: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.CStr) -> bool>>) {
+        let cb: Option<std.ffi.CFn<fn(std.ffi.CStr, std.ffi.CStr) -> bool>> = match callback {
+            .Some(f) => if !f.is_null() { .Some(f) } else { .None }
+            .None => .None
+        }
+        raylib.sys.Raw.set_save_file_text_callback(cb)
+    }
+    fn mem_alloc_copy(data: [u8]) -> u64 {
+        if data.len() == 0u64 { return 0u64 }
+        raylib.sys.Raw.rl_blood_mem_alloc_copy(data, data.len())
+    }
+    fn mem_alloc_cstr(text: str) -> u64 {
+        let n = find_first_nul(text)
+        if n == 0u64 {
+            let dummy: [u8; 1] = [0u8]
+            return raylib.sys.Raw.rl_blood_mem_alloc_cstr(dummy, 0u64)
+        }
+        raylib.sys.Raw.rl_blood_mem_alloc_cstr(text, n)
+    }
     fn set_config_flags(flags: std.Flags32<ConfigFlag>) {
         raylib.sys.Raw.set_config_flags(flags.bits())
     }
@@ -1050,6 +1212,328 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn end_scissor_mode() { raylib.sys.Raw.end_scissor_mode() }
     fn begin_blend_mode(mode: BlendMode) { raylib.sys.Raw.begin_blend_mode(mode.to_c()) }
     fn end_blend_mode() { raylib.sys.Raw.end_blend_mode() }
+    fn begin_shader_mode(shader: Shader) { raylib.sys.Raw.begin_shader_mode(shader.raw) }
+    fn end_shader_mode() { raylib.sys.Raw.end_shader_mode() }
+
+    // Shaders (12 / 12 = 100%) & typed uniform setters
+    fn load_shader(vs_file: Option<str>, fs_file: Option<str>) -> Option<Shader> {
+        sh_load_shader(vs_file, fs_file)
+    }
+    fn load_shader_from_memory(vs_code: Option<str>, fs_code: Option<str>) -> Option<Shader> {
+        sh_load_shader_from_memory(vs_code, fs_code)
+    }
+    fn is_shader_valid(shader: Shader) -> bool {
+        raylib.sys.Raw.is_shader_valid(shader.raw)
+    }
+    fn unload_shader(move shader: Shader) {
+        raylib.sys.Raw.unload_shader(take_shader(move shader))
+    }
+    fn get_shader_location(shader: Shader, uniform_name: str) -> i32 {
+        if shader.raw.id == 0u32 { return -1 }
+        provide { std.mem.Arena } {
+            let cs = cstr_of(uniform_name)
+            raylib.sys.Raw.get_shader_location(shader.raw, cs)
+        }
+    }
+    fn get_shader_location_attrib(shader: Shader, attrib_name: str) -> i32 {
+        if shader.raw.id == 0u32 { return -1 }
+        provide { std.mem.Arena } {
+            let cs = cstr_of(attrib_name)
+            raylib.sys.Raw.get_shader_location_attrib(shader.raw, cs)
+        }
+    }
+    fn shader_get_loc(shader: Shader, loc: ShaderLocationIndex) -> i32 {
+        raylib.sys.Raw.rl_blood_shader_get_loc(shader.raw, loc.to_c())
+    }
+    fn shader_set_loc(mut shader: Shader, loc: ShaderLocationIndex, value: i32) -> bool {
+        raylib.sys.Raw.rl_blood_shader_set_loc(mut shader.raw, loc.to_c(), value)
+    }
+    fn set_shader_f32(shader: Shader, loc_index: i32, value: f32) {
+        raylib.sys.Raw.rl_blood_set_shader_f32(shader.raw, loc_index, value)
+    }
+    fn set_shader_vec2(shader: Shader, loc_index: i32, value: raylib.sys.Vector2) {
+        raylib.sys.Raw.rl_blood_set_shader_vec2(shader.raw, loc_index, value)
+    }
+    fn set_shader_vec3(shader: Shader, loc_index: i32, value: raylib.sys.Vector3) {
+        raylib.sys.Raw.rl_blood_set_shader_vec3(shader.raw, loc_index, value)
+    }
+    fn set_shader_vec4(shader: Shader, loc_index: i32, value: raylib.sys.Vector4) {
+        raylib.sys.Raw.rl_blood_set_shader_vec4(shader.raw, loc_index, value)
+    }
+    fn set_shader_i32(shader: Shader, loc_index: i32, value: i32) {
+        raylib.sys.Raw.rl_blood_set_shader_i32(shader.raw, loc_index, value)
+    }
+    fn set_shader_u32(shader: Shader, loc_index: i32, value: u32) {
+        raylib.sys.Raw.rl_blood_set_shader_u32(shader.raw, loc_index, value)
+    }
+    fn set_shader_ivec2(shader: Shader, loc_index: i32, x: i32, y: i32) {
+        raylib.sys.Raw.rl_blood_set_shader_ivec2(shader.raw, loc_index, x, y)
+    }
+    fn set_shader_ivec3(shader: Shader, loc_index: i32, x: i32, y: i32, z: i32) {
+        raylib.sys.Raw.rl_blood_set_shader_ivec3(shader.raw, loc_index, x, y, z)
+    }
+    fn set_shader_ivec4(shader: Shader, loc_index: i32, x: i32, y: i32, z: i32, w: i32) {
+        raylib.sys.Raw.rl_blood_set_shader_ivec4(shader.raw, loc_index, x, y, z, w)
+    }
+    fn set_shader_uivec2(shader: Shader, loc_index: i32, x: u32, y: u32) {
+        raylib.sys.Raw.rl_blood_set_shader_uivec2(shader.raw, loc_index, x, y)
+    }
+    fn set_shader_uivec3(shader: Shader, loc_index: i32, x: u32, y: u32, z: u32) {
+        raylib.sys.Raw.rl_blood_set_shader_uivec3(shader.raw, loc_index, x, y, z)
+    }
+    fn set_shader_uivec4(shader: Shader, loc_index: i32, x: u32, y: u32, z: u32, w: u32) {
+        raylib.sys.Raw.rl_blood_set_shader_uivec4(shader.raw, loc_index, x, y, z, w)
+    }
+    fn set_shader_f32_v(shader: Shader, loc_index: i32, values: [f32]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_f32_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_vec2_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector2]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_vec2_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_vec3_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector3]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_vec3_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_vec4_v(shader: Shader, loc_index: i32, values: [raylib.sys.Vector4]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_vec4_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_i32_v(shader: Shader, loc_index: i32, values: [i32]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_i32_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_u32_v(shader: Shader, loc_index: i32, values: [u32]) {
+        if values.len() == 0u64 || values.len() > 2147483647u64 { return }
+        raylib.sys.Raw.rl_blood_set_shader_u32_v(shader.raw, loc_index, values, values.len().to_i32())
+    }
+    fn set_shader_matrix(shader: Shader, loc_index: i32, mat: raylib.sys.Matrix) {
+        if shader.raw.id == 0u32 || loc_index < 0 { return }
+        raylib.sys.Raw.set_shader_value_matrix(shader.raw, loc_index, mat)
+    }
+    fn set_shader_texture(shader: Shader, loc_index: i32, texture: Texture2D) {
+        if shader.raw.id == 0u32 || loc_index < 0 { return }
+        raylib.sys.Raw.set_shader_value_texture(shader.raw, loc_index, texture.raw)
+    }
+
+    // Models, Meshes, Materials & Skeletal Animations (82 / 82 Models & 3D = 100%)
+    fn load_model(file_name: str) -> Option<Model> { mdl_load_model(file_name) }
+    fn load_model_from_mesh(move mesh: Mesh) -> Option<Model> { mdl_load_model_from_mesh(move mesh) }
+    fn is_model_valid(model: Model) -> bool { raylib.sys.Raw.is_model_valid(model.raw.clone()) }
+    fn unload_model(move model: Model) { raylib.sys.Raw.unload_model(take_model(move model)) }
+    fn get_model_bounding_box(model: Model) -> raylib.sys.BoundingBox {
+        if model.raw.mesh_count <= 0 || model.raw.meshes == 0u64 {
+            return raylib.sys.BoundingBox { min: raylib.math.vec3_zero(), max: raylib.math.vec3_zero() }
+        }
+        raylib.sys.Raw.get_model_bounding_box(model.raw.clone())
+    }
+    fn draw_model(model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color) {
+        raylib.sys.Raw.draw_model(model.raw.clone(), position, scale, tint)
+    }
+    fn draw_model_ex(model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color) {
+        raylib.sys.Raw.draw_model_ex(model.raw.clone(), position, rotation_axis, rotation_angle, scale, tint)
+    }
+    fn draw_model_wires(model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color) {
+        raylib.sys.Raw.draw_model_wires(model.raw.clone(), position, scale, tint)
+    }
+    fn draw_model_wires_ex(model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color) {
+        raylib.sys.Raw.draw_model_wires_ex(model.raw.clone(), position, rotation_axis, rotation_angle, scale, tint)
+    }
+    fn model_set_material_texture(mut model: Model, material_index: i32, map: MaterialMapIndex, texture: Texture2D) -> bool {
+        raylib.sys.Raw.rl_blood_model_set_material_texture(mut model.raw, material_index, map.to_c(), texture.raw)
+    }
+    fn model_set_material_color(mut model: Model, material_index: i32, map: MaterialMapIndex, color: raylib.sys.Color) -> bool {
+        raylib.sys.Raw.rl_blood_model_set_material_color(mut model.raw, material_index, map.to_c(), color)
+    }
+    fn model_set_material_value(mut model: Model, material_index: i32, map: MaterialMapIndex, value: f32) -> bool {
+        raylib.sys.Raw.rl_blood_model_set_material_value(mut model.raw, material_index, map.to_c(), value)
+    }
+    fn model_set_material_shader(mut model: Model, material_index: i32, shader: Shader) -> bool {
+        raylib.sys.Raw.rl_blood_model_set_material_shader(mut model.raw, material_index, shader.raw)
+    }
+    fn set_model_mesh_material(mut model: Model, mesh_id: i32, material_id: i32) -> bool {
+        if model.raw.mesh_material == 0u64 || mesh_id < 0 || mesh_id >= model.raw.mesh_count || material_id < 0 || material_id >= model.raw.material_count {
+            return false
+        }
+        raylib.sys.Raw.set_model_mesh_material(mut model.raw, mesh_id, material_id)
+        true
+    }
+    fn get_ray_collision_model_mesh(ray: raylib.sys.Ray, model: Model, mesh_index: i32, transform: raylib.sys.Matrix) -> raylib.sys.RayCollision {
+        mdl_ray_collision_model_mesh(ray, model, mesh_index, transform)
+    }
+
+    fn upload_mesh(mut mesh: Mesh, dynamic: bool) {
+        if !raylib.sys.Raw.is_window_ready() || mesh.raw.vertex_count <= 0 || mesh.raw.vertices == 0u64 { return }
+        raylib.sys.Raw.upload_mesh(mut mesh.raw, dynamic)
+    }
+    fn update_mesh_buffer(mesh: Mesh, index: i32, data: [u8], offset: i32) {
+        if !raylib.sys.Raw.is_window_ready() || mesh.raw.vbo_id == 0u64 || index < 0 || index >= 9 || data.len() == 0u64 || data.len() > 2147483647u64 || offset < 0 { return }
+        raylib.sys.Raw.update_mesh_buffer(mesh.raw.clone(), index, .Some(data), data.len().to_i32(), offset)
+    }
+    fn unload_mesh(move mesh: Mesh) {
+        raylib.sys.Raw.unload_mesh(take_mesh(move mesh))
+    }
+    fn draw_mesh(mesh: Mesh, material: Material, transform: raylib.sys.Matrix) {
+        if (mesh.raw.vao_id == 0u32 && mesh.raw.vbo_id == 0u64) || material.raw.maps == 0u64 || material.raw.shader.locs == 0u64 { return }
+        raylib.sys.Raw.draw_mesh(mesh.raw.clone(), material.raw, transform)
+    }
+    fn draw_mesh_instanced(mesh: Mesh, material: Material, transforms: [raylib.sys.Matrix]) {
+        if transforms.len() == 0u64 || transforms.len() > 2147483647u64 || (mesh.raw.vao_id == 0u32 && mesh.raw.vbo_id == 0u64) || material.raw.maps == 0u64 || material.raw.shader.locs == 0u64 { return }
+        raylib.sys.Raw.draw_mesh_instanced(mesh.raw.clone(), material.raw, transforms, transforms.len().to_i32())
+    }
+    fn get_mesh_bounding_box(mesh: Mesh) -> raylib.sys.BoundingBox {
+        if mesh.raw.vertex_count <= 0 || mesh.raw.vertices == 0u64 {
+            return raylib.sys.BoundingBox { min: raylib.math.vec3_zero(), max: raylib.math.vec3_zero() }
+        }
+        raylib.sys.Raw.get_mesh_bounding_box(mesh.raw.clone())
+    }
+    fn gen_mesh_tangents(mut mesh: Mesh) {
+        if mesh.raw.vertex_count <= 0 || mesh.raw.triangle_count <= 0 { return }
+        raylib.sys.Raw.gen_mesh_tangents(mut mesh.raw)
+    }
+    fn export_mesh(mesh: Mesh, file_name: str) -> bool {
+        if mesh.raw.vertex_count <= 0 || mesh.raw.triangle_count < 0 || mesh.raw.vertices == 0u64 || mesh.raw.texcoords == 0u64 || mesh.raw.normals == 0u64 {
+            return false
+        }
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_mesh(mesh.raw.clone(), cs)
+        }
+    }
+    fn export_mesh_as_code(mesh: Mesh, file_name: str) -> bool {
+        if mesh.raw.vertex_count <= 0 || (mesh.raw.indices != 0u64 && mesh.raw.triangle_count <= 0) { return false }
+        provide { std.mem.Arena } {
+            let cs = cstr_of(file_name)
+            raylib.sys.Raw.export_mesh_as_code(mesh.raw.clone(), cs)
+        }
+    }
+    fn get_ray_collision_mesh(ray: raylib.sys.Ray, mesh: Mesh, transform: raylib.sys.Matrix) -> raylib.sys.RayCollision {
+        if mesh.raw.vertices == 0u64 || mesh.raw.triangle_count <= 0 || raylib.math.vec3_length_sqr(ray.direction) == 0.0f32 {
+            return miss_ray_collision()
+        }
+        raylib.sys.Raw.get_ray_collision_mesh(ray, mesh.raw.clone(), transform)
+    }
+    fn gen_mesh_poly(sides: i32, radius: f32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || sides < 3 || sides > 1000000 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_poly(sides, radius))
+    }
+    fn gen_mesh_plane(width: f32, length: f32, res_x: i32, res_z: i32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || res_x <= 0 || res_z <= 0 { return .None }
+        let verts = (res_x.to_u64() + 1u64) * (res_z.to_u64() + 1u64)
+        if verts > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_plane(width, length, res_x, res_z))
+    }
+    fn gen_mesh_cube(width: f32, height: f32, length: f32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_cube(width, height, length))
+    }
+    fn gen_mesh_sphere(radius: f32, rings: i32, slices: i32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || rings < 3 || slices < 3 { return .None }
+        if (rings.to_u64() + 1u64) * (slices.to_u64() + 1u64) > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_sphere(radius, rings, slices))
+    }
+    fn gen_mesh_hemi_sphere(radius: f32, rings: i32, slices: i32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || rings < 3 || slices < 3 { return .None }
+        if (rings.to_u64() + 1u64) * (slices.to_u64() + 1u64) > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_hemi_sphere(radius, rings, slices))
+    }
+    fn gen_mesh_cylinder(radius: f32, height: f32, slices: i32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || slices < 3 { return .None }
+        if (slices.to_u64() + 1u64) * 11u64 > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_cylinder(radius, height, slices))
+    }
+    fn gen_mesh_cone(radius: f32, height: f32, slices: i32) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || slices < 3 { return .None }
+        if (slices.to_u64() + 1u64) * 10u64 > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_cone(radius, height, slices))
+    }
+    fn gen_mesh_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Option<Mesh> {
+        // Reject NaN radius so `par_shapes_create_torus` assert never triggers SIGABRT
+        if !raylib.sys.Raw.is_window_ready() || !(radius >= 0.0f32 || radius < 0.0f32) || rad_seg < 3 || sides < 3 { return .None }
+        if (rad_seg.to_u64() + 1u64) * (sides.to_u64() + 1u64) > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_torus(radius, size, rad_seg, sides))
+    }
+    fn gen_mesh_knot(radius: f32, size: f32, rad_seg: i32, sides: i32) -> Option<Mesh> {
+        // Reject NaN radius so `par_shapes_create_trefoil_knot` assert never triggers SIGABRT
+        if !raylib.sys.Raw.is_window_ready() || !(radius >= 0.0f32 || radius < 0.0f32) || rad_seg < 3 || sides < 3 { return .None }
+        if (rad_seg.to_u64() + 1u64) * (sides.to_u64() + 1u64) > 65535u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_knot(radius, size, rad_seg, sides))
+    }
+    fn gen_mesh_heightmap(heightmap: Image, size: raylib.sys.Vector3) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || heightmap.raw.data == 0u64 || heightmap.raw.format <= 0 || heightmap.raw.format >= raylib.sys.PIXELFORMAT_COMPRESSED_DXT1_RGB {
+            return .None
+        }
+        if heightmap.raw.width < 2 || heightmap.raw.height < 2 { return .None }
+        let quads = (heightmap.raw.width - 1).to_u64() * (heightmap.raw.height - 1).to_u64()
+        if quads > 10000000u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_heightmap(heightmap.raw, size))
+    }
+    fn gen_mesh_cubicmap(cubicmap: Image, cube_size: raylib.sys.Vector3) -> Option<Mesh> {
+        if !raylib.sys.Raw.is_window_ready() || cubicmap.raw.data == 0u64 || cubicmap.raw.format <= 0 || cubicmap.raw.format >= raylib.sys.PIXELFORMAT_COMPRESSED_DXT1_RGB {
+            return .None
+        }
+        if cubicmap.raw.width <= 0 || cubicmap.raw.height <= 0 { return .None }
+        if cubicmap.raw.width.to_u64() * cubicmap.raw.height.to_u64() > 5000000u64 { return .None }
+        validate_mesh(raylib.sys.Raw.gen_mesh_cubicmap(cubicmap.raw, cube_size))
+    }
+
+    fn load_materials(file_name: str) -> Option<MaterialList> { mdl_load_materials(file_name) }
+    fn unload_material_list(move list: MaterialList) {
+        let (ptr, count) = take_material_list(move list)
+        raylib.sys.Raw.rl_blood_unload_material_list(ptr, count)
+    }
+    fn load_material_default() -> Material {
+        make_material(raylib.sys.Raw.load_material_default())
+    }
+    fn is_material_valid(material: Material) -> bool {
+        raylib.sys.Raw.is_material_valid(material.raw)
+    }
+    fn unload_material(move material: Material) {
+        raylib.sys.Raw.unload_material(take_material(move material))
+    }
+    fn material_set_texture(mut material: Material, map: MaterialMapIndex, texture: Texture2D) -> bool {
+        raylib.sys.Raw.rl_blood_material_set_texture(mut material.raw, map.to_c(), texture.raw)
+    }
+    fn material_reset_texture(mut material: Material, map: MaterialMapIndex) -> bool {
+        mdl_material_reset_texture(mut material, map)
+    }
+    fn material_set_shader(mut material: Material, shader: Shader) -> bool {
+        raylib.sys.Raw.rl_blood_material_set_shader(mut material.raw, shader.raw)
+    }
+    fn material_reset_shader(mut material: Material) -> bool {
+        mdl_material_reset_shader(mut material)
+    }
+    fn material_set_color(mut material: Material, map: MaterialMapIndex, color: raylib.sys.Color) -> bool {
+        raylib.sys.Raw.rl_blood_material_set_color(mut material.raw, map.to_c(), color)
+    }
+    fn material_set_value(mut material: Material, map: MaterialMapIndex, value: f32) -> bool {
+        raylib.sys.Raw.rl_blood_material_set_value(mut material.raw, map.to_c(), value)
+    }
+
+    fn load_model_animations(file_name: str) -> Option<ModelAnimations> { mdl_load_animations(file_name) }
+    fn unload_model_animations(move anims: ModelAnimations) {
+        let (ptr, count) = take_model_animations(move anims)
+        raylib.sys.Raw.rl_blood_unload_model_animations(ptr, count)
+    }
+    fn is_model_animation_valid(model: Model, anims: ModelAnimations, index: i32) -> bool {
+        raylib.sys.Raw.rl_blood_is_model_animation_valid_at(model.raw, anims.ptr, index, anims.count)
+    }
+    fn update_model_animation(model: Model, anims: ModelAnimations, index: i32, frame: f32) -> bool {
+        raylib.sys.Raw.rl_blood_update_model_animation_at(model.raw, anims.ptr, index, anims.count, frame)
+    }
+    fn update_model_animation_bones(model: Model, anims: ModelAnimations, index: i32, frame: f32) -> bool {
+        raylib.sys.Raw.rl_blood_update_model_animation_bones_at(model.raw, anims.ptr, index, anims.count, frame)
+    }
+    fn update_model_animation_ex(model: Model, anims: ModelAnimations, anim_a: i32, frame_a: f32, anim_b: i32, frame_b: f32, blend: f32) -> bool {
+        raylib.sys.Raw.rl_blood_update_model_animation_ex_at(model.raw, anims.ptr, anim_a, frame_a, anim_b, frame_b, anims.count, blend)
+    }
+    fn model_anim_keyframe_count(anims: ModelAnimations, index: i32) -> Option<i32> {
+        mdl_anim_keyframe_count(anims, index)
+    }
+    fn model_anim_bone_count(anims: ModelAnimations, index: i32) -> Option<u32> {
+        mdl_anim_bone_count(anims, index)
+    }
 
     // 3D camera, projection, rays & 3D collisions
     fn update_camera(mut camera: raylib.sys.Camera3D, mode: CameraMode) {

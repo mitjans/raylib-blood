@@ -2569,4 +2569,82 @@ pub shareable extern service Raw {
     fn rl_blood_unload_font_data(ptr: u64, glyph_count: i32) = "rl_blood_unload_font_data"
     /// Call Raylib UnloadTextLines on raw u64 address (no-op if 0).
     fn rl_blood_unload_text_lines(ptr: u64, line_count: i32) = "rl_blood_unload_text_lines"
+    /// Allocate len bytes with Raylib MemAlloc and copy src into it (returns 0 on empty/overflow/OOM).
+    fn rl_blood_mem_alloc_copy(@ptr src: [u8], len: u64) -> u64 = "rl_blood_mem_alloc_copy"
+    /// Allocate len+1 bytes with Raylib MemAlloc, copy src, and NUL-terminate (for LoadFileTextCallback).
+    fn rl_blood_mem_alloc_cstr(@ptr src: [u8], len: u64) -> u64 = "rl_blood_mem_alloc_cstr"
+    /// Bounds-checked read of shader.locs[loc_index] (returns -1 if invalid/out-of-range).
+    fn rl_blood_shader_get_loc(shader: Shader, loc_index: i32) -> i32 = "rl_blood_shader_get_loc"
+    /// Bounds-checked write of shader.locs[loc_index] = value.
+    fn rl_blood_shader_set_loc(mut shader: Shader, loc_index: i32, value: i32) -> bool = "rl_blood_shader_set_loc"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_FLOAT.
+    fn rl_blood_set_shader_f32(move shader: Shader, loc_index: i32, value: f32) = "rl_blood_set_shader_f32"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC2.
+    fn rl_blood_set_shader_vec2(move shader: Shader, loc_index: i32, move value: Vector2) = "rl_blood_set_shader_vec2"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC3.
+    fn rl_blood_set_shader_vec3(move shader: Shader, loc_index: i32, move value: Vector3) = "rl_blood_set_shader_vec3"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC4.
+    fn rl_blood_set_shader_vec4(move shader: Shader, loc_index: i32, move value: Vector4) = "rl_blood_set_shader_vec4"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_INT.
+    fn rl_blood_set_shader_i32(move shader: Shader, loc_index: i32, value: i32) = "rl_blood_set_shader_i32"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_UINT.
+    fn rl_blood_set_shader_u32(move shader: Shader, loc_index: i32, value: u32) = "rl_blood_set_shader_u32"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC2.
+    fn rl_blood_set_shader_ivec2(move shader: Shader, loc_index: i32, x: i32, y: i32) = "rl_blood_set_shader_ivec2"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC3.
+    fn rl_blood_set_shader_ivec3(move shader: Shader, loc_index: i32, x: i32, y: i32, z: i32) = "rl_blood_set_shader_ivec3"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC4.
+    fn rl_blood_set_shader_ivec4(move shader: Shader, loc_index: i32, x: i32, y: i32, z: i32, w: i32) = "rl_blood_set_shader_ivec4"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC2.
+    fn rl_blood_set_shader_uivec2(move shader: Shader, loc_index: i32, x: u32, y: u32) = "rl_blood_set_shader_uivec2"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC3.
+    fn rl_blood_set_shader_uivec3(move shader: Shader, loc_index: i32, x: u32, y: u32, z: u32) = "rl_blood_set_shader_uivec3"
+    /// Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC4.
+    fn rl_blood_set_shader_uivec4(move shader: Shader, loc_index: i32, x: u32, y: u32, z: u32, w: u32) = "rl_blood_set_shader_uivec4"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_FLOAT arrays.
+    fn rl_blood_set_shader_f32_v(move shader: Shader, loc_index: i32, @ptr values: [f32], count: i32) = "rl_blood_set_shader_f32_v"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC2 arrays.
+    fn rl_blood_set_shader_vec2_v(move shader: Shader, loc_index: i32, @ptr values: [Vector2], count: i32) = "rl_blood_set_shader_vec2_v"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC3 arrays.
+    fn rl_blood_set_shader_vec3_v(move shader: Shader, loc_index: i32, @ptr values: [Vector3], count: i32) = "rl_blood_set_shader_vec3_v"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC4 arrays.
+    fn rl_blood_set_shader_vec4_v(move shader: Shader, loc_index: i32, @ptr values: [Vector4], count: i32) = "rl_blood_set_shader_vec4_v"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_INT arrays.
+    fn rl_blood_set_shader_i32_v(move shader: Shader, loc_index: i32, @ptr values: [i32], count: i32) = "rl_blood_set_shader_i32_v"
+    /// Typed SetShaderValueV wrapper for SHADER_UNIFORM_UINT arrays.
+    fn rl_blood_set_shader_u32_v(move shader: Shader, loc_index: i32, @ptr values: [u32], count: i32) = "rl_blood_set_shader_u32_v"
+    /// Set material.shader with NULL guard.
+    fn rl_blood_material_set_shader(mut material: Material, move shader: Shader) -> bool = "rl_blood_material_set_shader"
+    /// Bounds-checked SetMaterialTexture wrapper (map_type in 0..12).
+    fn rl_blood_material_set_texture(mut material: Material, map_type: i32, move texture: Texture) -> bool = "rl_blood_material_set_texture"
+    /// Bounds-checked write of material.maps[map_type].color.
+    fn rl_blood_material_set_color(mut material: Material, map_type: i32, move color: Color) -> bool = "rl_blood_material_set_color"
+    /// Bounds-checked write of material.maps[map_type].value.
+    fn rl_blood_material_set_value(mut material: Material, map_type: i32, value: f32) -> bool = "rl_blood_material_set_value"
+    /// Bounds-checked SetMaterialTexture on model.materials[material_index].
+    fn rl_blood_model_set_material_texture(mut model: Model, material_index: i32, map_type: i32, move texture: Texture) -> bool = "rl_blood_model_set_material_texture"
+    /// Bounds-checked color write on model.materials[material_index].maps[map_type].
+    fn rl_blood_model_set_material_color(mut model: Model, material_index: i32, map_type: i32, move color: Color) -> bool = "rl_blood_model_set_material_color"
+    /// Bounds-checked float value write on model.materials[material_index].maps[map_type].
+    fn rl_blood_model_set_material_value(mut model: Model, material_index: i32, map_type: i32, value: f32) -> bool = "rl_blood_model_set_material_value"
+    /// Bounds-checked shader assignment on model.materials[material_index].
+    fn rl_blood_model_set_material_shader(mut model: Model, material_index: i32, move shader: Shader) -> bool = "rl_blood_model_set_material_shader"
+    /// Bounds-checked non-owning read of model.meshes[mesh_index] into out_mesh.
+    fn rl_blood_model_get_mesh(model: Model, mesh_index: i32, mut out_mesh: Mesh) -> bool = "rl_blood_model_get_mesh"
+    /// Bounds-checked non-owning read of Material[index] from a LoadMaterials buffer.
+    fn rl_blood_material_list_get(mats_ptr: u64, index: i32, count: i32, mut out_mat: Material) -> bool = "rl_blood_material_list_get"
+    /// Call UnloadMaterial on each entry of mats_ptr[0..count] and MemFree(mats_ptr).
+    fn rl_blood_unload_material_list(mats_ptr: u64, count: i32) = "rl_blood_unload_material_list"
+    /// Bounds-checked non-owning read of ModelAnimation[index] from LoadModelAnimations buffer.
+    fn rl_blood_model_anim_get(anims_ptr: u64, index: i32, count: i32, mut out_anim: ModelAnimation) -> bool = "rl_blood_model_anim_get"
+    /// Call Raylib UnloadModelAnimations on raw u64 address (no-op if 0).
+    fn rl_blood_unload_model_animations(anims_ptr: u64, count: i32) = "rl_blood_unload_model_animations"
+    /// Bounds-checked IsModelAnimationValid for anims_ptr[anim_index] against borrowed model.
+    fn rl_blood_is_model_animation_valid_at(model: Model, anims_ptr: u64, anim_index: i32, anim_count: i32) -> bool = "rl_blood_is_model_animation_valid_at"
+    /// Bounds- and frame-checked UpdateModelAnimation (Raylib 6.2 float frame) for anims_ptr[anim_index].
+    fn rl_blood_update_model_animation_at(model: Model, anims_ptr: u64, anim_index: i32, anim_count: i32, frame: f32) -> bool = "rl_blood_update_model_animation_at"
+    /// Bounds- and frame-checked UpdateModelAnimationBones (Raylib 6.2 float frame) for anims_ptr[anim_index].
+    fn rl_blood_update_model_animation_bones_at(model: Model, anims_ptr: u64, anim_index: i32, anim_count: i32, frame: f32) -> bool = "rl_blood_update_model_animation_bones_at"
+    /// Bounds- and blend-checked UpdateModelAnimationEx (Raylib 6.2 2-anim float-frame blender).
+    fn rl_blood_update_model_animation_ex_at(model: Model, anims_ptr: u64, anim_a_index: i32, frame_a: f32, anim_b_index: i32, frame_b: f32, anim_count: i32, blend: f32) -> bool = "rl_blood_update_model_animation_ex_at"
 }

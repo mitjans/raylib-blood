@@ -3,5 +3,6 @@ Workspace {
         "raylib"
         "examples"
         "examples_3d"
+        "examples_shaders"
     ]
 }

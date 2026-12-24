@@ -1,0 +1,372 @@
+/// Interactive 3D Shaders, Procedural Models, Instancing & Audio Raylib 6.2 demo in Blood.
+/// Run via: `blood run examples_shaders.main`
+/// Demonstrates:
+///   - Zero `ffi` block in `examples_shaders/package.blood` (`Dep { allow_ffi: true }` only)
+///   - Custom inline GLSL 330 post-processing fragment shader (`load_shader_from_memory` + typed `set_shader_*`)
+///   - Custom inline GLSL 330 instancing shader (`shader_set_loc` + `draw_mesh_instanced`)
+///   - Compile-time linear ownership transfer (`gen_mesh_knot`/`sphere` -> `load_model_from_mesh(move mesh)`)
+///   - Offscreen `RenderTexture2D` rendered via `texture_mode` + `d.shader_mode(post_shader)`
+///   - Exact mesh ray picking via `get_ray_collision_model_mesh` + procedural sine-wave chime
+///   - Leak-proof LIFO `defer` teardown (detaching borrowed shader from standalone `Material` before unload)
+namespace examples_shaders
+
+priv const POST_FS: str = """
+#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
+uniform float u_time;
+uniform vec2 u_resolution;
+uniform vec4 u_tint;
+uniform int u_mode;
+out vec4 finalColor;
+
+void main() {
+    vec2 uv = fragTexCoord;
+    if (u_mode == 1) {
+        uv.x += sin(uv.y * 42.0 + u_time * 3.5) * 0.0022;
+    }
+    vec2 px = 1.0 / max(u_resolution, vec2(1.0));
+    float shift = (u_mode == 1) ? 2.5 : 1.0;
+    float r = texture(texture0, uv + vec2(px.x * shift, 0.0)).r;
+    float g = texture(texture0, uv).g;
+    float b = texture(texture0, uv - vec2(px.x * shift, 0.0)).b;
+    vec3 col = vec3(r, g, b) * u_tint.rgb;
+    float scan = 0.94 + 0.06 * sin(uv.y * u_resolution.y * 1.15 + u_time * 4.0);
+    vec2 centered = uv * 2.0 - 1.0;
+    float vig = clamp(1.0 - dot(centered, centered) * 0.24, 0.45, 1.0);
+    finalColor = vec4(col * scan * vig, 1.0) * colDiffuse * fragColor;
+}
+"""
+
+priv const INST_VS: str = """
+#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec3 vertexNormal;
+in mat4 instanceTransform;
+uniform mat4 mvp;
+out vec2 fragTexCoord;
+out vec3 fragNormal;
+out vec4 fragColor;
+
+void main() {
+    fragTexCoord = vertexTexCoord;
+    fragNormal = normalize(mat3(instanceTransform) * vertexNormal);
+    fragColor = vec4(1.0);
+    gl_Position = mvp * instanceTransform * vec4(vertexPosition, 1.0);
+}
+"""
+
+priv const INST_FS: str = """
+#version 330
+in vec2 fragTexCoord;
+in vec3 fragNormal;
+in vec4 fragColor;
+uniform vec4 colDiffuse;
+out vec4 finalColor;
+
+void main() {
+    vec3 lightDir = normalize(vec3(0.5, 0.8, 0.4));
+    float ndl = max(dot(normalize(fragNormal), lightDir), 0.28);
+    finalColor = vec4(colDiffuse.rgb * ndl, colDiffuse.a) * fragColor;
+}
+"""
+
+priv fn build_checker_texture() -> Option<raylib.Texture2D> needs { raylib.Raylib } {
+    let c1 = raylib.math.rgb(245u8, 194u8, 66u8)
+    let c2 = raylib.math.rgb(38u8, 115u8, 209u8)
+    let .Some(img) = raylib.Raylib.gen_image_checked(128, 128, 16, 16, c1, c2) else { return .None }
+    defer raylib.Raylib.unload_image(move img)
+    raylib.Raylib.load_texture_from_image(img)
+}
+
+priv fn build_chime_sound(freq_hz: f32, duration_secs: f32, volume: f32) -> Option<raylib.Sound> needs { raylib.Raylib, raylib.Audio } {
+    let wav_bytes = raylib.build_sine_wav(44100u32, freq_hz, duration_secs, volume)
+    let .Some(wave) = raylib.Raylib.load_wave_from_memory(".wav", wav_bytes.view_of()) else { return .None }
+    defer raylib.Raylib.unload_wave(move wave)
+    raylib.Audio.load_sound_from_wave(wave)
+}
+
+priv fn unload_opt_texture(move tex: Option<raylib.Texture2D>) needs { raylib.Raylib } {
+    if move tex is .Some(t) { raylib.Raylib.unload_texture(move t) }
+}
+
+priv fn unload_opt_sound(move snd: Option<raylib.Sound>) needs { raylib.Audio } {
+    if move snd is .Some(s) { raylib.Audio.unload_sound(move s) }
+}
+
+priv fn unload_opt_shader(move sh: Option<raylib.Shader>) needs { raylib.Raylib } {
+    if move sh is .Some(s) { raylib.Raylib.unload_shader(move s) }
+}
+
+priv fn unload_opt_model(move mdl: Option<raylib.Model>) needs { raylib.Raylib } {
+    if move mdl is .Some(m) { raylib.Raylib.unload_model(move m) }
+}
+
+priv fn unload_opt_mesh(move m: Option<raylib.Mesh>) needs { raylib.Raylib } {
+    if move m is .Some(mesh) { raylib.Raylib.unload_mesh(move mesh) }
+}
+
+priv fn unload_opt_rt(move rt: Option<raylib.RenderTexture2D>) needs { raylib.Raylib } {
+    if move rt is .Some(target) { raylib.Raylib.unload_render_texture(move target) }
+}
+
+priv fn build_knot_model() -> Option<raylib.Model> needs { raylib.Raylib } {
+    let .Some(mesh) = raylib.Raylib.gen_mesh_knot(1.2f32, 1.5f32, 18, 128) else { return .None }
+    raylib.Raylib.load_model_from_mesh(move mesh)
+}
+
+priv fn build_sphere_model() -> Option<raylib.Model> needs { raylib.Raylib } {
+    let .Some(mesh) = raylib.Raylib.gen_mesh_sphere(0.75f32, 20, 24) else { return .None }
+    raylib.Raylib.load_model_from_mesh(move mesh)
+}
+
+priv fn tint_preset(preset: i32) -> raylib.sys.Vector4 {
+    match preset {
+        1 => raylib.math.vec4(0.88f32, 1.05f32, 1.15f32, 1.0f32)
+        2 => raylib.math.vec4(1.12f32, 0.96f32, 0.84f32, 1.0f32)
+        _ => raylib.math.vec4(1.0f32, 1.0f32, 1.0f32, 1.0f32)
+    }
+}
+
+priv fn run_shader_demo() needs { raylib.Raylib, raylib.Window, raylib.Audio } {
+    // 1. Procedural checker texture (shared by Models; UnloadModel never frees textures)
+    let checker_tex = build_checker_texture()
+    defer unload_opt_texture(move checker_tex)
+
+    // 2. Procedural meshes -> linear ownership transfer into Models
+    let knot_model: Option<raylib.Model> = match build_knot_model() {
+        .Some(km) => {
+            if checker_tex is .Some(tex) {
+                let _ = raylib.Raylib.model_set_material_texture(mut km, 0, .Albedo, tex)
+            }
+            .Some(move km)
+        }
+        .None => .None
+    }
+    defer unload_opt_model(move knot_model)
+
+    let sphere_model: Option<raylib.Model> = match build_sphere_model() {
+        .Some(sm) => {
+            if checker_tex is .Some(tex) {
+                let _ = raylib.Raylib.model_set_material_texture(mut sm, 0, .Albedo, tex)
+            }
+            .Some(move sm)
+        }
+        .None => .None
+    }
+    defer unload_opt_model(move sphere_model)
+
+    // 3. Instanced orbiting cubes mesh + standalone Material + custom instancing Shader
+    let inst_mesh = raylib.Raylib.gen_mesh_cube(0.38f32, 0.38f32, 0.38f32)
+    defer unload_opt_mesh(move inst_mesh)
+
+    let inst_mat = raylib.Raylib.load_material_default()
+    defer raylib.Raylib.unload_material(move inst_mat)
+    let _ = raylib.Raylib.material_set_color(mut inst_mat, .Albedo, raylib.SKYBLUE)
+
+    let inst_shader: Option<raylib.Shader> = match raylib.Raylib.load_shader_from_memory(.Some(INST_VS), .Some(INST_FS)) {
+        .Some(ishd) => {
+            let mvp_loc = raylib.Raylib.get_shader_location(ishd, "mvp")
+            let inst_loc = raylib.Raylib.get_shader_location_attrib(ishd, "instanceTransform")
+            let _ = raylib.Raylib.shader_set_loc(mut ishd, .MatrixMvp, mvp_loc)
+            let _ = raylib.Raylib.shader_set_loc(mut ishd, .VertexInstancetransform, inst_loc)
+            let _ = raylib.Raylib.material_set_shader(mut inst_mat, ishd)
+            .Some(move ishd)
+        }
+        .None => .None
+    }
+    defer unload_opt_shader(move inst_shader)
+    // Detach borrowed `inst_shader` from `inst_mat` BEFORE `unload_shader` and `unload_material` run!
+    defer {
+        let _ = raylib.Raylib.material_reset_shader(mut inst_mat)
+    }
+
+    // 4. Post-processing GLSL 330 shader + offscreen RenderTexture2D
+    let post_shader = raylib.Raylib.load_shader_from_memory(.None, .Some(POST_FS))
+    defer unload_opt_shader(move post_shader)
+
+    let loc_time: i32 = -1
+    let loc_res: i32 = -1
+    let loc_tint: i32 = -1
+    let loc_mode: i32 = -1
+    if post_shader is .Some(ps) {
+        loc_time = raylib.Raylib.get_shader_location(ps, "u_time")
+        loc_res = raylib.Raylib.get_shader_location(ps, "u_resolution")
+        loc_tint = raylib.Raylib.get_shader_location(ps, "u_tint")
+        loc_mode = raylib.Raylib.get_shader_location(ps, "u_mode")
+    }
+
+    let target = raylib.Raylib.load_render_texture(1024, 600)
+    defer unload_opt_rt(move target)
+
+    // 5. Procedural chime audio on knot ray pick
+    let chime_sfx = build_chime_sound(587.33f32, 0.16f32, 0.35f32)
+    defer unload_opt_sound(move chime_sfx)
+
+    let cam = raylib.sys.Camera3D {
+        position: raylib.math.vec3(6.5f32, 4.2f32, 7.2f32),
+        target: raylib.math.vec3(0.0f32, 0.7f32, 0.0f32),
+        up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.CameraProjection.Perspective.to_c(),
+    }
+
+    let post_enabled = true
+    let wave_mode: i32 = 1
+    let tint_idx: i32 = 0
+    let elapsed: f32 = 0.0f32
+    let knot_hits: u64 = 0u64
+    let last_hit_pt = raylib.math.vec3_zero()
+    let has_hit = false
+
+    let instance_count: u64 = 18u64
+    let transforms: Vec<raylib.sys.Matrix> = Vec.with_capacity(instance_count)
+    for _ in 0u64..instance_count {
+        transforms.push(raylib.math.matrix_identity())
+    }
+
+    let bg_col = raylib.math.rgb(14u8, 18u8, 28u8)
+    let hud_bg = raylib.math.rgba(10u8, 14u8, 22u8, 215u8)
+
+    while !raylib.Window.should_close() {
+        let dt = raylib.math.clamp(raylib.Window.frame_time(), 0.0f32, 0.05f32)
+        elapsed += dt
+
+        if raylib.Raylib.is_key_pressed(.Space) { post_enabled = !post_enabled }
+        if raylib.Raylib.is_key_pressed(.W) { wave_mode = if wave_mode == 1 { 0 } else { 1 } }
+        if raylib.Raylib.is_key_pressed(.T) { tint_idx = (tint_idx + 1) % 3 }
+
+        raylib.Raylib.update_camera(mut cam, .Orbital)
+        let wheel = raylib.Raylib.mouse_wheel_move()
+        if wheel != 0.0f32 {
+            raylib.camera.camera_move_to_target(mut cam, -wheel * 0.9f32)
+        }
+
+        // Update orbiting cube instance transforms via pure-Blood `raylib.math`
+        for idx in 0u64..instance_count {
+            let frac = idx.to_f32() / instance_count.to_f32()
+            let angle = frac * 2.0f32 * raylib.math.PI + elapsed * 0.65f32
+            let radius = 3.4f32 + 0.35f32 * std.f32.sin(elapsed * 2.0f32 + frac * 6.28f32)
+            let y = 0.8f32 + 0.65f32 * std.f32.sin(angle * 2.0f32)
+            let pos = raylib.math.vec3(std.f32.cos(angle) * radius, y, std.f32.sin(angle) * radius)
+            let rot = raylib.math.quat_from_euler(elapsed + frac * 3.0f32, angle, elapsed * 0.7f32)
+            let scale = raylib.math.vec3_one()
+            transforms[idx] = raylib.math.matrix_compose(pos, rot, scale)
+        }
+
+        // Spin knot model transform and test exact mesh ray picking on click
+        let knot_pos = raylib.math.vec3(0.0f32, 1.2f32, 0.0f32)
+        let knot_rot = raylib.math.matrix_rotate_y(elapsed * 0.55f32)
+        let knot_world = raylib.math.matrix_multiply(knot_rot, raylib.math.matrix_translate(knot_pos.x, knot_pos.y, knot_pos.z))
+        knot_model = match move knot_model {
+            .Some(km) => {
+                km.set_transform(knot_rot)
+                .Some(move km)
+            }
+            .None => .None
+        }
+
+        if raylib.Raylib.is_mouse_button_pressed(.Left) {
+            let pick_ray = raylib.Raylib.get_screen_to_world_ray(raylib.Raylib.mouse_position(), cam)
+            if knot_model is .Some(km) {
+                let hit = raylib.Raylib.get_ray_collision_model_mesh(pick_ray, km, 0, knot_world)
+                if hit.hit {
+                    knot_hits += 1u64
+                    last_hit_pt = hit.point
+                    has_hit = true
+                    if chime_sfx is .Some(s) {
+                        raylib.Audio.set_sound_pitch(s, 0.9f32 + (knot_hits % 5u64).to_f32() * 0.12f32)
+                        raylib.Audio.play_sound(s)
+                    }
+                }
+            }
+        }
+
+        // Update post-processing shader uniforms
+        if post_shader is .Some(ps) {
+            raylib.Raylib.set_shader_f32(ps, loc_time, elapsed)
+            raylib.Raylib.set_shader_vec2(ps, loc_res, raylib.math.vec2(1024.0f32, 600.0f32))
+            raylib.Raylib.set_shader_vec4(ps, loc_tint, tint_preset(tint_idx))
+            raylib.Raylib.set_shader_i32(ps, loc_mode, wave_mode)
+        }
+
+        // Pass 1: Render 3D scene into offscreen RenderTexture2D
+        target = match move target {
+            .Some(rt) => {
+                raylib.texture_mode(mut rt) { mut td =>
+                    td.clear(bg_col)
+                    td.mode_3d(cam) { mut d3 =>
+                        d3.grid(16, 1.0f32)
+                        if knot_model is .Some(km) {
+                            d3.model(km, knot_pos, 1.0f32, raylib.WHITE)
+                        }
+                        if sphere_model is .Some(sm) {
+                            let orb_pos = raylib.math.vec3(std.f32.cos(-elapsed) * 2.2f32, 0.85f32, std.f32.sin(-elapsed) * 2.2f32)
+                            d3.model(sm, orb_pos, 1.0f32, raylib.RAYWHITE)
+                        }
+                        if inst_mesh is .Some(im) {
+                            d3.mesh_instanced(im, inst_mat, transforms.view_of())
+                        }
+                        if has_hit {
+                            d3.sphere(last_hit_pt, 0.14f32, raylib.MAGENTA)
+                        }
+                    }
+                }
+                .Some(move rt)
+            }
+            .None => .None
+        }
+
+        // Pass 2: Composite offscreen FBO to screen through optional GLSL 330 post-processing shader
+        let sw = raylib.Window.screen_width().to_f32()
+        let sh = raylib.Window.screen_height().to_f32()
+        let src_rec = raylib.math.rect(0.0f32, 0.0f32, 1024.0f32, -600.0f32)
+        let dst_rec = raylib.math.rect(0.0f32, 0.0f32, sw, sh)
+
+        raylib.draw { mut d =>
+            d.clear(raylib.BLACK)
+            if target is .Some(rt) {
+                if post_enabled {
+                    if post_shader is .Some(ps) {
+                        d.shader_mode(ps) { mut sd =>
+                            sd.render_texture_pro(rt, src_rec, dst_rec, raylib.math.vec2_zero(), 0.0f32, raylib.WHITE)
+                        }
+                    } else {
+                        d.render_texture_pro(rt, src_rec, dst_rec, raylib.math.vec2_zero(), 0.0f32, raylib.WHITE)
+                    }
+                } else {
+                    d.render_texture_pro(rt, src_rec, dst_rec, raylib.math.vec2_zero(), 0.0f32, raylib.WHITE)
+                }
+            }
+
+            let post_label = if post_enabled { "ON" } else { "OFF" }
+            let wave_label = if wave_mode == 1 { "Wave+Chroma" } else { "Subtle" }
+            d.rectangle_rounded(raylib.math.rect(12.0f32, 12.0f32, 575.0f32, 104.0f32), 0.16f32, 8, hud_bg)
+            d.fps(24, 22)
+            d.text_cstr(c"Blood + Raylib 6.2 | GLSL 330 Shaders, Models & Instancing", 118, 22, 17, raylib.SKYBLUE)
+            d.text("Post FX: $post_label ($wave_label)  |  Knot Picks: $knot_hits", 24, 48, 15, raylib.GOLD)
+            d.text_cstr(c"Space: Toggle Post Shader | W: Wave Mode | T: Tint | LMB: Pick Knot | Wheel: Zoom", 24, 76, 13, raylib.LIGHTGRAY)
+        }
+    }
+}
+
+/// Interactive Shaders + Procedural Models + Instancing demo (`blood run examples_shaders.main`).
+pub fn main() {
+    let flags = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
+        .with(raylib.ConfigFlag.WindowResizable)
+        .with(raylib.ConfigFlag.Msaa4xHint)
+    let cfg = raylib.WindowConfig {
+        width: 1024,
+        height: 600,
+        title: "Blood Raylib 6.2 — GLSL 330 Shaders, Models & Instancing",
+        target_fps: 60,
+        flags,
+        log_level: .Some(.Warning),
+    }
+    provide { raylib.Live, raylib.Window.Live(cfg), raylib.Audio.Live } {
+        run_shader_demo()
+    }
+}

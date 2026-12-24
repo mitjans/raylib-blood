@@ -1,0 +1,48 @@
+/// Internal Decision D4 safe GPU Shader loading, validation, and location helpers (zero `std.Unsafe`).
+namespace raylib
+
+/// Validate a freshly loaded C `Shader`, unloading any allocated `locs` buffer and returning `.None` if invalid.
+priv fn validate_shader(raw: raylib.sys.Shader) -> Option<Shader> needs { raylib.sys.Raw } {
+    if raylib.sys.Raw.is_shader_valid(raw) {
+        .Some(make_shader(raw))
+    } else {
+        raylib.sys.Raw.unload_shader(raw)
+        .None
+    }
+}
+
+priv fn sh_load_shader(vs_file: Option<str>, fs_file: Option<str>) -> Option<Shader> needs { raylib.sys.Raw } {
+    if !raylib.sys.Raw.is_window_ready() {
+        return .None
+    }
+    let raw = provide { std.mem.Arena } {
+        let vs_cs: Option<std.ffi.CStr> = match vs_file {
+            .Some(s) => .Some(cstr_of(s))
+            .None => .None
+        }
+        let fs_cs: Option<std.ffi.CStr> = match fs_file {
+            .Some(s) => .Some(cstr_of(s))
+            .None => .None
+        }
+        raylib.sys.Raw.load_shader(vs_cs, fs_cs)
+    }
+    validate_shader(raw)
+}
+
+priv fn sh_load_shader_from_memory(vs_code: Option<str>, fs_code: Option<str>) -> Option<Shader> needs { raylib.sys.Raw } {
+    if !raylib.sys.Raw.is_window_ready() {
+        return .None
+    }
+    let raw = provide { std.mem.Arena } {
+        let vs_cs: Option<std.ffi.CStr> = match vs_code {
+            .Some(s) => .Some(cstr_of(s))
+            .None => .None
+        }
+        let fs_cs: Option<std.ffi.CStr> = match fs_code {
+            .Some(s) => .Some(cstr_of(s))
+            .None => .None
+        }
+        raylib.sys.Raw.load_shader_from_memory(vs_cs, fs_cs)
+    }
+    validate_shader(raw)
+}

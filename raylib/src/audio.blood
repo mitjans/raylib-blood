@@ -165,6 +165,17 @@ pub service Audio {
     fn set_audio_stream_pitch(stream: AudioStream, pitch: f32)
     fn set_audio_stream_pan(stream: AudioStream, pan: f32)
     fn set_audio_stream_buffer_size_default(size: i32)
+
+    // Audio callbacks & DSP processors (66 / 66 Audio = 100%).
+    // Register top-level `@c_fn("sym")` functions via `@c_symbol("sym")` -> `std.ffi.CFn<...>`.
+    // External packages registering callbacks must list them in `allow_callbacks`.
+    // REAL-TIME AUDIO THREAD WARNING: callbacks execute on the OS audio mixing thread;
+    // keep bodies lock-free, allocation-free, and non-blocking (never call UI/window ops).
+    fn set_audio_stream_callback(stream: AudioStream, callback: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>)
+    fn attach_audio_stream_processor(stream: AudioStream, processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>)
+    fn detach_audio_stream_processor(stream: AudioStream, processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>)
+    fn attach_audio_mixed_processor(processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>)
+    fn detach_audio_mixed_processor(processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>)
 }
 
 /// Stateful audio layer: initializes the Raylib audio device on entry and calls `CloseAudioDevice()` on exit.
@@ -275,4 +286,28 @@ pub layer Audio.Live: Audio needs { raylib.sys.Raw } {
     fn set_audio_stream_pitch(stream: AudioStream, pitch: f32) { raylib.sys.Raw.set_audio_stream_pitch(stream.raw, pitch) }
     fn set_audio_stream_pan(stream: AudioStream, pan: f32) { raylib.sys.Raw.set_audio_stream_pan(stream.raw, pan) }
     fn set_audio_stream_buffer_size_default(size: i32) { raylib.sys.Raw.set_audio_stream_buffer_size_default(size) }
+
+    fn set_audio_stream_callback(stream: AudioStream, callback: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>>) {
+        let cb: Option<std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>> = match callback {
+            .Some(f) => if !f.is_null() { .Some(f) } else { .None }
+            .None => .None
+        }
+        raylib.sys.Raw.set_audio_stream_callback(stream.raw, cb)
+    }
+    fn attach_audio_stream_processor(stream: AudioStream, processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>) {
+        if processor.is_null() { return }
+        raylib.sys.Raw.attach_audio_stream_processor(stream.raw, .Some(processor))
+    }
+    fn detach_audio_stream_processor(stream: AudioStream, processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>) {
+        if processor.is_null() { return }
+        raylib.sys.Raw.detach_audio_stream_processor(stream.raw, .Some(processor))
+    }
+    fn attach_audio_mixed_processor(processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>) {
+        if processor.is_null() { return }
+        raylib.sys.Raw.attach_audio_mixed_processor(.Some(processor))
+    }
+    fn detach_audio_mixed_processor(processor: std.ffi.CFn<fn(std.ffi.MutPtr<()>, u32)>) {
+        if processor.is_null() { return }
+        raylib.sys.Raw.detach_audio_mixed_processor(.Some(processor))
+    }
 }

@@ -836,3 +836,334 @@ test "Phase 3B mode_3d, Draw3D, camera, and billboard APIs compile and lower cle
         assert !should_run
     }
 }
+
+@c_fn("rl_blood_test_trace_log_cb")
+pub fn test_trace_log_cb(level: i32, msg: std.ffi.CStr) needs { raylib.sys.Raw } {
+    if level == raylib.sys.LOG_WARNING && msg.len() == 20u64 {
+        raylib.sys.Raw.set_random_seed(987654u32)
+    }
+}
+
+priv extern service TestCallbackSyms {
+    @c_symbol("rl_blood_test_trace_log_cb")
+    fn trace_log_cb() -> std.ffi.CFn<fn(i32, std.ffi.CStr)>
+}
+
+test "Phase 4B callbacks, mem_alloc helpers, Material default, and headless Shader/Model/Mesh guards" {
+    provide { Live, TestCallbackSyms } {
+        Raylib.set_trace_log_level(.Warning)
+
+        // Capture expected PRNG output for sentinel seed 987654 vs baseline seed 1
+        Raylib.set_random_seed(987654u32)
+        let sentinel_rng = Raylib.random_value(0, 1000000)
+        Raylib.set_random_seed(1u32)
+        let baseline_rng = Raylib.random_value(0, 1000000)
+        assert sentinel_rng != baseline_rng
+
+        // Live TraceLog callback round-trip (va_list -> vsnprintf trampoline -> Blood @c_fn)
+        let cb = TestCallbackSyms.trace_log_cb()
+        assert !cb.is_null()
+        Raylib.set_trace_log_callback(cb)
+        defer Raylib.clear_trace_log_callback()
+        Raylib.set_random_seed(1u32)
+        Raylib.trace_log(.Warning, "phase4-callback-live")
+        // Callback must have fired with level==LOG_WARNING and len==20 and reseeded RNG to 987654
+        assert Raylib.random_value(0, 1000000) == sentinel_rng
+
+        // Clear callback and verify it no longer fires
+        Raylib.clear_trace_log_callback()
+        Raylib.set_random_seed(1u32)
+        Raylib.trace_log(.Warning, "phase4-callback-live")
+        assert Raylib.random_value(0, 1000000) == baseline_rng
+
+        // File callback clear paths
+        Raylib.set_load_file_data_callback(.None)
+        Raylib.set_save_file_data_callback(.None)
+        Raylib.set_load_file_text_callback(.None)
+        Raylib.set_save_file_text_callback(.None)
+
+        // MemAlloc helpers for LoadFileDataCallback / LoadFileTextCallback
+        let empty_u8: Vec<u8> = []
+        assert Raylib.mem_alloc_copy(empty_u8.view_of()) == 0u64
+        let src_bytes: [u8; 4] = [10u8, 20u8, 30u8, 40u8]
+        let copy_addr = Raylib.mem_alloc_copy(src_bytes)
+        assert copy_addr != 0u64
+        defer raylib.sys.Raw.rl_blood_free_raylib_mem(copy_addr)
+        let roundtrip = copy_from_c_addr(copy_addr, 4u64)
+        assert roundtrip.len() == 4u64 && roundtrip.byte(0u64) == 10u8 && roundtrip.byte(3u64) == 40u8
+
+        let cstr_addr = Raylib.mem_alloc_cstr("blood\0ignored")
+        assert cstr_addr != 0u64
+        defer raylib.sys.Raw.rl_blood_free_raylib_mem(cstr_addr)
+        assert raylib.sys.Raw.rl_blood_cstr_len(cstr_addr) == 5u64
+        let cstr_bytes = copy_from_c_addr(cstr_addr, 5u64)
+        assert cstr_bytes.to_str()? == "blood"
+
+        let empty_cstr_addr = Raylib.mem_alloc_cstr("")
+        assert empty_cstr_addr != 0u64
+        defer raylib.sys.Raw.rl_blood_free_raylib_mem(empty_cstr_addr)
+        assert raylib.sys.Raw.rl_blood_cstr_len(empty_cstr_addr) == 0u64
+
+        // Standalone Material default lifecycle (headless-safe)
+        let mat = Raylib.load_material_default()
+        defer Raylib.unload_material(move mat)
+        assert Raylib.material_set_color(mut mat, .Albedo, GOLD)
+        assert Raylib.material_set_value(mut mat, .Roughness, 0.5f32)
+        assert Raylib.material_reset_texture(mut mat, .Albedo)
+        assert Raylib.material_reset_shader(mut mat)
+        let _ = mat.shader_id()
+        let _ = Raylib.is_material_valid(mat)
+
+        // Headless GPU-dependent loaders & mesh generators safely return .None without GL context
+        match Raylib.load_shader(.None, .None) {
+            .None => {}
+            .Some(s) => { Raylib.unload_shader(move s); assert false }
+        }
+        match Raylib.load_shader_from_memory(.None, .None) {
+            .None => {}
+            .Some(s) => { Raylib.unload_shader(move s); assert false }
+        }
+        match Raylib.load_model("nonexistent.obj") {
+            .None => {}
+            .Some(m) => { Raylib.unload_model(move m); assert false }
+        }
+        match Raylib.load_materials("nonexistent.mtl") {
+            .None => {}
+            .Some(ml) => { Raylib.unload_material_list(move ml); assert false }
+        }
+        match Raylib.load_model_animations("nonexistent.glb") {
+            .None => {}
+            .Some(ma) => { Raylib.unload_model_animations(move ma); assert false }
+        }
+
+        // GenMesh* invalid-argument and headless guards
+        match Raylib.gen_mesh_poly(2, 1.0f32) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_plane(1.0f32, 1.0f32, 0, 1) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cube(1.0f32, 1.0f32, 1.0f32) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_sphere(1.0f32, 2, 8) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_hemi_sphere(1.0f32, 8, 2) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cylinder(1.0f32, 1.0f32, 2) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cone(1.0f32, 1.0f32, 2) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_torus(0.5f32, 1.0f32, 2, 8) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_knot(1.0f32, 1.0f32, 8, 2) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        // par_shapes uint16_t upper-bound & NaN-radius SIGABRT guards
+        let nan_f32 = 0.0f32 / 0.0f32
+        match Raylib.gen_mesh_sphere(1.0f32, 256, 256) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_hemi_sphere(1.0f32, 256, 256) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cylinder(1.0f32, 1.0f32, 6000) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cone(1.0f32, 1.0f32, 7000) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_torus(nan_f32, 1.0f32, 16, 16) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_torus(0.5f32, 1.0f32, 300, 300) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_knot(nan_f32, 1.0f32, 16, 16) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_knot(1.0f32, 1.0f32, 300, 300) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        let .Some(img1) = Raylib.gen_image_color(1, 1, WHITE) else { assert false; return }
+        defer Raylib.unload_image(move img1)
+        match Raylib.gen_mesh_heightmap(img1, raylib.math.vec3_one()) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+        match Raylib.gen_mesh_cubicmap(img1, raylib.math.vec3_one()) {
+            .None => {}
+            .Some(m) => { Raylib.unload_mesh(move m); assert false }
+        }
+    }
+}
+
+test "Phase 4B Shaders, Models, Meshes, Materials, Animations & Audio Callbacks lower cleanly" {
+    provide { Live } {
+        let should_run = false
+        if should_run {
+            let cfg = WindowConfig { width: 320, height: 240, title: "Smoke4B" }
+            provide { Window.Live(cfg), Audio.Live } {
+                let cam = raylib.sys.Camera3D {
+                    position: raylib.math.vec3(4.0f32, 4.0f32, 4.0f32),
+                    target: raylib.math.vec3_zero(),
+                    up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                    fovy: 45.0f32,
+                    projection: CameraProjection.Perspective.to_c(),
+                }
+                let f32s: [f32; 2] = [1.0f32, 2.0f32]
+                let v2s: [raylib.sys.Vector2; 1] = [raylib.math.vec2_one()]
+                let v3s: [raylib.sys.Vector3; 1] = [raylib.math.vec3_one()]
+                let v4s: [raylib.sys.Vector4; 1] = [raylib.math.vec4_one()]
+                let i32s: [i32; 2] = [1, 2]
+                let u32s: [u32; 2] = [1u32, 2u32]
+                let mats: [raylib.sys.Matrix; 1] = [raylib.math.matrix_identity()]
+                let raw_buf: [u8; 4] = [0u8; 4]
+                let ray = raylib.sys.Ray {
+                    position: raylib.math.vec3(0.0f32, 0.0f32, 5.0f32),
+                    direction: raylib.math.vec3(0.0f32, 0.0f32, -1.0f32),
+                }
+
+                if Raylib.load_shader_from_memory(.None, .None) is .Some(sh) {
+                    defer Raylib.unload_shader(move sh)
+                    let _ = sh.id()
+                    let _ = Raylib.is_shader_valid(sh)
+                    let loc = Raylib.get_shader_location(sh, "u_val")
+                    let _ = Raylib.get_shader_location_attrib(sh, "vertexPosition")
+                    let _ = Raylib.shader_get_loc(sh, .MatrixMvp)
+                    let _ = Raylib.shader_set_loc(mut sh, .MatrixMvp, loc)
+                    Raylib.set_shader_f32(sh, loc, 1.0f32)
+                    Raylib.set_shader_vec2(sh, loc, v2s[0])
+                    Raylib.set_shader_vec3(sh, loc, v3s[0])
+                    Raylib.set_shader_vec4(sh, loc, v4s[0])
+                    Raylib.set_shader_i32(sh, loc, 1)
+                    Raylib.set_shader_u32(sh, loc, 1u32)
+                    Raylib.set_shader_ivec2(sh, loc, 1, 2)
+                    Raylib.set_shader_ivec3(sh, loc, 1, 2, 3)
+                    Raylib.set_shader_ivec4(sh, loc, 1, 2, 3, 4)
+                    Raylib.set_shader_uivec2(sh, loc, 1u32, 2u32)
+                    Raylib.set_shader_uivec3(sh, loc, 1u32, 2u32, 3u32)
+                    Raylib.set_shader_uivec4(sh, loc, 1u32, 2u32, 3u32, 4u32)
+                    Raylib.set_shader_f32_v(sh, loc, f32s)
+                    Raylib.set_shader_vec2_v(sh, loc, v2s)
+                    Raylib.set_shader_vec3_v(sh, loc, v3s)
+                    Raylib.set_shader_vec4_v(sh, loc, v4s)
+                    Raylib.set_shader_i32_v(sh, loc, i32s)
+                    Raylib.set_shader_u32_v(sh, loc, u32s)
+                    Raylib.set_shader_matrix(sh, loc, mats[0])
+                    if Raylib.gen_image_color(4, 4, WHITE) is .Some(img) {
+                        defer Raylib.unload_image(move img)
+                        if Raylib.load_texture_from_image(img) is .Some(tex) {
+                            defer Raylib.unload_texture(move tex)
+                            Raylib.set_shader_texture(sh, loc, tex)
+                            let mat = Raylib.load_material_default()
+                            defer Raylib.unload_material(move mat)
+                            let _ = Raylib.material_set_texture(mut mat, .Albedo, tex)
+                            let _ = Raylib.material_set_shader(mut mat, sh)
+                            let _ = Raylib.material_reset_texture(mut mat, .Albedo)
+                            let _ = Raylib.material_reset_shader(mut mat)
+
+                            if Raylib.gen_mesh_cube(1.0f32, 1.0f32, 1.0f32) is .Some(mesh) {
+                                defer Raylib.unload_mesh(move mesh)
+                                let _ = mesh.vertex_count()
+                                let _ = mesh.triangle_count()
+                                let _ = mesh.bone_count()
+                                let _ = mesh.vao_id()
+                                Raylib.upload_mesh(mut mesh, false)
+                                Raylib.update_mesh_buffer(mesh, 0, raw_buf, 0)
+                                Raylib.gen_mesh_tangents(mut mesh)
+                                let _ = Raylib.get_mesh_bounding_box(mesh)
+                                let _ = Raylib.export_mesh(mesh, "tmp.obj")
+                                let _ = Raylib.export_mesh_as_code(mesh, "tmp.h")
+                                let _ = Raylib.get_ray_collision_mesh(ray, mesh, mats[0])
+                                draw { mut d =>
+                                    d.shader_mode(sh) { mut sd =>
+                                        sd.fps(4, 4)
+                                    }
+                                    d.mode_3d(cam) { mut d3 =>
+                                        d3.shader_mode(sh) { mut sd3 =>
+                                            sd3.mesh(mesh, mat, mats[0])
+                                            sd3.mesh_instanced(mesh, mat, mats)
+                                        }
+                                    }
+                                }
+                            }
+                            if Raylib.gen_mesh_sphere(1.0f32, 8, 8) is .Some(sph_mesh) {
+                                if Raylib.load_model_from_mesh(move sph_mesh) is .Some(mdl) {
+                                    defer Raylib.unload_model(move mdl)
+                                    let _ = mdl.mesh_count()
+                                    let _ = mdl.material_count()
+                                    let _ = mdl.bone_count()
+                                    let t = mdl.transform()
+                                    mdl.set_transform(t)
+                                    let _ = Raylib.is_model_valid(mdl)
+                                    let _ = Raylib.get_model_bounding_box(mdl)
+                                    let _ = Raylib.model_set_material_texture(mut mdl, 0, .Albedo, tex)
+                                    let _ = Raylib.model_set_material_color(mut mdl, 0, .Albedo, WHITE)
+                                    let _ = Raylib.model_set_material_value(mut mdl, 0, .Roughness, 0.5f32)
+                                    let _ = Raylib.model_set_material_shader(mut mdl, 0, sh)
+                                    let _ = Raylib.set_model_mesh_material(mut mdl, 0, 0)
+                                    let _ = Raylib.get_ray_collision_model_mesh(ray, mdl, 0, mats[0])
+                                    draw { mut d =>
+                                        d.mode_3d(cam) { mut d3 =>
+                                            d3.model(mdl, v3s[0], 1.0f32, WHITE)
+                                            d3.model_ex(mdl, v3s[0], v3s[0], 0.0f32, v3s[0], WHITE)
+                                            d3.model_wires(mdl, v3s[0], 1.0f32, WHITE)
+                                            d3.model_wires_ex(mdl, v3s[0], v3s[0], 0.0f32, v3s[0], WHITE)
+                                        }
+                                    }
+                                    if Raylib.load_model_animations("dummy.glb") is .Some(anims) {
+                                        defer Raylib.unload_model_animations(move anims)
+                                        let _ = anims.len()
+                                        let _ = Raylib.is_model_animation_valid(mdl, anims, 0)
+                                        let _ = Raylib.update_model_animation(mdl, anims, 0, 0.0f32)
+                                        let _ = Raylib.update_model_animation_bones(mdl, anims, 0, 0.0f32)
+                                        let _ = Raylib.update_model_animation_ex(mdl, anims, 0, 0.0f32, 0, 0.0f32, 0.5f32)
+                                        let _ = Raylib.model_anim_keyframe_count(anims, 0)
+                                        let _ = Raylib.model_anim_bone_count(anims, 0)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if Raylib.load_materials("dummy.mtl") is .Some(ml) {
+                    let _ = ml.len()
+                    Raylib.unload_material_list(move ml)
+                }
+                if Audio.load_audio_stream(44100u32, 16u32, 1u32) is .Some(stream) {
+                    defer Audio.unload_audio_stream(move stream)
+                    let null_audio_cb = std.ffi.CFn.null<fn(std.ffi.MutPtr<()>, u32)>()
+                    Audio.set_audio_stream_callback(stream, .None)
+                    Audio.attach_audio_stream_processor(stream, null_audio_cb)
+                    Audio.detach_audio_stream_processor(stream, null_audio_cb)
+                    Audio.attach_audio_mixed_processor(null_audio_cb)
+                    Audio.detach_audio_mixed_processor(null_audio_cb)
+                }
+            }
+        }
+        assert !should_run
+    }
+}

@@ -267,6 +267,279 @@ SHIM_FUNCTIONS: List[Tuple[str, str, List[Tuple[str, str]], Optional[str], str]]
         None,
         "Call Raylib UnloadTextLines on raw u64 address (no-op if 0).",
     ),
+    (
+        "rl_blood_mem_alloc_copy",
+        "rl_blood_mem_alloc_copy",
+        [("@ptr src: [u8]", "dummy_u8_arr"), ("len: u64", "0u64")],
+        "u64",
+        "Allocate len bytes with Raylib MemAlloc and copy src into it (returns 0 on empty/overflow/OOM).",
+    ),
+    (
+        "rl_blood_mem_alloc_cstr",
+        "rl_blood_mem_alloc_cstr",
+        [("@ptr src: [u8]", "dummy_u8_arr"), ("len: u64", "0u64")],
+        "u64",
+        "Allocate len+1 bytes with Raylib MemAlloc, copy src, and NUL-terminate (for LoadFileTextCallback).",
+    ),
+    (
+        "rl_blood_shader_get_loc",
+        "rl_blood_shader_get_loc",
+        [("shader: Shader", "dummy_shader"), ("loc_index: i32", "0i32")],
+        "i32",
+        "Bounds-checked read of shader.locs[loc_index] (returns -1 if invalid/out-of-range).",
+    ),
+    (
+        "rl_blood_shader_set_loc",
+        "rl_blood_shader_set_loc",
+        [("mut shader: Shader", "mut dummy_shader"), ("loc_index: i32", "0i32"), ("value: i32", "0i32")],
+        "bool",
+        "Bounds-checked write of shader.locs[loc_index] = value.",
+    ),
+    (
+        "rl_blood_set_shader_f32",
+        "rl_blood_set_shader_f32",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("value: f32", "0.0f32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_FLOAT.",
+    ),
+    (
+        "rl_blood_set_shader_vec2",
+        "rl_blood_set_shader_vec2",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("move value: Vector2", "zero_vector2()")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC2.",
+    ),
+    (
+        "rl_blood_set_shader_vec3",
+        "rl_blood_set_shader_vec3",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("move value: Vector3", "zero_vector3()")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC3.",
+    ),
+    (
+        "rl_blood_set_shader_vec4",
+        "rl_blood_set_shader_vec4",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("move value: Vector4", "zero_vector4()")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_VEC4.",
+    ),
+    (
+        "rl_blood_set_shader_i32",
+        "rl_blood_set_shader_i32",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("value: i32", "0i32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_INT.",
+    ),
+    (
+        "rl_blood_set_shader_u32",
+        "rl_blood_set_shader_u32",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("value: u32", "0u32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_UINT.",
+    ),
+    (
+        "rl_blood_set_shader_ivec2",
+        "rl_blood_set_shader_ivec2",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: i32", "0i32"), ("y: i32", "0i32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC2.",
+    ),
+    (
+        "rl_blood_set_shader_ivec3",
+        "rl_blood_set_shader_ivec3",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: i32", "0i32"), ("y: i32", "0i32"), ("z: i32", "0i32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC3.",
+    ),
+    (
+        "rl_blood_set_shader_ivec4",
+        "rl_blood_set_shader_ivec4",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: i32", "0i32"), ("y: i32", "0i32"), ("z: i32", "0i32"), ("w: i32", "0i32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_IVEC4.",
+    ),
+    (
+        "rl_blood_set_shader_uivec2",
+        "rl_blood_set_shader_uivec2",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: u32", "0u32"), ("y: u32", "0u32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC2.",
+    ),
+    (
+        "rl_blood_set_shader_uivec3",
+        "rl_blood_set_shader_uivec3",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: u32", "0u32"), ("y: u32", "0u32"), ("z: u32", "0u32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC3.",
+    ),
+    (
+        "rl_blood_set_shader_uivec4",
+        "rl_blood_set_shader_uivec4",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("x: u32", "0u32"), ("y: u32", "0u32"), ("z: u32", "0u32"), ("w: u32", "0u32")],
+        None,
+        "Typed SetShaderValue wrapper for SHADER_UNIFORM_UIVEC4.",
+    ),
+    (
+        "rl_blood_set_shader_f32_v",
+        "rl_blood_set_shader_f32_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [f32]", "dummy_f32_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_FLOAT arrays.",
+    ),
+    (
+        "rl_blood_set_shader_vec2_v",
+        "rl_blood_set_shader_vec2_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [Vector2]", "dummy_vector2_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC2 arrays.",
+    ),
+    (
+        "rl_blood_set_shader_vec3_v",
+        "rl_blood_set_shader_vec3_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [Vector3]", "dummy_vector3_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC3 arrays.",
+    ),
+    (
+        "rl_blood_set_shader_vec4_v",
+        "rl_blood_set_shader_vec4_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [Vector4]", "dummy_vector4_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_VEC4 arrays.",
+    ),
+    (
+        "rl_blood_set_shader_i32_v",
+        "rl_blood_set_shader_i32_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [i32]", "dummy_i32_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_INT arrays.",
+    ),
+    (
+        "rl_blood_set_shader_u32_v",
+        "rl_blood_set_shader_u32_v",
+        [("move shader: Shader", "zero_shader()"), ("loc_index: i32", "0i32"), ("@ptr values: [u32]", "dummy_u32_arr"), ("count: i32", "0i32")],
+        None,
+        "Typed SetShaderValueV wrapper for SHADER_UNIFORM_UINT arrays.",
+    ),
+    (
+        "rl_blood_material_set_shader",
+        "rl_blood_material_set_shader",
+        [("mut material: Material", "mut dummy_material"), ("move shader: Shader", "zero_shader()")],
+        "bool",
+        "Set material.shader with NULL guard.",
+    ),
+    (
+        "rl_blood_material_set_texture",
+        "rl_blood_material_set_texture",
+        [("mut material: Material", "mut dummy_material"), ("map_type: i32", "0i32"), ("move texture: Texture", "zero_texture()")],
+        "bool",
+        "Bounds-checked SetMaterialTexture wrapper (map_type in 0..12).",
+    ),
+    (
+        "rl_blood_material_set_color",
+        "rl_blood_material_set_color",
+        [("mut material: Material", "mut dummy_material"), ("map_type: i32", "0i32"), ("move color: Color", "zero_color()")],
+        "bool",
+        "Bounds-checked write of material.maps[map_type].color.",
+    ),
+    (
+        "rl_blood_material_set_value",
+        "rl_blood_material_set_value",
+        [("mut material: Material", "mut dummy_material"), ("map_type: i32", "0i32"), ("value: f32", "0.0f32")],
+        "bool",
+        "Bounds-checked write of material.maps[map_type].value.",
+    ),
+    (
+        "rl_blood_model_set_material_texture",
+        "rl_blood_model_set_material_texture",
+        [("mut model: Model", "mut dummy_model"), ("material_index: i32", "0i32"), ("map_type: i32", "0i32"), ("move texture: Texture", "zero_texture()")],
+        "bool",
+        "Bounds-checked SetMaterialTexture on model.materials[material_index].",
+    ),
+    (
+        "rl_blood_model_set_material_color",
+        "rl_blood_model_set_material_color",
+        [("mut model: Model", "mut dummy_model"), ("material_index: i32", "0i32"), ("map_type: i32", "0i32"), ("move color: Color", "zero_color()")],
+        "bool",
+        "Bounds-checked color write on model.materials[material_index].maps[map_type].",
+    ),
+    (
+        "rl_blood_model_set_material_value",
+        "rl_blood_model_set_material_value",
+        [("mut model: Model", "mut dummy_model"), ("material_index: i32", "0i32"), ("map_type: i32", "0i32"), ("value: f32", "0.0f32")],
+        "bool",
+        "Bounds-checked float value write on model.materials[material_index].maps[map_type].",
+    ),
+    (
+        "rl_blood_model_set_material_shader",
+        "rl_blood_model_set_material_shader",
+        [("mut model: Model", "mut dummy_model"), ("material_index: i32", "0i32"), ("move shader: Shader", "zero_shader()")],
+        "bool",
+        "Bounds-checked shader assignment on model.materials[material_index].",
+    ),
+    (
+        "rl_blood_model_get_mesh",
+        "rl_blood_model_get_mesh",
+        [("model: Model", "dummy_model"), ("mesh_index: i32", "0i32"), ("mut out_mesh: Mesh", "mut dummy_mesh")],
+        "bool",
+        "Bounds-checked non-owning read of model.meshes[mesh_index] into out_mesh.",
+    ),
+    (
+        "rl_blood_material_list_get",
+        "rl_blood_material_list_get",
+        [("mats_ptr: u64", "0u64"), ("index: i32", "0i32"), ("count: i32", "0i32"), ("mut out_mat: Material", "mut dummy_material")],
+        "bool",
+        "Bounds-checked non-owning read of Material[index] from a LoadMaterials buffer.",
+    ),
+    (
+        "rl_blood_unload_material_list",
+        "rl_blood_unload_material_list",
+        [("mats_ptr: u64", "0u64"), ("count: i32", "0i32")],
+        None,
+        "Call UnloadMaterial on each entry of mats_ptr[0..count] and MemFree(mats_ptr).",
+    ),
+    (
+        "rl_blood_model_anim_get",
+        "rl_blood_model_anim_get",
+        [("anims_ptr: u64", "0u64"), ("index: i32", "0i32"), ("count: i32", "0i32"), ("mut out_anim: ModelAnimation", "mut dummy_model_animation")],
+        "bool",
+        "Bounds-checked non-owning read of ModelAnimation[index] from LoadModelAnimations buffer.",
+    ),
+    (
+        "rl_blood_unload_model_animations",
+        "rl_blood_unload_model_animations",
+        [("anims_ptr: u64", "0u64"), ("count: i32", "0i32")],
+        None,
+        "Call Raylib UnloadModelAnimations on raw u64 address (no-op if 0).",
+    ),
+    (
+        "rl_blood_is_model_animation_valid_at",
+        "rl_blood_is_model_animation_valid_at",
+        [("model: Model", "dummy_model"), ("anims_ptr: u64", "0u64"), ("anim_index: i32", "0i32"), ("anim_count: i32", "0i32")],
+        "bool",
+        "Bounds-checked IsModelAnimationValid for anims_ptr[anim_index] against borrowed model.",
+    ),
+    (
+        "rl_blood_update_model_animation_at",
+        "rl_blood_update_model_animation_at",
+        [("model: Model", "dummy_model"), ("anims_ptr: u64", "0u64"), ("anim_index: i32", "0i32"), ("anim_count: i32", "0i32"), ("frame: f32", "0.0f32")],
+        "bool",
+        "Bounds- and frame-checked UpdateModelAnimation (Raylib 6.2 float frame) for anims_ptr[anim_index].",
+    ),
+    (
+        "rl_blood_update_model_animation_bones_at",
+        "rl_blood_update_model_animation_bones_at",
+        [("model: Model", "dummy_model"), ("anims_ptr: u64", "0u64"), ("anim_index: i32", "0i32"), ("anim_count: i32", "0i32"), ("frame: f32", "0.0f32")],
+        "bool",
+        "Bounds- and frame-checked UpdateModelAnimationBones (Raylib 6.2 float frame) for anims_ptr[anim_index].",
+    ),
+    (
+        "rl_blood_update_model_animation_ex_at",
+        "rl_blood_update_model_animation_ex_at",
+        [("model: Model", "dummy_model"), ("anims_ptr: u64", "0u64"), ("anim_a_index: i32", "0i32"), ("frame_a: f32", "0.0f32"), ("anim_b_index: i32", "0i32"), ("frame_b: f32", "0.0f32"), ("anim_count: i32", "0i32"), ("blend: f32", "0.0f32")],
+        "bool",
+        "Bounds- and blend-checked UpdateModelAnimationEx (Raylib 6.2 2-anim float-frame blender).",
+    ),
 ]
 
 
@@ -1004,6 +1277,28 @@ def generate_layout_and_smoke_tests(
     w('        Raw.trace_log(LOG_INFO, c"raylib.sys smoke test")')
     w("        Raw.rl_blood_set_trace_log_cb(.None)")
     w("        assert TestCbSyms.get_log_hits() >= 1")
+    w("")
+    w("        // Phase 4A shim helpers: MemAlloc copy/cstr + null/bounds guards")
+    w("        let payload: [u8; 4] = [65u8, 66u8, 67u8, 68u8]")
+    w("        let cp_addr = Raw.rl_blood_mem_alloc_copy(payload, 4u64)")
+    w("        assert cp_addr != 0u64")
+    w("        let cp_back: [u8; 4] = [0u8; 4]")
+    w("        Raw.rl_blood_copy_from_addr(cp_addr, mut cp_back, 4u64)")
+    w("        assert cp_back[0] == 65u8 && cp_back[3] == 68u8")
+    w("        Raw.rl_blood_free_raylib_mem(cp_addr)")
+    w("        let cs_addr = Raw.rl_blood_mem_alloc_cstr(payload, 4u64)")
+    w("        assert cs_addr != 0u64 && Raw.rl_blood_cstr_len(cs_addr) == 4u64")
+    w("        Raw.rl_blood_free_raylib_mem(cs_addr)")
+    w("        let empty_shader = zero_shader()")
+    w("        assert Raw.rl_blood_shader_get_loc(empty_shader, 0) == -1")
+    w("        assert !Raw.rl_blood_shader_set_loc(mut empty_shader, 0, 1)")
+    w("        let empty_model = zero_model()")
+    w("        let out_mesh = zero_mesh()")
+    w("        assert !Raw.rl_blood_model_get_mesh(empty_model, 0, mut out_mesh)")
+    w("        assert !Raw.rl_blood_is_model_animation_valid_at(empty_model, 0u64, 0, 0)")
+    w("        assert !Raw.rl_blood_update_model_animation_at(empty_model, 0u64, 0, 0, 0.0f32)")
+    w("        assert !Raw.rl_blood_update_model_animation_bones_at(empty_model, 0u64, 0, 0, 0.0f32)")
+    w("        assert !Raw.rl_blood_update_model_animation_ex_at(empty_model, 0u64, 0, 0.0f32, 0, 0.0f32, 0, 0.5f32)")
     w("    }")
     w("}")
     w("")
@@ -1029,6 +1324,7 @@ def generate_layout_and_smoke_tests(
         scalar_arr_decls = {
             "dummy_u8_arr": "let dummy_u8_arr: [u8; 4] = [0u8; 4]",
             "dummy_i32_arr": "let dummy_i32_arr: [i32; 4] = [0i32; 4]",
+            "dummy_u32_arr": "let dummy_u32_arr: [u32; 4] = [0u32; 4]",
             "dummy_f32_arr": "let dummy_f32_arr: [f32; 4] = [0.0f32; 4]",
             "dummy_i32": "let dummy_i32: i32 = 0i32",
             "dummy_u32": "let dummy_u32: u32 = 0u32",

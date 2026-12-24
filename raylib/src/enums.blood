@@ -1081,3 +1081,249 @@ pub fn CameraProjection.from_c(raw: i32) -> Option<CameraProjection> {
         _ => .None
     }
 }
+
+/// Material texture map slot indices (`MATERIAL_MAP_*`).
+@derive(Copy, Eq)
+pub enum MaterialMapIndex {
+    Albedo
+    Metalness
+    Normal
+    Roughness
+    Occlusion
+    Emission
+    Height
+    Cubemap
+    Irradiance
+    Prefilter
+    Brdf
+}
+
+/// Convert `MaterialMapIndex` to its Raylib C value.
+pub fn MaterialMapIndex.to_c(m: MaterialMapIndex) -> i32 {
+    match m {
+        .Albedo => raylib.sys.MATERIAL_MAP_ALBEDO
+        .Metalness => raylib.sys.MATERIAL_MAP_METALNESS
+        .Normal => raylib.sys.MATERIAL_MAP_NORMAL
+        .Roughness => raylib.sys.MATERIAL_MAP_ROUGHNESS
+        .Occlusion => raylib.sys.MATERIAL_MAP_OCCLUSION
+        .Emission => raylib.sys.MATERIAL_MAP_EMISSION
+        .Height => raylib.sys.MATERIAL_MAP_HEIGHT
+        .Cubemap => raylib.sys.MATERIAL_MAP_CUBEMAP
+        .Irradiance => raylib.sys.MATERIAL_MAP_IRRADIANCE
+        .Prefilter => raylib.sys.MATERIAL_MAP_PREFILTER
+        .Brdf => raylib.sys.MATERIAL_MAP_BRDF
+    }
+}
+
+/// Convert a Raylib C `MaterialMapIndex` integer value to `Option<MaterialMapIndex>`.
+pub fn MaterialMapIndex.from_c(raw: i32) -> Option<MaterialMapIndex> {
+    match raw {
+        0 => .Some(.Albedo)
+        1 => .Some(.Metalness)
+        2 => .Some(.Normal)
+        3 => .Some(.Roughness)
+        4 => .Some(.Occlusion)
+        5 => .Some(.Emission)
+        6 => .Some(.Height)
+        7 => .Some(.Cubemap)
+        8 => .Some(.Irradiance)
+        9 => .Some(.Prefilter)
+        10 => .Some(.Brdf)
+        _ => .None
+    }
+}
+
+/// Built-in shader attribute/uniform location slot indices (`SHADER_LOC_*`).
+@derive(Copy, Eq)
+pub enum ShaderLocationIndex {
+    VertexPosition
+    VertexTexcoord01
+    VertexTexcoord02
+    VertexNormal
+    VertexTangent
+    VertexColor
+    MatrixMvp
+    MatrixView
+    MatrixProjection
+    MatrixModel
+    MatrixNormal
+    VectorView
+    ColorDiffuse
+    ColorSpecular
+    ColorAmbient
+    MapAlbedo
+    MapMetalness
+    MapNormal
+    MapRoughness
+    MapOcclusion
+    MapEmission
+    MapHeight
+    MapCubemap
+    MapIrradiance
+    MapPrefilter
+    MapBrdf
+    VertexBoneids
+    VertexBoneweights
+    MatrixBonetransforms
+    VertexInstancetransform
+}
+
+/// Convert `ShaderLocationIndex` to its Raylib C value.
+pub fn ShaderLocationIndex.to_c(loc: ShaderLocationIndex) -> i32 {
+    match loc {
+        .VertexPosition => raylib.sys.SHADER_LOC_VERTEX_POSITION
+        .VertexTexcoord01 => raylib.sys.SHADER_LOC_VERTEX_TEXCOORD01
+        .VertexTexcoord02 => raylib.sys.SHADER_LOC_VERTEX_TEXCOORD02
+        .VertexNormal => raylib.sys.SHADER_LOC_VERTEX_NORMAL
+        .VertexTangent => raylib.sys.SHADER_LOC_VERTEX_TANGENT
+        .VertexColor => raylib.sys.SHADER_LOC_VERTEX_COLOR
+        .MatrixMvp => raylib.sys.SHADER_LOC_MATRIX_MVP
+        .MatrixView => raylib.sys.SHADER_LOC_MATRIX_VIEW
+        .MatrixProjection => raylib.sys.SHADER_LOC_MATRIX_PROJECTION
+        .MatrixModel => raylib.sys.SHADER_LOC_MATRIX_MODEL
+        .MatrixNormal => raylib.sys.SHADER_LOC_MATRIX_NORMAL
+        .VectorView => raylib.sys.SHADER_LOC_VECTOR_VIEW
+        .ColorDiffuse => raylib.sys.SHADER_LOC_COLOR_DIFFUSE
+        .ColorSpecular => raylib.sys.SHADER_LOC_COLOR_SPECULAR
+        .ColorAmbient => raylib.sys.SHADER_LOC_COLOR_AMBIENT
+        .MapAlbedo => raylib.sys.SHADER_LOC_MAP_ALBEDO
+        .MapMetalness => raylib.sys.SHADER_LOC_MAP_METALNESS
+        .MapNormal => raylib.sys.SHADER_LOC_MAP_NORMAL
+        .MapRoughness => raylib.sys.SHADER_LOC_MAP_ROUGHNESS
+        .MapOcclusion => raylib.sys.SHADER_LOC_MAP_OCCLUSION
+        .MapEmission => raylib.sys.SHADER_LOC_MAP_EMISSION
+        .MapHeight => raylib.sys.SHADER_LOC_MAP_HEIGHT
+        .MapCubemap => raylib.sys.SHADER_LOC_MAP_CUBEMAP
+        .MapIrradiance => raylib.sys.SHADER_LOC_MAP_IRRADIANCE
+        .MapPrefilter => raylib.sys.SHADER_LOC_MAP_PREFILTER
+        .MapBrdf => raylib.sys.SHADER_LOC_MAP_BRDF
+        .VertexBoneids => raylib.sys.SHADER_LOC_VERTEX_BONEIDS
+        .VertexBoneweights => raylib.sys.SHADER_LOC_VERTEX_BONEWEIGHTS
+        .MatrixBonetransforms => raylib.sys.SHADER_LOC_MATRIX_BONETRANSFORMS
+        .VertexInstancetransform => raylib.sys.SHADER_LOC_VERTEX_INSTANCETRANSFORM
+    }
+}
+
+/// Convert a Raylib C `ShaderLocationIndex` integer value to `Option<ShaderLocationIndex>`.
+pub fn ShaderLocationIndex.from_c(raw: i32) -> Option<ShaderLocationIndex> {
+    match raw {
+        0 => .Some(.VertexPosition)
+        1 => .Some(.VertexTexcoord01)
+        2 => .Some(.VertexTexcoord02)
+        3 => .Some(.VertexNormal)
+        4 => .Some(.VertexTangent)
+        5 => .Some(.VertexColor)
+        6 => .Some(.MatrixMvp)
+        7 => .Some(.MatrixView)
+        8 => .Some(.MatrixProjection)
+        9 => .Some(.MatrixModel)
+        10 => .Some(.MatrixNormal)
+        11 => .Some(.VectorView)
+        12 => .Some(.ColorDiffuse)
+        13 => .Some(.ColorSpecular)
+        14 => .Some(.ColorAmbient)
+        15 => .Some(.MapAlbedo)
+        16 => .Some(.MapMetalness)
+        17 => .Some(.MapNormal)
+        18 => .Some(.MapRoughness)
+        19 => .Some(.MapOcclusion)
+        20 => .Some(.MapEmission)
+        21 => .Some(.MapHeight)
+        22 => .Some(.MapCubemap)
+        23 => .Some(.MapIrradiance)
+        24 => .Some(.MapPrefilter)
+        25 => .Some(.MapBrdf)
+        26 => .Some(.VertexBoneids)
+        27 => .Some(.VertexBoneweights)
+        28 => .Some(.MatrixBonetransforms)
+        29 => .Some(.VertexInstancetransform)
+        _ => .None
+    }
+}
+
+/// Shader uniform value data types (`SHADER_UNIFORM_*`, all 13 Raylib 6.2 variants).
+@derive(Copy, Eq)
+pub enum ShaderUniformDataType {
+    Float
+    Vec2
+    Vec3
+    Vec4
+    Int
+    Ivec2
+    Ivec3
+    Ivec4
+    Uint
+    Uivec2
+    Uivec3
+    Uivec4
+    Sampler2d
+}
+
+/// Convert `ShaderUniformDataType` to its Raylib C value.
+pub fn ShaderUniformDataType.to_c(t: ShaderUniformDataType) -> i32 {
+    match t {
+        .Float => raylib.sys.SHADER_UNIFORM_FLOAT
+        .Vec2 => raylib.sys.SHADER_UNIFORM_VEC2
+        .Vec3 => raylib.sys.SHADER_UNIFORM_VEC3
+        .Vec4 => raylib.sys.SHADER_UNIFORM_VEC4
+        .Int => raylib.sys.SHADER_UNIFORM_INT
+        .Ivec2 => raylib.sys.SHADER_UNIFORM_IVEC2
+        .Ivec3 => raylib.sys.SHADER_UNIFORM_IVEC3
+        .Ivec4 => raylib.sys.SHADER_UNIFORM_IVEC4
+        .Uint => raylib.sys.SHADER_UNIFORM_UINT
+        .Uivec2 => raylib.sys.SHADER_UNIFORM_UIVEC2
+        .Uivec3 => raylib.sys.SHADER_UNIFORM_UIVEC3
+        .Uivec4 => raylib.sys.SHADER_UNIFORM_UIVEC4
+        .Sampler2d => raylib.sys.SHADER_UNIFORM_SAMPLER2D
+    }
+}
+
+/// Convert a Raylib C `ShaderUniformDataType` integer value to `Option<ShaderUniformDataType>`.
+pub fn ShaderUniformDataType.from_c(raw: i32) -> Option<ShaderUniformDataType> {
+    match raw {
+        0 => .Some(.Float)
+        1 => .Some(.Vec2)
+        2 => .Some(.Vec3)
+        3 => .Some(.Vec4)
+        4 => .Some(.Int)
+        5 => .Some(.Ivec2)
+        6 => .Some(.Ivec3)
+        7 => .Some(.Ivec4)
+        8 => .Some(.Uint)
+        9 => .Some(.Uivec2)
+        10 => .Some(.Uivec3)
+        11 => .Some(.Uivec4)
+        12 => .Some(.Sampler2d)
+        _ => .None
+    }
+}
+
+/// Shader vertex attribute data types (`SHADER_ATTRIB_*`).
+@derive(Copy, Eq)
+pub enum ShaderAttributeDataType {
+    Float
+    Vec2
+    Vec3
+    Vec4
+}
+
+/// Convert `ShaderAttributeDataType` to its Raylib C value.
+pub fn ShaderAttributeDataType.to_c(t: ShaderAttributeDataType) -> i32 {
+    match t {
+        .Float => raylib.sys.SHADER_ATTRIB_FLOAT
+        .Vec2 => raylib.sys.SHADER_ATTRIB_VEC2
+        .Vec3 => raylib.sys.SHADER_ATTRIB_VEC3
+        .Vec4 => raylib.sys.SHADER_ATTRIB_VEC4
+    }
+}
+
+/// Convert a Raylib C `ShaderAttributeDataType` integer value to `Option<ShaderAttributeDataType>`.
+pub fn ShaderAttributeDataType.from_c(raw: i32) -> Option<ShaderAttributeDataType> {
+    match raw {
+        0 => .Some(.Float)
+        1 => .Some(.Vec2)
+        2 => .Some(.Vec3)
+        3 => .Some(.Vec4)
+        _ => .None
+    }
+}

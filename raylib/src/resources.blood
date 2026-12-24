@@ -64,6 +64,40 @@ pub linear struct AudioStream {
     priv raw: raylib.sys.AudioStream
 }
 
+/// GPU shader program handle; must be explicitly unloaded via `Raylib.unload_shader(move shader)`.
+pub linear struct Shader {
+    priv raw: raylib.sys.Shader
+}
+
+/// 3D mesh handle (RAM/VRAM); consume via `Raylib.unload_mesh(move mesh)` or transfer to `Raylib.load_model_from_mesh(move mesh)`.
+pub linear struct Mesh {
+    priv raw: raylib.sys.Mesh
+}
+
+/// 3D model handle (meshes, materials, skeleton); must be explicitly unloaded via `Raylib.unload_model(move model)`.
+pub linear struct Model {
+    priv raw: raylib.sys.Model
+}
+
+/// Standalone 3D material handle; must be explicitly unloaded via `Raylib.unload_material(move mat)`.
+/// Note: `unload_material` unloads any non-default shader/textures attached to the material; call
+/// `Raylib.material_reset_shader` / `Raylib.material_reset_texture` before unloading if they are owned separately.
+pub linear struct Material {
+    priv raw: raylib.sys.Material
+}
+
+/// Owned list of materials returned by `Raylib.load_materials`; unload via `Raylib.unload_material_list(move list)`.
+pub linear struct MaterialList {
+    priv ptr: u64
+    priv count: i32
+}
+
+/// Owned list of skeletal animations returned by `Raylib.load_model_animations`; unload via `Raylib.unload_model_animations(move anims)`.
+pub linear struct ModelAnimations {
+    priv ptr: u64
+    priv count: i32
+}
+
 // ---------------------------------------------------------------------------
 // Read-Only Metadata Accessors
 // ---------------------------------------------------------------------------
@@ -230,6 +264,47 @@ pub fn AudioStream.sample_size(stream: AudioStream) -> u32 { stream.raw.sample_s
 /// Audio stream channel count.
 pub fn AudioStream.channels(stream: AudioStream) -> u32 { stream.raw.channels }
 
+/// OpenGL shader program object id.
+pub fn Shader.id(shader: Shader) -> u32 { shader.raw.id }
+
+/// Number of vertices in the mesh.
+pub fn Mesh.vertex_count(mesh: Mesh) -> i32 { mesh.raw.vertex_count }
+
+/// Number of triangles in the mesh.
+pub fn Mesh.triangle_count(mesh: Mesh) -> i32 { mesh.raw.triangle_count }
+
+/// Number of skeletal animation bones in the mesh.
+pub fn Mesh.bone_count(mesh: Mesh) -> i32 { mesh.raw.bone_count }
+
+/// OpenGL Vertex Array Object (VAO) id (0 if not uploaded).
+pub fn Mesh.vao_id(mesh: Mesh) -> u32 { mesh.raw.vao_id }
+
+/// Number of meshes in the model.
+pub fn Model.mesh_count(model: Model) -> i32 { model.raw.mesh_count }
+
+/// Number of materials in the model.
+pub fn Model.material_count(model: Model) -> i32 { model.raw.material_count }
+
+/// Number of skeletal bones in the model's skeleton.
+pub fn Model.bone_count(model: Model) -> u32 { model.raw.skeleton.bone_count }
+
+/// Current local transform matrix of the model.
+pub fn Model.transform(model: Model) -> raylib.sys.Matrix { model.raw.transform }
+
+/// Set the local transform matrix of the model.
+pub fn Model.set_transform(mut model: Model, transform: raylib.sys.Matrix) {
+    model.raw.transform = transform
+}
+
+/// OpenGL shader program id currently bound to this material.
+pub fn Material.shader_id(material: Material) -> u32 { material.raw.shader.id }
+
+/// Number of materials stored in `list`.
+pub fn MaterialList.len(list: MaterialList) -> i32 { list.count }
+
+/// Number of animations stored in `anims`.
+pub fn ModelAnimations.len(anims: ModelAnimations) -> i32 { anims.count }
+
 // ---------------------------------------------------------------------------
 // Package-Private Constructors & Unpackers (sealed to `namespace raylib`)
 // ---------------------------------------------------------------------------
@@ -294,4 +369,40 @@ priv fn make_audio_stream(raw: raylib.sys.AudioStream) -> AudioStream { AudioStr
 priv fn take_audio_stream(move stream: AudioStream) -> raylib.sys.AudioStream {
     let AudioStream { raw } = stream
     raw
+}
+
+priv fn make_shader(raw: raylib.sys.Shader) -> Shader { Shader { raw } }
+priv fn take_shader(move shader: Shader) -> raylib.sys.Shader {
+    let Shader { raw } = shader
+    raw
+}
+
+priv fn make_mesh(move raw: raylib.sys.Mesh) -> Mesh { Mesh { raw } }
+priv fn take_mesh(move mesh: Mesh) -> raylib.sys.Mesh {
+    let Mesh { raw } = mesh
+    raw
+}
+
+priv fn make_model(move raw: raylib.sys.Model) -> Model { Model { raw } }
+priv fn take_model(move model: Model) -> raylib.sys.Model {
+    let Model { raw } = model
+    raw
+}
+
+priv fn make_material(raw: raylib.sys.Material) -> Material { Material { raw } }
+priv fn take_material(move mat: Material) -> raylib.sys.Material {
+    let Material { raw } = mat
+    raw
+}
+
+priv fn make_material_list(ptr: u64, count: i32) -> MaterialList { MaterialList { ptr, count } }
+priv fn take_material_list(move list: MaterialList) -> (u64, i32) {
+    let MaterialList { ptr, count } = list
+    (ptr, count)
+}
+
+priv fn make_model_animations(ptr: u64, count: i32) -> ModelAnimations { ModelAnimations { ptr, count } }
+priv fn take_model_animations(move anims: ModelAnimations) -> (u64, i32) {
+    let ModelAnimations { ptr, count } = anims
+    (ptr, count)
 }

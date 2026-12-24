@@ -317,10 +317,32 @@ test "sys headless live Raylib 6.2 and shim calls" {
         Raw.trace_log(LOG_INFO, c"raylib.sys smoke test")
         Raw.rl_blood_set_trace_log_cb(.None)
         assert TestCbSyms.get_log_hits() >= 1
+
+        // Phase 4A shim helpers: MemAlloc copy/cstr + null/bounds guards
+        let payload: [u8; 4] = [65u8, 66u8, 67u8, 68u8]
+        let cp_addr = Raw.rl_blood_mem_alloc_copy(payload, 4u64)
+        assert cp_addr != 0u64
+        let cp_back: [u8; 4] = [0u8; 4]
+        Raw.rl_blood_copy_from_addr(cp_addr, mut cp_back, 4u64)
+        assert cp_back[0] == 65u8 && cp_back[3] == 68u8
+        Raw.rl_blood_free_raylib_mem(cp_addr)
+        let cs_addr = Raw.rl_blood_mem_alloc_cstr(payload, 4u64)
+        assert cs_addr != 0u64 && Raw.rl_blood_cstr_len(cs_addr) == 4u64
+        Raw.rl_blood_free_raylib_mem(cs_addr)
+        let empty_shader = zero_shader()
+        assert Raw.rl_blood_shader_get_loc(empty_shader, 0) == -1
+        assert !Raw.rl_blood_shader_set_loc(mut empty_shader, 0, 1)
+        let empty_model = zero_model()
+        let out_mesh = zero_mesh()
+        assert !Raw.rl_blood_model_get_mesh(empty_model, 0, mut out_mesh)
+        assert !Raw.rl_blood_is_model_animation_valid_at(empty_model, 0u64, 0, 0)
+        assert !Raw.rl_blood_update_model_animation_at(empty_model, 0u64, 0, 0, 0.0f32)
+        assert !Raw.rl_blood_update_model_animation_bones_at(empty_model, 0u64, 0, 0, 0.0f32)
+        assert !Raw.rl_blood_update_model_animation_ex_at(empty_model, 0u64, 0, 0.0f32, 0, 0.0f32, 0, 0.5f32)
     }
 }
 
-test "sys lowering coverage batch 1 of 8" {
+test "sys lowering coverage batch 1 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -410,7 +432,7 @@ test "sys lowering coverage batch 1 of 8" {
     }
 }
 
-test "sys lowering coverage batch 2 of 8" {
+test "sys lowering coverage batch 2 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -501,7 +523,7 @@ test "sys lowering coverage batch 2 of 8" {
     }
 }
 
-test "sys lowering coverage batch 3 of 8" {
+test "sys lowering coverage batch 3 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -593,7 +615,7 @@ test "sys lowering coverage batch 3 of 8" {
     }
 }
 
-test "sys lowering coverage batch 4 of 8" {
+test "sys lowering coverage batch 4 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -685,7 +707,7 @@ test "sys lowering coverage batch 4 of 8" {
     }
 }
 
-test "sys lowering coverage batch 5 of 8" {
+test "sys lowering coverage batch 5 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -778,7 +800,7 @@ test "sys lowering coverage batch 5 of 8" {
     }
 }
 
-test "sys lowering coverage batch 6 of 8" {
+test "sys lowering coverage batch 6 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -871,7 +893,7 @@ test "sys lowering coverage batch 6 of 8" {
     }
 }
 
-test "sys lowering coverage batch 7 of 8" {
+test "sys lowering coverage batch 7 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
@@ -966,11 +988,12 @@ test "sys lowering coverage batch 7 of 8" {
     }
 }
 
-test "sys lowering coverage batch 8 of 8" {
+test "sys lowering coverage batch 8 of 9" {
     provide { Raw } {
         let run_flag: bool = false
         if run_flag {
             let dummy_u8_arr: [u8; 4] = [0u8; 4]
+            let dummy_shader: Shader = zero_shader()
             let dummy_wave: Wave = zero_wave()
             let _ = Raw.load_sound(c"")
             let _ = Raw.load_sound_from_wave(zero_wave())
@@ -1046,6 +1069,64 @@ test "sys lowering coverage batch 8 of 8" {
             Raw.rl_blood_unload_utf8(0u64)
             Raw.rl_blood_unload_font_data(0u64, 0i32)
             Raw.rl_blood_unload_text_lines(0u64, 0i32)
+            let _ = Raw.rl_blood_mem_alloc_copy(dummy_u8_arr, 0u64)
+            let _ = Raw.rl_blood_mem_alloc_cstr(dummy_u8_arr, 0u64)
+            let _ = Raw.rl_blood_shader_get_loc(dummy_shader, 0i32)
+            let _ = Raw.rl_blood_shader_set_loc(mut dummy_shader, 0i32, 0i32)
+            Raw.rl_blood_set_shader_f32(zero_shader(), 0i32, 0.0f32)
+            Raw.rl_blood_set_shader_vec2(zero_shader(), 0i32, zero_vector2())
+        }
+        assert !run_flag
+    }
+}
+
+test "sys lowering coverage batch 9 of 9" {
+    provide { Raw } {
+        let run_flag: bool = false
+        if run_flag {
+            let dummy_i32_arr: [i32; 4] = [0i32; 4]
+            let dummy_u32_arr: [u32; 4] = [0u32; 4]
+            let dummy_f32_arr: [f32; 4] = [0.0f32; 4]
+            let dummy_vector2_arr: [Vector2; 1] = [zero_vector2()]
+            let dummy_vector3_arr: [Vector3; 1] = [zero_vector3()]
+            let dummy_vector4_arr: [Vector4; 1] = [zero_vector4()]
+            let dummy_mesh: Mesh = zero_mesh()
+            let dummy_material: Material = zero_material()
+            let dummy_model: Model = zero_model()
+            let dummy_model_animation: ModelAnimation = zero_model_animation()
+            Raw.rl_blood_set_shader_vec3(zero_shader(), 0i32, zero_vector3())
+            Raw.rl_blood_set_shader_vec4(zero_shader(), 0i32, zero_vector4())
+            Raw.rl_blood_set_shader_i32(zero_shader(), 0i32, 0i32)
+            Raw.rl_blood_set_shader_u32(zero_shader(), 0i32, 0u32)
+            Raw.rl_blood_set_shader_ivec2(zero_shader(), 0i32, 0i32, 0i32)
+            Raw.rl_blood_set_shader_ivec3(zero_shader(), 0i32, 0i32, 0i32, 0i32)
+            Raw.rl_blood_set_shader_ivec4(zero_shader(), 0i32, 0i32, 0i32, 0i32, 0i32)
+            Raw.rl_blood_set_shader_uivec2(zero_shader(), 0i32, 0u32, 0u32)
+            Raw.rl_blood_set_shader_uivec3(zero_shader(), 0i32, 0u32, 0u32, 0u32)
+            Raw.rl_blood_set_shader_uivec4(zero_shader(), 0i32, 0u32, 0u32, 0u32, 0u32)
+            Raw.rl_blood_set_shader_f32_v(zero_shader(), 0i32, dummy_f32_arr, 0i32)
+            Raw.rl_blood_set_shader_vec2_v(zero_shader(), 0i32, dummy_vector2_arr, 0i32)
+            Raw.rl_blood_set_shader_vec3_v(zero_shader(), 0i32, dummy_vector3_arr, 0i32)
+            Raw.rl_blood_set_shader_vec4_v(zero_shader(), 0i32, dummy_vector4_arr, 0i32)
+            Raw.rl_blood_set_shader_i32_v(zero_shader(), 0i32, dummy_i32_arr, 0i32)
+            Raw.rl_blood_set_shader_u32_v(zero_shader(), 0i32, dummy_u32_arr, 0i32)
+            let _ = Raw.rl_blood_material_set_shader(mut dummy_material, zero_shader())
+            let _ = Raw.rl_blood_material_set_texture(mut dummy_material, 0i32, zero_texture())
+            let _ = Raw.rl_blood_material_set_color(mut dummy_material, 0i32, zero_color())
+            let _ = Raw.rl_blood_material_set_value(mut dummy_material, 0i32, 0.0f32)
+            let _ = Raw.rl_blood_model_set_material_texture(mut dummy_model, 0i32, 0i32, zero_texture())
+            let _ = Raw.rl_blood_model_set_material_color(mut dummy_model, 0i32, 0i32, zero_color())
+            let _ = Raw.rl_blood_model_set_material_value(mut dummy_model, 0i32, 0i32, 0.0f32)
+            let _ = Raw.rl_blood_model_set_material_shader(mut dummy_model, 0i32, zero_shader())
+            let _ = Raw.rl_blood_model_get_mesh(dummy_model, 0i32, mut dummy_mesh)
+            let _ = Raw.rl_blood_material_list_get(0u64, 0i32, 0i32, mut dummy_material)
+            Raw.rl_blood_unload_material_list(0u64, 0i32)
+            let _ = Raw.rl_blood_model_anim_get(0u64, 0i32, 0i32, mut dummy_model_animation)
+            Raw.rl_blood_unload_model_animations(0u64, 0i32)
+            let _ = Raw.rl_blood_is_model_animation_valid_at(dummy_model, 0u64, 0i32, 0i32)
+            let _ = Raw.rl_blood_update_model_animation_at(dummy_model, 0u64, 0i32, 0i32, 0.0f32)
+            let _ = Raw.rl_blood_update_model_animation_bones_at(dummy_model, 0u64, 0i32, 0i32, 0.0f32)
+            let _ = Raw.rl_blood_update_model_animation_ex_at(dummy_model, 0u64, 0i32, 0.0f32, 0i32, 0.0f32, 0i32, 0.0f32)
         }
         assert !run_flag
     }

@@ -16,8 +16,16 @@ pub fn mode_3d<R>(camera: raylib.sys.Camera3D, body: (mut Draw3D) -> R fails E) 
 }
 
 // ---------------------------------------------------------------------------
-// Fluent `Draw3D` Companion Methods (25 / 25 3D Primitives, Boxes & Billboards)
+// Fluent `Draw3D` Companion Methods (3D Shaders, Models, Meshes, Primitives & Billboards)
 // ---------------------------------------------------------------------------
+
+/// Run a nested custom shader pass inside 3D mode (`BeginShaderMode` / `EndShaderMode`).
+pub fn Draw3D.shader_mode<R>(mut _d: Draw3D, shader: Shader, body: (mut Draw3D) -> R fails E) -> R needs { Raylib } fails E {
+    Raylib.begin_shader_mode(shader)
+    defer Raylib.end_shader_mode()
+    let inner = Draw3D { _sealed: 0u8 }
+    body(mut inner)?
+}
 
 pub fn Draw3D.line_3d(mut _d: Draw3D, start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, color: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_line_3d(start_pos, end_pos, color)
@@ -117,4 +125,28 @@ pub fn Draw3D.billboard_rec(mut _d: Draw3D, camera: raylib.sys.Camera3D, texture
 
 pub fn Draw3D.billboard_pro(mut _d: Draw3D, camera: raylib.sys.Camera3D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector3, up: raylib.sys.Vector3, size: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color) needs { Raylib } {
     Raylib.draw_billboard_pro(camera, texture, source, position, up, size, origin, rotation, tint)
+}
+
+pub fn Draw3D.model(mut _d: Draw3D, model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_model(model, position, scale, tint)
+}
+
+pub fn Draw3D.model_ex(mut _d: Draw3D, model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_model_ex(model, position, rotation_axis, rotation_angle, scale, tint)
+}
+
+pub fn Draw3D.model_wires(mut _d: Draw3D, model: Model, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_model_wires(model, position, scale, tint)
+}
+
+pub fn Draw3D.model_wires_ex(mut _d: Draw3D, model: Model, position: raylib.sys.Vector3, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, scale: raylib.sys.Vector3, tint: raylib.sys.Color) needs { Raylib } {
+    Raylib.draw_model_wires_ex(model, position, rotation_axis, rotation_angle, scale, tint)
+}
+
+pub fn Draw3D.mesh(mut _d: Draw3D, mesh: Mesh, material: Material, transform: raylib.sys.Matrix) needs { Raylib } {
+    Raylib.draw_mesh(mesh, material, transform)
+}
+
+pub fn Draw3D.mesh_instanced(mut _d: Draw3D, mesh: Mesh, material: Material, transforms: [raylib.sys.Matrix]) needs { Raylib } {
+    Raylib.draw_mesh_instanced(mesh, material, transforms)
 }

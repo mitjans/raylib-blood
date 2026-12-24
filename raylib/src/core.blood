@@ -61,6 +61,24 @@ priv fn valid_image_dims(width: i32, height: i32) -> bool {
     width > 0 && height > 0 && (width.to_u64() * height.to_u64()) <= 536870911u64
 }
 
+/// Return a zeroed `Ray` for invalid viewport dimensions.
+priv fn zero_ray() -> raylib.sys.Ray {
+    raylib.sys.Ray {
+        position: raylib.math.vec3_zero(),
+        direction: raylib.math.vec3_zero(),
+    }
+}
+
+/// Return a miss `RayCollision` for degenerate inputs.
+priv fn miss_ray_collision() -> raylib.sys.RayCollision {
+    raylib.sys.RayCollision {
+        hit: false,
+        distance: 0.0f32,
+        point: raylib.math.vec3_zero(),
+        normal: raylib.math.vec3_zero(),
+    }
+}
+
 /// Validate a freshly created/loaded C `Image`, unloading and returning `.None` if invalid.
 priv fn validate_image(raw: raylib.sys.Image) -> Option<Image> needs { raylib.sys.Raw } {
     if raylib.sys.Raw.is_image_valid(raw) {
@@ -405,18 +423,63 @@ pub service Raylib {
     fn get_gesture_pinch_vector() -> raylib.sys.Vector2
     fn get_gesture_pinch_angle() -> f32
 
-    // Drawing frame & mode primitives (prefer scoped guards in draw2d.blood)
+    // Drawing frame & mode primitives (prefer scoped guards in draw2d.blood / draw3d.blood)
     fn begin_drawing()
     fn end_drawing()
     fn clear_background(color: raylib.sys.Color)
     fn begin_mode_2d(camera: raylib.sys.Camera2D)
     fn end_mode_2d()
+    fn begin_mode_3d(camera: raylib.sys.Camera3D)
+    fn end_mode_3d()
     fn begin_texture_mode(mut target: RenderTexture2D)
     fn end_texture_mode()
     fn begin_scissor_mode(x: i32, y: i32, width: i32, height: i32)
     fn end_scissor_mode()
     fn begin_blend_mode(mode: BlendMode)
     fn end_blend_mode()
+
+    // 3D camera, projection, rays & 3D collisions
+    fn update_camera(mut camera: raylib.sys.Camera3D, mode: CameraMode)
+    fn update_camera_pro(mut camera: raylib.sys.Camera3D, movement: raylib.sys.Vector3, rotation: raylib.sys.Vector3, zoom: f32)
+    fn get_screen_to_world_ray(position: raylib.sys.Vector2, camera: raylib.sys.Camera3D) -> raylib.sys.Ray
+    fn get_screen_to_world_ray_ex(position: raylib.sys.Vector2, camera: raylib.sys.Camera3D, width: i32, height: i32) -> raylib.sys.Ray
+    fn get_world_to_screen(position: raylib.sys.Vector3, camera: raylib.sys.Camera3D) -> raylib.sys.Vector2
+    fn get_world_to_screen_ex(position: raylib.sys.Vector3, camera: raylib.sys.Camera3D, width: i32, height: i32) -> raylib.sys.Vector2
+    fn get_camera_matrix(camera: raylib.sys.Camera3D) -> raylib.sys.Matrix
+    fn check_collision_spheres(center1: raylib.sys.Vector3, radius1: f32, center2: raylib.sys.Vector3, radius2: f32) -> bool
+    fn check_collision_boxes(box1: raylib.sys.BoundingBox, box2: raylib.sys.BoundingBox) -> bool
+    fn check_collision_box_sphere(bounds: raylib.sys.BoundingBox, center: raylib.sys.Vector3, radius: f32) -> bool
+    fn get_ray_collision_sphere(ray: raylib.sys.Ray, center: raylib.sys.Vector3, radius: f32) -> raylib.sys.RayCollision
+    fn get_ray_collision_box(ray: raylib.sys.Ray, bounds: raylib.sys.BoundingBox) -> raylib.sys.RayCollision
+    fn get_ray_collision_triangle(ray: raylib.sys.Ray, p1: raylib.sys.Vector3, p2: raylib.sys.Vector3, p3: raylib.sys.Vector3) -> raylib.sys.RayCollision
+    fn get_ray_collision_quad(ray: raylib.sys.Ray, p1: raylib.sys.Vector3, p2: raylib.sys.Vector3, p3: raylib.sys.Vector3, p4: raylib.sys.Vector3) -> raylib.sys.RayCollision
+
+    // 3D primitives, bounding boxes & billboards (25 ops)
+    fn draw_line_3d(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, color: raylib.sys.Color)
+    fn draw_point_3d(position: raylib.sys.Vector3, color: raylib.sys.Color)
+    fn draw_circle_3d(center: raylib.sys.Vector3, radius: f32, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, color: raylib.sys.Color)
+    fn draw_triangle_3d(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3, v3: raylib.sys.Vector3, color: raylib.sys.Color)
+    fn draw_triangle_strip_3d(points: [raylib.sys.Vector3], color: raylib.sys.Color)
+    fn draw_cube(position: raylib.sys.Vector3, width: f32, height: f32, length: f32, color: raylib.sys.Color)
+    fn draw_cube_v(position: raylib.sys.Vector3, size: raylib.sys.Vector3, color: raylib.sys.Color)
+    fn draw_cube_wires(position: raylib.sys.Vector3, width: f32, height: f32, length: f32, color: raylib.sys.Color)
+    fn draw_cube_wires_v(position: raylib.sys.Vector3, size: raylib.sys.Vector3, color: raylib.sys.Color)
+    fn draw_sphere(center_pos: raylib.sys.Vector3, radius: f32, color: raylib.sys.Color)
+    fn draw_sphere_ex(center_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color)
+    fn draw_sphere_wires(center_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color)
+    fn draw_cylinder(position: raylib.sys.Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, color: raylib.sys.Color)
+    fn draw_cylinder_ex(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, start_radius: f32, end_radius: f32, sides: i32, color: raylib.sys.Color)
+    fn draw_cylinder_wires(position: raylib.sys.Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, color: raylib.sys.Color)
+    fn draw_cylinder_wires_ex(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, start_radius: f32, end_radius: f32, sides: i32, color: raylib.sys.Color)
+    fn draw_capsule(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color)
+    fn draw_capsule_wires(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color)
+    fn draw_plane(center_pos: raylib.sys.Vector3, size: raylib.sys.Vector2, color: raylib.sys.Color)
+    fn draw_ray(ray: raylib.sys.Ray, color: raylib.sys.Color)
+    fn draw_grid(slices: i32, spacing: f32)
+    fn draw_bounding_box(bounds: raylib.sys.BoundingBox, color: raylib.sys.Color)
+    fn draw_billboard(camera: raylib.sys.Camera3D, texture: Texture2D, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color)
+    fn draw_billboard_rec(camera: raylib.sys.Camera3D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector3, size: raylib.sys.Vector2, tint: raylib.sys.Color)
+    fn draw_billboard_pro(camera: raylib.sys.Camera3D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector3, up: raylib.sys.Vector3, size: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color)
 
     // 2D camera transforms & 2D collisions
     fn world_to_screen_2d(position: raylib.sys.Vector2, camera: raylib.sys.Camera2D) -> raylib.sys.Vector2
@@ -977,6 +1040,8 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn clear_background(color: raylib.sys.Color) { raylib.sys.Raw.clear_background(color) }
     fn begin_mode_2d(camera: raylib.sys.Camera2D) { raylib.sys.Raw.begin_mode_2d(camera) }
     fn end_mode_2d() { raylib.sys.Raw.end_mode_2d() }
+    fn begin_mode_3d(camera: raylib.sys.Camera3D) { raylib.sys.Raw.begin_mode_3d(camera) }
+    fn end_mode_3d() { raylib.sys.Raw.end_mode_3d() }
     fn begin_texture_mode(mut target: RenderTexture2D) { raylib.sys.Raw.begin_texture_mode(target.raw) }
     fn end_texture_mode() { raylib.sys.Raw.end_texture_mode() }
     fn begin_scissor_mode(x: i32, y: i32, width: i32, height: i32) {
@@ -985,6 +1050,158 @@ pub layer Raylib.Live: Raylib needs { raylib.sys.Raw } {
     fn end_scissor_mode() { raylib.sys.Raw.end_scissor_mode() }
     fn begin_blend_mode(mode: BlendMode) { raylib.sys.Raw.begin_blend_mode(mode.to_c()) }
     fn end_blend_mode() { raylib.sys.Raw.end_blend_mode() }
+
+    // 3D camera, projection, rays & 3D collisions
+    fn update_camera(mut camera: raylib.sys.Camera3D, mode: CameraMode) {
+        raylib.sys.Raw.update_camera(mut camera, mode.to_c())
+    }
+    fn update_camera_pro(mut camera: raylib.sys.Camera3D, movement: raylib.sys.Vector3, rotation: raylib.sys.Vector3, zoom: f32) {
+        raylib.sys.Raw.update_camera_pro(mut camera, movement, rotation, zoom)
+    }
+    fn get_screen_to_world_ray(position: raylib.sys.Vector2, camera: raylib.sys.Camera3D) -> raylib.sys.Ray {
+        if raylib.sys.Raw.get_screen_width() <= 0 || raylib.sys.Raw.get_screen_height() <= 0 {
+            return zero_ray()
+        }
+        raylib.sys.Raw.get_screen_to_world_ray(position, camera)
+    }
+    fn get_screen_to_world_ray_ex(position: raylib.sys.Vector2, camera: raylib.sys.Camera3D, width: i32, height: i32) -> raylib.sys.Ray {
+        if width <= 0 || height <= 0 {
+            return zero_ray()
+        }
+        raylib.sys.Raw.get_screen_to_world_ray_ex(position, camera, width, height)
+    }
+    fn get_world_to_screen(position: raylib.sys.Vector3, camera: raylib.sys.Camera3D) -> raylib.sys.Vector2 {
+        if raylib.sys.Raw.get_screen_width() <= 0 || raylib.sys.Raw.get_screen_height() <= 0 {
+            return raylib.math.vec2_zero()
+        }
+        raylib.sys.Raw.get_world_to_screen(position, camera)
+    }
+    fn get_world_to_screen_ex(position: raylib.sys.Vector3, camera: raylib.sys.Camera3D, width: i32, height: i32) -> raylib.sys.Vector2 {
+        if width <= 0 || height <= 0 {
+            return raylib.math.vec2_zero()
+        }
+        raylib.sys.Raw.get_world_to_screen_ex(position, camera, width, height)
+    }
+    fn get_camera_matrix(camera: raylib.sys.Camera3D) -> raylib.sys.Matrix {
+        raylib.sys.Raw.get_camera_matrix(camera)
+    }
+    fn check_collision_spheres(center1: raylib.sys.Vector3, radius1: f32, center2: raylib.sys.Vector3, radius2: f32) -> bool {
+        if radius1 < 0.0f32 || radius2 < 0.0f32 { return false }
+        raylib.sys.Raw.check_collision_spheres(center1, radius1, center2, radius2)
+    }
+    fn check_collision_boxes(box1: raylib.sys.BoundingBox, box2: raylib.sys.BoundingBox) -> bool {
+        raylib.sys.Raw.check_collision_boxes(box1, box2)
+    }
+    fn check_collision_box_sphere(bounds: raylib.sys.BoundingBox, center: raylib.sys.Vector3, radius: f32) -> bool {
+        if radius < 0.0f32 { return false }
+        raylib.sys.Raw.check_collision_box_sphere(bounds, center, radius)
+    }
+    fn get_ray_collision_sphere(ray: raylib.sys.Ray, center: raylib.sys.Vector3, radius: f32) -> raylib.sys.RayCollision {
+        if radius < 0.0f32 { return miss_ray_collision() }
+        raylib.sys.Raw.get_ray_collision_sphere(ray, center, radius)
+    }
+    fn get_ray_collision_box(ray: raylib.sys.Ray, bounds: raylib.sys.BoundingBox) -> raylib.sys.RayCollision {
+        if bounds.max.x <= bounds.min.x || bounds.max.y <= bounds.min.y || bounds.max.z <= bounds.min.z {
+            return miss_ray_collision()
+        }
+        raylib.sys.Raw.get_ray_collision_box(ray, bounds)
+    }
+    fn get_ray_collision_triangle(ray: raylib.sys.Ray, p1: raylib.sys.Vector3, p2: raylib.sys.Vector3, p3: raylib.sys.Vector3) -> raylib.sys.RayCollision {
+        raylib.sys.Raw.get_ray_collision_triangle(ray, p1, p2, p3)
+    }
+    fn get_ray_collision_quad(ray: raylib.sys.Ray, p1: raylib.sys.Vector3, p2: raylib.sys.Vector3, p3: raylib.sys.Vector3, p4: raylib.sys.Vector3) -> raylib.sys.RayCollision {
+        raylib.sys.Raw.get_ray_collision_quad(ray, p1, p2, p3, p4)
+    }
+
+    // 3D primitives, bounding boxes & billboards (25 ops)
+    fn draw_line_3d(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_line_3d(start_pos, end_pos, color)
+    }
+    fn draw_point_3d(position: raylib.sys.Vector3, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_point_3d(position, color)
+    }
+    fn draw_circle_3d(center: raylib.sys.Vector3, radius: f32, rotation_axis: raylib.sys.Vector3, rotation_angle: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_circle_3d(center, radius, rotation_axis, rotation_angle, color)
+    }
+    fn draw_triangle_3d(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3, v3: raylib.sys.Vector3, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_triangle_3d(v1, v2, v3, color)
+    }
+    fn draw_triangle_strip_3d(points: [raylib.sys.Vector3], color: raylib.sys.Color) {
+        if points.len() < 3u64 { return }
+        raylib.sys.Raw.draw_triangle_strip_3d(.Some(points), points.len().to_i32(), color)
+    }
+    fn draw_cube(position: raylib.sys.Vector3, width: f32, height: f32, length: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_cube(position, width, height, length, color)
+    }
+    fn draw_cube_v(position: raylib.sys.Vector3, size: raylib.sys.Vector3, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_cube_v(position, size, color)
+    }
+    fn draw_cube_wires(position: raylib.sys.Vector3, width: f32, height: f32, length: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_cube_wires(position, width, height, length, color)
+    }
+    fn draw_cube_wires_v(position: raylib.sys.Vector3, size: raylib.sys.Vector3, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_cube_wires_v(position, size, color)
+    }
+    fn draw_sphere(center_pos: raylib.sys.Vector3, radius: f32, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_sphere(center_pos, radius, color)
+    }
+    fn draw_sphere_ex(center_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color) {
+        if rings <= 0 || slices <= 0 { return }
+        raylib.sys.Raw.draw_sphere_ex(center_pos, radius, rings, slices, color)
+    }
+    fn draw_sphere_wires(center_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color) {
+        if rings <= 0 || slices <= 0 { return }
+        raylib.sys.Raw.draw_sphere_wires(center_pos, radius, rings, slices, color)
+    }
+    fn draw_cylinder(position: raylib.sys.Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, color: raylib.sys.Color) {
+        if sides <= 0 { return }
+        raylib.sys.Raw.draw_cylinder(position, radius_top, radius_bottom, height, sides, color)
+    }
+    fn draw_cylinder_ex(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, start_radius: f32, end_radius: f32, sides: i32, color: raylib.sys.Color) {
+        if sides <= 0 { return }
+        raylib.sys.Raw.draw_cylinder_ex(start_pos, end_pos, start_radius, end_radius, sides, color)
+    }
+    fn draw_cylinder_wires(position: raylib.sys.Vector3, radius_top: f32, radius_bottom: f32, height: f32, sides: i32, color: raylib.sys.Color) {
+        if sides <= 0 { return }
+        raylib.sys.Raw.draw_cylinder_wires(position, radius_top, radius_bottom, height, sides, color)
+    }
+    fn draw_cylinder_wires_ex(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, start_radius: f32, end_radius: f32, sides: i32, color: raylib.sys.Color) {
+        if sides <= 0 { return }
+        raylib.sys.Raw.draw_cylinder_wires_ex(start_pos, end_pos, start_radius, end_radius, sides, color)
+    }
+    fn draw_capsule(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color) {
+        if rings <= 0 || slices <= 0 { return }
+        raylib.sys.Raw.draw_capsule(start_pos, end_pos, radius, rings, slices, color)
+    }
+    fn draw_capsule_wires(start_pos: raylib.sys.Vector3, end_pos: raylib.sys.Vector3, radius: f32, rings: i32, slices: i32, color: raylib.sys.Color) {
+        if rings <= 0 || slices <= 0 { return }
+        raylib.sys.Raw.draw_capsule_wires(start_pos, end_pos, radius, rings, slices, color)
+    }
+    fn draw_plane(center_pos: raylib.sys.Vector3, size: raylib.sys.Vector2, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_plane(center_pos, size, color)
+    }
+    fn draw_ray(ray: raylib.sys.Ray, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_ray(ray, color)
+    }
+    fn draw_grid(slices: i32, spacing: f32) {
+        if slices <= 0 { return }
+        raylib.sys.Raw.draw_grid(slices, spacing)
+    }
+    fn draw_bounding_box(bounds: raylib.sys.BoundingBox, color: raylib.sys.Color) {
+        raylib.sys.Raw.draw_bounding_box(bounds, color)
+    }
+    fn draw_billboard(camera: raylib.sys.Camera3D, texture: Texture2D, position: raylib.sys.Vector3, scale: f32, tint: raylib.sys.Color) {
+        if texture.raw.width <= 0 || texture.raw.height <= 0 { return }
+        raylib.sys.Raw.draw_billboard(camera, texture.raw, position, scale, tint)
+    }
+    fn draw_billboard_rec(camera: raylib.sys.Camera3D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector3, size: raylib.sys.Vector2, tint: raylib.sys.Color) {
+        if texture.raw.width <= 0 || texture.raw.height <= 0 { return }
+        raylib.sys.Raw.draw_billboard_rec(camera, texture.raw, source, position, size, tint)
+    }
+    fn draw_billboard_pro(camera: raylib.sys.Camera3D, texture: Texture2D, source: raylib.sys.Rectangle, position: raylib.sys.Vector3, up: raylib.sys.Vector3, size: raylib.sys.Vector2, origin: raylib.sys.Vector2, rotation: f32, tint: raylib.sys.Color) {
+        if texture.raw.width <= 0 || texture.raw.height <= 0 { return }
+        raylib.sys.Raw.draw_billboard_pro(camera, texture.raw, source, position, up, size, origin, rotation, tint)
+    }
 
     // 2D camera transforms & 2D collisions
     fn world_to_screen_2d(position: raylib.sys.Vector2, camera: raylib.sys.Camera2D) -> raylib.sys.Vector2 {

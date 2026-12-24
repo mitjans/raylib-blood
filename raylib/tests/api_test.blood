@@ -598,3 +598,241 @@ test "scoped draw/window/audio layers and Phase 2 handles compile and lower clea
         assert !should_run
     }
 }
+
+priv fn api_approx(a: f32, b: f32, tol: f32) -> bool {
+    std.f32.abs(a - b) <= tol
+}
+
+priv fn api_vec3_approx(a: raylib.sys.Vector3, b: raylib.sys.Vector3, tol: f32) -> bool {
+    api_approx(a.x, b.x, tol) && api_approx(a.y, b.y, tol) && api_approx(a.z, b.z, tol)
+}
+
+priv fn api_matrix_approx(a: raylib.sys.Matrix, b: raylib.sys.Matrix, tol: f32) -> bool {
+    api_approx(a.m0, b.m0, tol) && api_approx(a.m1, b.m1, tol) && api_approx(a.m2, b.m2, tol) && api_approx(a.m3, b.m3, tol)
+        && api_approx(a.m4, b.m4, tol) && api_approx(a.m5, b.m5, tol) && api_approx(a.m6, b.m6, tol) && api_approx(a.m7, b.m7, tol)
+        && api_approx(a.m8, b.m8, tol) && api_approx(a.m9, b.m9, tol) && api_approx(a.m10, b.m10, tol) && api_approx(a.m11, b.m11, tol)
+        && api_approx(a.m12, b.m12, tol) && api_approx(a.m13, b.m13, tol) && api_approx(a.m14, b.m14, tol) && api_approx(a.m15, b.m15, tol)
+}
+
+test "Phase 3B C-vs-Blood camera matrix parity, projection, and ray guards" {
+    provide { Live } {
+        let cams: [raylib.sys.Camera3D; 4] = [
+            raylib.sys.Camera3D {
+                position: raylib.math.vec3(0.0f32, 0.0f32, 10.0f32),
+                target: raylib.math.vec3_zero(),
+                up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                fovy: 60.0f32,
+                projection: CameraProjection.Perspective.to_c(),
+            },
+            raylib.sys.Camera3D {
+                position: raylib.math.vec3(7.5f32, 5.5f32, 8.5f32),
+                target: raylib.math.vec3(1.0f32, -2.0f32, 3.0f32),
+                up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                fovy: 45.0f32,
+                projection: CameraProjection.Perspective.to_c(),
+            },
+            raylib.sys.Camera3D {
+                position: raylib.math.vec3(-4.0f32, -12.0f32, 6.0f32),
+                target: raylib.math.vec3(2.0f32, 1.0f32, 0.0f32),
+                up: raylib.math.vec3(0.0f32, 0.0f32, 1.0f32),
+                fovy: 50.0f32,
+                projection: CameraProjection.Perspective.to_c(),
+            },
+            raylib.sys.Camera3D {
+                position: raylib.math.vec3(0.0f32, 15.0f32, 0.5f32),
+                target: raylib.math.vec3(0.0f32, 0.0f32, 0.0f32),
+                up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                fovy: 12.0f32,
+                projection: CameraProjection.Orthographic.to_c(),
+            },
+        ]
+
+        for cam in cams {
+            let c_mat = Raylib.get_camera_matrix(cam)
+            let blood_mat = raylib.camera.get_camera_view_matrix(cam)
+            assert api_matrix_approx(c_mat, blood_mat, 0.00001f32)
+        }
+
+        // Center pixel unprojects to forward ray; camera target projects to viewport center
+        let cam0 = cams[0]
+        let center_ray = Raylib.get_screen_to_world_ray_ex(raylib.math.vec2(400.0f32, 300.0f32), cam0, 800, 600)
+        assert api_vec3_approx(center_ray.position, cam0.position, 0.0001f32)
+        assert api_vec3_approx(center_ray.direction, raylib.math.vec3(0.0f32, 0.0f32, -1.0f32), 0.001f32)
+
+        let screen_pt = Raylib.get_world_to_screen_ex(cam0.target, cam0, 800, 600)
+        assert api_approx(screen_pt.x, 400.0f32, 0.01f32) && api_approx(screen_pt.y, 300.0f32, 0.01f32)
+
+        // Invalid viewport dimensions guard against division by zero
+        let bad_ray = Raylib.get_screen_to_world_ray_ex(raylib.math.vec2(0.0f32, 0.0f32), cam0, 0, 600)
+        assert api_vec3_approx(bad_ray.direction, raylib.math.vec3_zero(), 0.00001f32)
+        let bad_screen = Raylib.get_world_to_screen_ex(cam0.target, cam0, 800, -1)
+        assert raylib.math.vec2_equals(bad_screen, raylib.math.vec2_zero())
+
+        // Headless UpdateCameraPro moves forward cleanly
+        let pro_cam = cam0
+        Raylib.update_camera_pro(mut pro_cam, raylib.math.vec3(2.0f32, 0.0f32, 0.0f32), raylib.math.vec3_zero(), 0.0f32)
+        assert api_approx(pro_cam.position.z, 8.0f32, 0.001f32)
+    }
+}
+
+test "Phase 3B 3D collisions hit and miss assertions (7/7)" {
+    provide { Live } {
+        // 1. Spheres
+        assert Raylib.check_collision_spheres(raylib.math.vec3_zero(), 2.0f32, raylib.math.vec3(3.0f32, 0.0f32, 0.0f32), 2.0f32)
+        assert !Raylib.check_collision_spheres(raylib.math.vec3_zero(), 1.0f32, raylib.math.vec3(5.0f32, 0.0f32, 0.0f32), 1.0f32)
+        assert !Raylib.check_collision_spheres(raylib.math.vec3_zero(), -1.0f32, raylib.math.vec3_zero(), 1.0f32)
+
+        // 2. Boxes
+        let b1 = raylib.sys.BoundingBox {
+            min: raylib.math.vec3(-1.0f32, -1.0f32, -1.0f32),
+            max: raylib.math.vec3(1.0f32, 1.0f32, 1.0f32),
+        }
+        let b2 = raylib.sys.BoundingBox {
+            min: raylib.math.vec3(0.5f32, 0.5f32, 0.5f32),
+            max: raylib.math.vec3(2.5f32, 2.5f32, 2.5f32),
+        }
+        let b_far = raylib.sys.BoundingBox {
+            min: raylib.math.vec3(5.0f32, 5.0f32, 5.0f32),
+            max: raylib.math.vec3(6.0f32, 6.0f32, 6.0f32),
+        }
+        assert Raylib.check_collision_boxes(b1, b2)
+        assert !Raylib.check_collision_boxes(b1, b_far)
+
+        // 3. Box-Sphere
+        assert Raylib.check_collision_box_sphere(b1, raylib.math.vec3(1.5f32, 0.0f32, 0.0f32), 1.0f32)
+        assert !Raylib.check_collision_box_sphere(b1, raylib.math.vec3(5.0f32, 0.0f32, 0.0f32), 1.0f32)
+        assert !Raylib.check_collision_box_sphere(b1, raylib.math.vec3_zero(), -1.0f32)
+
+        let ray_hit = raylib.sys.Ray {
+            position: raylib.math.vec3(0.0f32, 0.0f32, 5.0f32),
+            direction: raylib.math.vec3(0.0f32, 0.0f32, -1.0f32),
+        }
+        let ray_miss = raylib.sys.Ray {
+            position: raylib.math.vec3(10.0f32, 10.0f32, 5.0f32),
+            direction: raylib.math.vec3(0.0f32, 0.0f32, -1.0f32),
+        }
+
+        // 4. Ray-Sphere
+        let rs_hit = Raylib.get_ray_collision_sphere(ray_hit, raylib.math.vec3_zero(), 1.0f32)
+        assert rs_hit.hit
+        assert api_approx(rs_hit.distance, 4.0f32, 0.001f32)
+        assert api_vec3_approx(rs_hit.point, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        assert api_vec3_approx(rs_hit.normal, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        assert !Raylib.get_ray_collision_sphere(ray_miss, raylib.math.vec3_zero(), 1.0f32).hit
+        assert !Raylib.get_ray_collision_sphere(ray_hit, raylib.math.vec3_zero(), -1.0f32).hit
+
+        // 5. Ray-Box (including degenerate zero-volume guard)
+        let rb_hit = Raylib.get_ray_collision_box(ray_hit, b1)
+        assert rb_hit.hit
+        assert api_approx(rb_hit.distance, 4.0f32, 0.001f32)
+        assert api_vec3_approx(rb_hit.point, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        assert api_vec3_approx(rb_hit.normal, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        assert !Raylib.get_ray_collision_box(ray_miss, b1).hit
+        let flat_box = raylib.sys.BoundingBox {
+            min: raylib.math.vec3(-1.0f32, 0.0f32, -1.0f32),
+            max: raylib.math.vec3(1.0f32, 0.0f32, 1.0f32),
+        }
+        assert !Raylib.get_ray_collision_box(ray_hit, flat_box).hit
+
+        // 6. Ray-Triangle (CCW on Z=0 facing +Z)
+        let t1 = raylib.math.vec3(-2.0f32, -2.0f32, 0.0f32)
+        let t2 = raylib.math.vec3(2.0f32, -2.0f32, 0.0f32)
+        let t3 = raylib.math.vec3(0.0f32, 2.0f32, 0.0f32)
+        let rt_hit = Raylib.get_ray_collision_triangle(ray_hit, t1, t2, t3)
+        assert rt_hit.hit
+        assert api_approx(rt_hit.distance, 5.0f32, 0.001f32)
+        assert api_vec3_approx(rt_hit.point, raylib.math.vec3_zero(), 0.001f32)
+        assert api_vec3_approx(rt_hit.normal, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        assert !Raylib.get_ray_collision_triangle(ray_miss, t1, t2, t3).hit
+
+        // 7. Ray-Quad (CCW on Z=0 facing +Z, testing both sub-triangles + miss)
+        let q1 = raylib.math.vec3(-2.0f32, -2.0f32, 0.0f32)
+        let q2 = raylib.math.vec3(2.0f32, -2.0f32, 0.0f32)
+        let q3 = raylib.math.vec3(2.0f32, 2.0f32, 0.0f32)
+        let q4 = raylib.math.vec3(-2.0f32, 2.0f32, 0.0f32)
+        let rq_hit = Raylib.get_ray_collision_quad(ray_hit, q1, q2, q3, q4)
+        assert rq_hit.hit
+        assert api_approx(rq_hit.distance, 5.0f32, 0.001f32)
+        assert api_vec3_approx(rq_hit.point, raylib.math.vec3_zero(), 0.001f32)
+        assert api_vec3_approx(rq_hit.normal, raylib.math.vec3(0.0f32, 0.0f32, 1.0f32), 0.001f32)
+        let ray_q2 = raylib.sys.Ray {
+            position: raylib.math.vec3(1.0f32, 1.0f32, 5.0f32),
+            direction: raylib.math.vec3(0.0f32, 0.0f32, -1.0f32),
+        }
+        let rq_hit2 = Raylib.get_ray_collision_quad(ray_q2, q1, q2, q3, q4)
+        assert rq_hit2.hit && api_approx(rq_hit2.distance, 5.0f32, 0.001f32)
+        assert !Raylib.get_ray_collision_quad(ray_miss, q1, q2, q3, q4).hit
+    }
+}
+
+test "Phase 3B mode_3d, Draw3D, camera, and billboard APIs compile and lower cleanly" {
+    provide { Live } {
+        let should_run = false
+        if should_run {
+            let cfg = WindowConfig { width: 320, height: 240, title: "Smoke3D" }
+            provide { Window.Live(cfg) } {
+                let cam = raylib.sys.Camera3D {
+                    position: raylib.math.vec3(4.0f32, 4.0f32, 4.0f32),
+                    target: raylib.math.vec3_zero(),
+                    up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                    fovy: 45.0f32,
+                    projection: CameraProjection.Perspective.to_c(),
+                }
+                Raylib.update_camera(mut cam, .Orbital)
+                Raylib.update_camera_pro(mut cam, raylib.math.vec3_zero(), raylib.math.vec3_zero(), 0.0f32)
+                let ray = Raylib.get_screen_to_world_ray(raylib.math.vec2(160.0f32, 120.0f32), cam)
+                let _ = Raylib.get_world_to_screen(raylib.math.vec3_zero(), cam)
+                let strip: [raylib.sys.Vector3; 4] = [
+                    raylib.math.vec3(0.0f32, 0.0f32, 0.0f32),
+                    raylib.math.vec3(1.0f32, 0.0f32, 0.0f32),
+                    raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+                    raylib.math.vec3(1.0f32, 1.0f32, 0.0f32),
+                ]
+                let bb = raylib.sys.BoundingBox {
+                    min: raylib.math.vec3(-1.0f32, -1.0f32, -1.0f32),
+                    max: raylib.math.vec3(1.0f32, 1.0f32, 1.0f32),
+                }
+                if Raylib.gen_image_color(8, 8, WHITE) is .Some(img) {
+                    defer Raylib.unload_image(move img)
+                    if Raylib.load_texture_from_image(img) is .Some(tex) {
+                        defer Raylib.unload_texture(move tex)
+                        draw { mut d =>
+                            d.clear(BLACK)
+                            d.mode_3d(cam) { mut d3 =>
+                                d3.line_3d(strip[0], strip[1], RED)
+                                d3.point_3d(strip[0], WHITE)
+                                d3.circle_3d(strip[0], 1.0f32, raylib.math.vec3(0.0f32, 1.0f32, 0.0f32), 0.0f32, GREEN)
+                                d3.triangle_3d(strip[0], strip[1], strip[2], BLUE)
+                                d3.triangle_strip_3d(strip, YELLOW)
+                                d3.cube(strip[0], 1.0f32, 1.0f32, 1.0f32, RED)
+                                d3.cube_v(strip[0], raylib.math.vec3_one(), RED)
+                                d3.cube_wires(strip[0], 1.0f32, 1.0f32, 1.0f32, WHITE)
+                                d3.cube_wires_v(strip[0], raylib.math.vec3_one(), WHITE)
+                                d3.sphere(strip[0], 1.0f32, GOLD)
+                                d3.sphere_ex(strip[0], 1.0f32, 8, 8, GOLD)
+                                d3.sphere_wires(strip[0], 1.0f32, 8, 8, WHITE)
+                                d3.cylinder(strip[0], 0.5f32, 0.5f32, 1.0f32, 8, SKYBLUE)
+                                d3.cylinder_ex(strip[0], strip[2], 0.5f32, 0.5f32, 8, SKYBLUE)
+                                d3.cylinder_wires(strip[0], 0.5f32, 0.5f32, 1.0f32, 8, WHITE)
+                                d3.cylinder_wires_ex(strip[0], strip[2], 0.5f32, 0.5f32, 8, WHITE)
+                                d3.capsule(strip[0], strip[2], 0.5f32, 4, 8, LIME)
+                                d3.capsule_wires(strip[0], strip[2], 0.5f32, 4, 8, WHITE)
+                                d3.plane(strip[0], raylib.math.vec2(4.0f32, 4.0f32), GRAY)
+                                d3.ray(ray, MAGENTA)
+                                d3.grid(10, 1.0f32)
+                                d3.bounding_box(bb, YELLOW)
+                                d3.billboard(cam, tex, strip[0], 1.0f32, WHITE)
+                                d3.billboard_rec(cam, tex, raylib.math.rect(0.0f32, 0.0f32, 8.0f32, 8.0f32), strip[0], raylib.math.vec2_one(), WHITE)
+                                d3.billboard_pro(cam, tex, raylib.math.rect(0.0f32, 0.0f32, 8.0f32, 8.0f32), strip[0], raylib.math.vec3(0.0f32, 1.0f32, 0.0f32), raylib.math.vec2_one(), raylib.math.vec2_zero(), 0.0f32, WHITE)
+                            }
+                            mode_3d(cam) { mut d3_top =>
+                                d3_top.grid(4, 1.0f32)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert !should_run
+    }
+}

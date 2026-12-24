@@ -173,6 +173,22 @@ test "safe Raylib enums and Flags32 bitflags round-trip" {
     assert raylib.FontType.from_c(2) is .Some(ft) && ft == raylib.FontType.Sdf
     assert raylib.FontType.from_c(3) is .None
 
+    assert raylib.CameraMode.Custom.to_c() == raylib.sys.CAMERA_CUSTOM
+    assert raylib.CameraMode.Free.to_c() == raylib.sys.CAMERA_FREE
+    assert raylib.CameraMode.Orbital.to_c() == raylib.sys.CAMERA_ORBITAL
+    assert raylib.CameraMode.FirstPerson.to_c() == raylib.sys.CAMERA_FIRST_PERSON
+    assert raylib.CameraMode.ThirdPerson.to_c() == raylib.sys.CAMERA_THIRD_PERSON
+    assert raylib.CameraMode.from_c(2) is .Some(cm) && cm == raylib.CameraMode.Orbital
+    assert raylib.CameraMode.from_c(4) is .Some(cm2) && cm2 == raylib.CameraMode.ThirdPerson
+    assert raylib.CameraMode.from_c(-1) is .None
+    assert raylib.CameraMode.from_c(5) is .None
+
+    assert raylib.CameraProjection.Perspective.to_c() == raylib.sys.CAMERA_PERSPECTIVE
+    assert raylib.CameraProjection.Orthographic.to_c() == raylib.sys.CAMERA_ORTHOGRAPHIC
+    assert raylib.CameraProjection.from_c(0) is .Some(cp) && cp == raylib.CameraProjection.Perspective
+    assert raylib.CameraProjection.from_c(1) is .Some(cp2) && cp2 == raylib.CameraProjection.Orthographic
+    assert raylib.CameraProjection.from_c(2) is .None
+
     let cfg = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
         .with(raylib.ConfigFlag.WindowResizable)
         .with(raylib.ConfigFlag.WindowHighdpi)
@@ -219,4 +235,482 @@ test "pure build_sine_wav emits valid 16-bit mono PCM WAV" {
     // Zero duration emits a clean 44-byte header
     let empty_wav = raylib.build_sine_wav(0u32, 440.0f32, 0.0f32, 0.5f32)
     assert empty_wav.len() == 44u64
+}
+
+priv fn approx(a: f32, b: f32, tol: f32) -> bool {
+    std.f32.abs(a - b) <= tol
+}
+
+priv fn vec3_approx(a: raylib.sys.Vector3, b: raylib.sys.Vector3, tol: f32) -> bool {
+    approx(a.x, b.x, tol) && approx(a.y, b.y, tol) && approx(a.z, b.z, tol)
+}
+
+priv fn matrix_approx(a: raylib.sys.Matrix, b: raylib.sys.Matrix, tol: f32) -> bool {
+    approx(a.m0, b.m0, tol) && approx(a.m1, b.m1, tol) && approx(a.m2, b.m2, tol) && approx(a.m3, b.m3, tol)
+        && approx(a.m4, b.m4, tol) && approx(a.m5, b.m5, tol) && approx(a.m6, b.m6, tol) && approx(a.m7, b.m7, tol)
+        && approx(a.m8, b.m8, tol) && approx(a.m9, b.m9, tol) && approx(a.m10, b.m10, tol) && approx(a.m11, b.m11, tol)
+        && approx(a.m12, b.m12, tol) && approx(a.m13, b.m13, tol) && approx(a.m14, b.m14, tol) && approx(a.m15, b.m15, tol)
+}
+
+test "Vector3 complete raymath suite" {
+    assert vec3_equals(vec3_zero(), vec3(0.0f32, 0.0f32, 0.0f32))
+    assert vec3_equals(vec3_one(), vec3(1.0f32, 1.0f32, 1.0f32))
+
+    let a = vec3(1.0f32, 2.0f32, 3.0f32)
+    let b = vec3(4.0f32, 5.0f32, 6.0f32)
+    assert vec3_equals(vec3_add(a, b), vec3(5.0f32, 7.0f32, 9.0f32))
+    assert vec3_equals(vec3_add_value(a, 2.0f32), vec3(3.0f32, 4.0f32, 5.0f32))
+    assert vec3_equals(vec3_subtract(b, a), vec3(3.0f32, 3.0f32, 3.0f32))
+    assert vec3_equals(vec3_subtract_value(b, 1.0f32), vec3(3.0f32, 4.0f32, 5.0f32))
+    assert vec3_equals(vec3_scale(a, 2.0f32), vec3(2.0f32, 4.0f32, 6.0f32))
+    assert vec3_equals(vec3_multiply(a, b), vec3(4.0f32, 10.0f32, 18.0f32))
+    assert vec3_equals(vec3_negate(a), vec3(-1.0f32, -2.0f32, -3.0f32))
+    assert vec3_equals(vec3_divide(vec3(6.0f32, 8.0f32, 10.0f32), vec3(2.0f32, 4.0f32, 5.0f32)), vec3(3.0f32, 2.0f32, 2.0f32))
+
+    let ux = vec3(1.0f32, 0.0f32, 0.0f32)
+    let uy = vec3(0.0f32, 1.0f32, 0.0f32)
+    let uz = vec3(0.0f32, 0.0f32, 1.0f32)
+    assert vec3_equals(vec3_cross_product(ux, uy), uz)
+    assert float_equals(vec3_dot_product(a, b), 32.0f32)
+
+    let perp = vec3_perpendicular(vec3(3.0f32, 4.0f32, 5.0f32))
+    assert float_equals(vec3_dot_product(vec3(3.0f32, 4.0f32, 5.0f32), perp), 0.0f32)
+    assert vec3_length(perp) > 0.0f32
+
+    let v34 = vec3(0.0f32, 3.0f32, 4.0f32)
+    assert float_equals(vec3_length(v34), 5.0f32)
+    assert float_equals(vec3_length_sqr(v34), 25.0f32)
+    assert float_equals(vec3_distance(vec3(1.0f32, 0.0f32, 0.0f32), vec3(1.0f32, 3.0f32, 4.0f32)), 5.0f32)
+    assert float_equals(vec3_distance_sqr(vec3(1.0f32, 0.0f32, 0.0f32), vec3(1.0f32, 3.0f32, 4.0f32)), 25.0f32)
+    assert float_equals(vec3_angle(ux, uy), PI * 0.5f32)
+    assert vec3_equals(vec3_normalize(v34), vec3(0.0f32, 0.6f32, 0.8f32))
+    assert vec3_equals(vec3_normalize(vec3_zero()), vec3_zero())
+
+    let p = vec3_project(vec3(3.0f32, 4.0f32, 5.0f32), ux)
+    let r = vec3_reject(vec3(3.0f32, 4.0f32, 5.0f32), ux)
+    assert vec3_equals(p, vec3(3.0f32, 0.0f32, 0.0f32))
+    assert vec3_equals(r, vec3(0.0f32, 4.0f32, 5.0f32))
+    assert vec3_equals(vec3_project(a, vec3_zero()), vec3_zero())
+    assert vec3_equals(vec3_reject(a, vec3_zero()), a)
+
+    let o1 = vec3(2.0f32, 0.0f32, 0.0f32)
+    let o2 = vec3(3.0f32, 4.0f32, 0.0f32)
+    vec3_ortho_normalize(mut o1, mut o2)
+    assert vec3_equals(o1, ux)
+    assert vec3_equals(o2, uy)
+    assert float_equals(vec3_dot_product(o1, o2), 0.0f32)
+
+    let tr = matrix_translate(10.0f32, -5.0f32, 2.0f32)
+    assert vec3_equals(vec3_transform(vec3(1.0f32, 2.0f32, 3.0f32), tr), vec3(11.0f32, -3.0f32, 5.0f32))
+
+    let qz90 = quat_from_axis_angle(uz, PI * 0.5f32)
+    assert vec3_approx(vec3_rotate_by_quaternion(ux, qz90), uy, 0.0001f32)
+    assert vec3_approx(vec3_rotate_by_axis_angle(ux, uz, PI * 0.5f32), uy, 0.0001f32)
+
+    assert vec3_equals(vec3_move_towards(vec3_zero(), vec3(0.0f32, 10.0f32, 0.0f32), 4.0f32), vec3(0.0f32, 4.0f32, 0.0f32))
+    assert vec3_equals(vec3_move_towards(vec3_zero(), vec3(0.0f32, 2.0f32, 0.0f32), 4.0f32), vec3(0.0f32, 2.0f32, 0.0f32))
+    assert vec3_equals(vec3_lerp(vec3_zero(), vec3(10.0f32, 20.0f32, 30.0f32), 0.5f32), vec3(5.0f32, 10.0f32, 15.0f32))
+
+    let ch0 = vec3_cubic_hermite(vec3(1.0f32, 0.0f32, 0.0f32), uy, vec3(0.0f32, 1.0f32, 0.0f32), ux, 0.0f32)
+    let ch1 = vec3_cubic_hermite(vec3(1.0f32, 0.0f32, 0.0f32), uy, vec3(0.0f32, 1.0f32, 0.0f32), ux, 1.0f32)
+    let chm = vec3_cubic_hermite(vec3(0.0f32, 0.0f32, 0.0f32), vec3_zero(), vec3(2.0f32, 0.0f32, 0.0f32), vec3_zero(), 0.5f32)
+    assert vec3_equals(ch0, vec3(1.0f32, 0.0f32, 0.0f32))
+    assert vec3_equals(ch1, vec3(0.0f32, 1.0f32, 0.0f32))
+    assert vec3_equals(chm, vec3(1.0f32, 0.0f32, 0.0f32))
+
+    assert vec3_equals(vec3_reflect(vec3(1.0f32, -1.0f32, 0.0f32), uy), vec3(1.0f32, 1.0f32, 0.0f32))
+    assert vec3_equals(vec3_min(vec3(1.0f32, 5.0f32, 3.0f32), vec3(4.0f32, 2.0f32, 6.0f32)), vec3(1.0f32, 2.0f32, 3.0f32))
+    assert vec3_equals(vec3_max(vec3(1.0f32, 5.0f32, 3.0f32), vec3(4.0f32, 2.0f32, 6.0f32)), vec3(4.0f32, 5.0f32, 6.0f32))
+
+    let bc = vec3_barycenter(
+        vec3(0.25f32, 0.25f32, 0.0f32),
+        vec3(0.0f32, 0.0f32, 0.0f32),
+        vec3(1.0f32, 0.0f32, 0.0f32),
+        vec3(0.0f32, 1.0f32, 0.0f32),
+    )
+    assert vec3_equals(bc, vec3(0.5f32, 0.25f32, 0.25f32))
+
+    // Unproject clip origin through look-at + perspective returns point along camera forward ray
+    let view = matrix_look_at(vec3(0.0f32, 0.0f32, 5.0f32), vec3_zero(), uy)
+    let proj = matrix_perspective((60.0f32 * DEG2RAD).to_f64(), 1.0f64, 1.0f64, 100.0f64)
+    let near_world = vec3_unproject(vec3(0.0f32, 0.0f32, -1.0f32), proj, view)
+    assert vec3_approx(near_world, vec3(0.0f32, 0.0f32, 4.0f32), 0.001f32)
+
+    let arr3 = vec3_to_float_v(a)
+    assert arr3[0] == 1.0f32 && arr3[1] == 2.0f32 && arr3[2] == 3.0f32
+
+    assert vec3_equals(vec3_invert(vec3(2.0f32, 4.0f32, 5.0f32)), vec3(0.5f32, 0.25f32, 0.2f32))
+    assert vec3_equals(
+        vec3_clamp(vec3(-2.0f32, 5.0f32, 12.0f32), vec3_zero(), vec3(10.0f32, 10.0f32, 10.0f32)),
+        vec3(0.0f32, 5.0f32, 10.0f32),
+    )
+    assert vec3_equals(vec3_clamp_value(vec3(0.0f32, 6.0f32, 8.0f32), 1.0f32, 5.0f32), vec3(0.0f32, 3.0f32, 4.0f32))
+    assert vec3_equals(vec3_clamp_value(vec3(0.0f32, 0.3f32, 0.4f32), 2.0f32, 5.0f32), vec3(0.0f32, 1.2f32, 1.6f32))
+
+    assert vec3_equals(vec3_refract(vec3(0.0f32, -1.0f32, 0.0f32), uy, 0.75f32), vec3(0.0f32, -1.0f32, 0.0f32))
+    assert vec3_equals(vec3_refract(ux, uy, 2.0f32), vec3_zero())
+}
+
+test "Vector4 complete raymath suite" {
+    assert vec4_equals(vec4_zero(), vec4(0.0f32, 0.0f32, 0.0f32, 0.0f32))
+    assert vec4_equals(vec4_one(), vec4(1.0f32, 1.0f32, 1.0f32, 1.0f32))
+
+    let a = vec4(1.0f32, 2.0f32, 3.0f32, 4.0f32)
+    let b = vec4(2.0f32, 4.0f32, 6.0f32, 8.0f32)
+    assert vec4_equals(vec4_add(a, b), vec4(3.0f32, 6.0f32, 9.0f32, 12.0f32))
+    assert vec4_equals(vec4_add_value(a, 1.0f32), vec4(2.0f32, 3.0f32, 4.0f32, 5.0f32))
+    assert vec4_equals(vec4_subtract(b, a), a)
+    assert vec4_equals(vec4_subtract_value(b, 2.0f32), vec4(0.0f32, 2.0f32, 4.0f32, 6.0f32))
+
+    let v = vec4(2.0f32, 0.0f32, 0.0f32, 0.0f32)
+    assert float_equals(vec4_length(vec4(1.0f32, 1.0f32, 1.0f32, 1.0f32)), 2.0f32)
+    assert float_equals(vec4_length_sqr(a), 30.0f32)
+    assert float_equals(vec4_dot_product(a, b), 60.0f32)
+    assert float_equals(vec4_distance(vec4_zero(), vec4(1.0f32, 1.0f32, 1.0f32, 1.0f32)), 2.0f32)
+    assert float_equals(vec4_distance_sqr(vec4_zero(), a), 30.0f32)
+
+    assert vec4_equals(vec4_scale(a, 2.0f32), b)
+    assert vec4_equals(vec4_multiply(a, b), vec4(2.0f32, 8.0f32, 18.0f32, 32.0f32))
+    assert vec4_equals(vec4_negate(a), vec4(-1.0f32, -2.0f32, -3.0f32, -4.0f32))
+    assert vec4_equals(vec4_divide(b, a), vec4(2.0f32, 2.0f32, 2.0f32, 2.0f32))
+    assert vec4_equals(vec4_normalize(v), vec4(1.0f32, 0.0f32, 0.0f32, 0.0f32))
+    assert vec4_equals(vec4_normalize(vec4_zero()), vec4_zero())
+
+    assert vec4_equals(vec4_min(vec4(1.0f32, 5.0f32, 2.0f32, 9.0f32), vec4(3.0f32, 2.0f32, 4.0f32, 1.0f32)), vec4(1.0f32, 2.0f32, 2.0f32, 1.0f32))
+    assert vec4_equals(vec4_max(vec4(1.0f32, 5.0f32, 2.0f32, 9.0f32), vec4(3.0f32, 2.0f32, 4.0f32, 1.0f32)), vec4(3.0f32, 5.0f32, 4.0f32, 9.0f32))
+    assert vec4_equals(vec4_lerp(vec4_zero(), b, 0.5f32), a)
+    assert vec4_equals(vec4_move_towards(vec4_zero(), vec4(0.0f32, 0.0f32, 0.0f32, 10.0f32), 3.0f32), vec4(0.0f32, 0.0f32, 0.0f32, 3.0f32))
+    assert vec4_equals(vec4_move_towards(vec4_zero(), vec4(0.0f32, 0.0f32, 0.0f32, 2.0f32), 5.0f32), vec4(0.0f32, 0.0f32, 0.0f32, 2.0f32))
+    assert vec4_equals(vec4_invert(vec4(2.0f32, 4.0f32, 5.0f32, 10.0f32)), vec4(0.5f32, 0.25f32, 0.2f32, 0.1f32))
+}
+
+test "Quaternion complete raymath suite and round-trips" {
+    let id = quat_identity()
+    assert vec4_equals(id, vec4(0.0f32, 0.0f32, 0.0f32, 1.0f32))
+    assert float_equals(quat_length(id), 1.0f32)
+
+    let q1 = vec4(1.0f32, 2.0f32, 3.0f32, 4.0f32)
+    let q2 = vec4(2.0f32, 4.0f32, 6.0f32, 8.0f32)
+    assert vec4_equals(quat_add(q1, q2), vec4(3.0f32, 6.0f32, 9.0f32, 12.0f32))
+    assert vec4_equals(quat_add_value(q1, 1.0f32), vec4(2.0f32, 3.0f32, 4.0f32, 5.0f32))
+    assert vec4_equals(quat_subtract(q2, q1), q1)
+    assert vec4_equals(quat_subtract_value(q2, 2.0f32), vec4(0.0f32, 2.0f32, 4.0f32, 6.0f32))
+    assert vec4_equals(quat_scale(q1, 2.0f32), q2)
+    assert vec4_equals(quat_divide(q2, q1), vec4(2.0f32, 2.0f32, 2.0f32, 2.0f32))
+    assert vec4_equals(quat_lerp(vec4_zero(), q2, 0.5f32), q1)
+    assert float_equals(quat_length(quat_nlerp(id, quat_from_axis_angle(vec3(0.0f32, 1.0f32, 0.0f32), PI * 0.5f32), 0.5f32)), 1.0f32)
+
+    // Double-cover equality: q and -q represent the exact same rotation
+    let qy90 = quat_from_axis_angle(vec3(0.0f32, 1.0f32, 0.0f32), PI * 0.5f32)
+    assert quat_equals(qy90, vec4_negate(qy90))
+    assert quat_equals(quat_multiply(qy90, quat_invert(qy90)), id)
+
+    // Axis-angle round-trip
+    let (axis, angle) = quat_to_axis_angle(qy90)
+    assert vec3_approx(axis, vec3(0.0f32, 1.0f32, 0.0f32), 0.0001f32)
+    assert approx(angle, PI * 0.5f32, 0.0001f32)
+    let (id_axis, id_angle) = quat_to_axis_angle(id)
+    assert vec3_equals(id_axis, vec3(1.0f32, 0.0f32, 0.0f32)) && float_equals(id_angle, 0.0f32)
+
+    // Matrix round-trip (covers all 4 branches of quat_from_matrix)
+    let q_x = quat_from_axis_angle(vec3(1.0f32, 0.0f32, 0.0f32), PI)
+    let q_y = quat_from_axis_angle(vec3(0.0f32, 1.0f32, 0.0f32), PI)
+    let q_z = quat_from_axis_angle(vec3(0.0f32, 0.0f32, 1.0f32), PI)
+    assert quat_equals(quat_from_matrix(quat_to_matrix(qy90)), qy90)
+    assert quat_equals(quat_from_matrix(quat_to_matrix(q_x)), q_x)
+    assert quat_equals(quat_from_matrix(quat_to_matrix(q_y)), q_y)
+    assert quat_equals(quat_from_matrix(quat_to_matrix(q_z)), q_z)
+    assert matrix_approx(quat_to_matrix(qy90), matrix_rotate_y(PI * 0.5f32), 0.0001f32)
+
+    // Euler round-trip
+    let qe = quat_from_euler(0.3f32, -0.5f32, 0.7f32)
+    let e = quat_to_euler(qe)
+    assert approx(e.x, 0.3f32, 0.0002f32)
+    assert approx(e.y, -0.5f32, 0.0002f32)
+    assert approx(e.z, 0.7f32, 0.0002f32)
+
+    // Slerp including antipodal shortest-arc flip
+    let slerp_mid = quat_slerp(id, vec4_negate(qy90), 0.5f32)
+    let qy45 = quat_from_axis_angle(vec3(0.0f32, 1.0f32, 0.0f32), PI * 0.25f32)
+    assert quat_equals(slerp_mid, qy45)
+
+    // Cubic Hermite spline endpoints
+    let spl0 = quat_cubic_hermite_spline(id, vec4_zero(), qy90, vec4_zero(), 0.0f32)
+    let spl1 = quat_cubic_hermite_spline(id, vec4_zero(), qy90, vec4_zero(), 1.0f32)
+    assert quat_equals(spl0, id)
+    assert quat_equals(spl1, qy90)
+
+    // Vector3-to-Vector3 rotation including opposite 180-degree vectors
+    let q_xy = quat_from_vector3_to_vector3(vec3(1.0f32, 0.0f32, 0.0f32), vec3(0.0f32, 1.0f32, 0.0f32))
+    assert vec3_approx(vec3_rotate_by_quaternion(vec3(1.0f32, 0.0f32, 0.0f32), q_xy), vec3(0.0f32, 1.0f32, 0.0f32), 0.0001f32)
+    let q_opp = quat_from_vector3_to_vector3(vec3(1.0f32, 0.0f32, 0.0f32), vec3(-1.0f32, 0.0f32, 0.0f32))
+    assert vec3_approx(vec3_rotate_by_quaternion(vec3(1.0f32, 0.0f32, 0.0f32), q_opp), vec3(-1.0f32, 0.0f32, 0.0f32), 0.0001f32)
+
+    // QuaternionTransform with translation matrix
+    let qt = quat_transform(vec4(1.0f32, 2.0f32, 3.0f32, 1.0f32), matrix_translate(5.0f32, 6.0f32, 7.0f32))
+    assert vec4_equals(qt, vec4(6.0f32, 8.0f32, 10.0f32, 1.0f32))
+}
+
+test "Matrix complete 24/24 raymath suite" {
+    let id = matrix_identity()
+    assert float_equals(matrix_determinant(id), 1.0f32)
+    assert float_equals(matrix_trace(id), 4.0f32)
+
+    let sc = matrix_scale(2.0f32, 3.0f32, 4.0f32)
+    assert float_equals(matrix_determinant(sc), 24.0f32)
+    assert float_equals(matrix_trace(sc), 10.0f32)
+
+    let tr = matrix_translate(3.0f32, -4.0f32, 5.0f32)
+    let tr_t = matrix_transpose(tr)
+    assert float_equals(tr_t.m3, 3.0f32) && float_equals(tr_t.m7, -4.0f32) && float_equals(tr_t.m11, 5.0f32)
+    assert matrix_approx(matrix_transpose(tr_t), tr, 0.00001f32)
+
+    // Add, subtract, multiply_value
+    let two_id = matrix_add(id, id)
+    assert matrix_approx(two_id, matrix_multiply_value(id, 2.0f32), 0.00001f32)
+    assert matrix_approx(matrix_subtract(two_id, id), id, 0.00001f32)
+
+    // Invert: M * M^-1 == I
+    let rot_y = matrix_rotate_y(0.7f32)
+    let rot_x = matrix_rotate_x(-0.4f32)
+    let m = matrix_multiply(matrix_multiply(sc, rot_y), tr)
+    let m_inv = matrix_invert(m)
+    assert matrix_approx(matrix_multiply(m, m_inv), id, 0.0001f32)
+    assert matrix_approx(matrix_multiply(m_inv, m), id, 0.0001f32)
+
+    // Axis/Euler rotations
+    assert matrix_approx(matrix_rotate(vec3(1.0f32, 0.0f32, 0.0f32), -0.4f32), rot_x, 0.0001f32)
+    assert matrix_approx(matrix_rotate(vec3(0.0f32, 1.0f32, 0.0f32), 0.7f32), rot_y, 0.0001f32)
+    assert matrix_approx(matrix_rotate(vec3(0.0f32, 0.0f32, 1.0f32), 0.5f32), matrix_rotate_z(0.5f32), 0.0001f32)
+
+    let r_xyz = matrix_rotate_xyz(vec3(0.3f32, 0.4f32, 0.5f32))
+    let r_zyx = matrix_rotate_zyx(vec3(0.3f32, 0.4f32, 0.5f32))
+    assert approx(matrix_determinant(r_xyz), 1.0f32, 0.0001f32)
+    assert approx(matrix_determinant(r_zyx), 1.0f32, 0.0001f32)
+    assert matrix_approx(matrix_multiply(r_xyz, matrix_transpose(r_xyz)), id, 0.0001f32)
+    assert matrix_approx(matrix_multiply(r_zyx, matrix_transpose(r_zyx)), id, 0.0001f32)
+
+    // Projections and LookAt
+    let fr = matrix_frustum(-1.0f64, 1.0f64, -1.0f64, 1.0f64, 1.0f64, 100.0f64)
+    let persp = matrix_perspective((90.0f32 * DEG2RAD).to_f64(), 1.0f64, 1.0f64, 100.0f64)
+    assert matrix_approx(fr, persp, 0.0001f32)
+    assert approx(persp.m11, -1.0f32, 0.00001f32)
+
+    let ortho = matrix_ortho(-10.0f64, 10.0f64, -5.0f64, 5.0f64, 0.1f64, 100.0f64)
+    assert approx(ortho.m0, 0.1f32, 0.0001f32) && approx(ortho.m5, 0.2f32, 0.0001f32) && approx(ortho.m15, 1.0f32, 0.0001f32)
+
+    let view = matrix_look_at(vec3(0.0f32, 0.0f32, 10.0f32), vec3_zero(), vec3(0.0f32, 1.0f32, 0.0f32))
+    assert vec3_approx(vec3_transform(vec3_zero(), view), vec3(0.0f32, 0.0f32, -10.0f32), 0.0001f32)
+
+    // MatrixToFloatV packs column-major m0..m15
+    let f16 = matrix_to_float_v(tr)
+    assert f16[0] == 1.0f32 && f16[5] == 1.0f32 && f16[10] == 1.0f32 && f16[15] == 1.0f32
+    assert f16[12] == 3.0f32 && f16[13] == -4.0f32 && f16[14] == 5.0f32
+
+    // MatrixCompose <-> MatrixDecompose round-trip (positive scale and negative-scale reflection)
+    let t_in = vec3(4.0f32, -7.0f32, 12.0f32)
+    let r_in = quat_normalize(quat_from_euler(0.25f32, -0.6f32, 0.4f32))
+    let s_in = vec3(2.0f32, 3.0f32, 0.5f32)
+    let composed = matrix_compose(t_in, r_in, s_in)
+    let dec = matrix_decompose(composed)
+    assert vec3_approx(dec.translation, t_in, 0.0002f32)
+    assert quat_equals(dec.rotation, r_in)
+    assert vec3_approx(dec.scale, s_in, 0.0002f32)
+    assert matrix_approx(matrix_compose(dec.translation, dec.rotation, dec.scale), composed, 0.0002f32)
+
+    let refl = matrix_compose(vec3(1.0f32, 2.0f32, 3.0f32), quat_identity(), vec3(-2.0f32, 3.0f32, 4.0f32))
+    let dec_refl = matrix_decompose(refl)
+    assert matrix_approx(matrix_compose(dec_refl.translation, dec_refl.rotation, dec_refl.scale), refl, 0.0002f32)
+}
+
+test "raylib.camera complete 12/12 rcamera suite" {
+    assert raylib.camera.CAMERA_CULL_DISTANCE_NEAR == 0.05f64
+    assert raylib.camera.CAMERA_CULL_DISTANCE_FAR == 4000.0f64
+    assert raylib.camera.CAMERA_PROJECTION_PERSPECTIVE == 0
+    assert raylib.camera.CAMERA_PROJECTION_ORTHOGRAPHIC == 1
+
+    let cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 2.0f32, 10.0f32),
+        target: vec3(0.0f32, 2.0f32, 0.0f32),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 60.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+
+    // Orthonormal camera basis
+    let fwd = raylib.camera.get_camera_forward(cam)
+    let up = raylib.camera.get_camera_up(cam)
+    let right = raylib.camera.get_camera_right(cam)
+    assert vec3_approx(fwd, vec3(0.0f32, 0.0f32, -1.0f32), 0.0001f32)
+    assert vec3_approx(up, vec3(0.0f32, 1.0f32, 0.0f32), 0.0001f32)
+    assert vec3_approx(right, vec3(1.0f32, 0.0f32, 0.0f32), 0.0001f32)
+    assert approx(vec3_dot_product(fwd, right), 0.0f32, 0.0001f32)
+    assert approx(vec3_dot_product(fwd, up), 0.0f32, 0.0001f32)
+
+    // Movement: forward (world plane & free), right, up, move_to_target (with clamp)
+    let tilted = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 5.0f32, 10.0f32),
+        target: vec3(0.0f32, 0.0f32, 0.0f32),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 60.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_move_forward(mut tilted, 2.0f32, true)
+    assert approx(tilted.position.y, 5.0f32, 0.0001f32)
+    assert approx(tilted.position.z, 8.0f32, 0.0001f32)
+    assert approx(tilted.target.z, -2.0f32, 0.0001f32)
+
+    // Z-up world-plane branch (Raylib 6.2)
+    let zup_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, -10.0f32, 5.0f32),
+        target: vec3(0.0f32, 0.0f32, 0.0f32),
+        up: vec3(0.0f32, 0.0f32, 1.0f32),
+        fovy: 60.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_move_forward(mut zup_cam, 3.0f32, true)
+    assert approx(zup_cam.position.z, 5.0f32, 0.0001f32)
+    assert approx(zup_cam.position.y, -7.0f32, 0.0001f32)
+
+    raylib.camera.camera_move_right(mut cam, 3.0f32, true)
+    assert vec3_approx(cam.position, vec3(3.0f32, 2.0f32, 10.0f32), 0.0001f32)
+    assert vec3_approx(cam.target, vec3(3.0f32, 2.0f32, 0.0f32), 0.0001f32)
+
+    raylib.camera.camera_move_up(mut cam, -1.0f32)
+    assert vec3_approx(cam.position, vec3(3.0f32, 1.0f32, 10.0f32), 0.0001f32)
+    assert vec3_approx(cam.target, vec3(3.0f32, 1.0f32, 0.0f32), 0.0001f32)
+
+    raylib.camera.camera_move_to_target(mut cam, -4.0f32)
+    assert approx(vec3_distance(cam.position, cam.target), 6.0f32, 0.0001f32)
+    raylib.camera.camera_move_to_target(mut cam, -100.0f32)
+    assert approx(vec3_distance(cam.position, cam.target), 0.001f32, 0.0001f32)
+
+    // Yaw around position vs around target
+    let yaw_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 5.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_yaw(mut yaw_cam, PI * 0.5f32, true)
+    assert vec3_approx(yaw_cam.target, vec3_zero(), 0.0001f32)
+    assert vec3_approx(yaw_cam.position, vec3(5.0f32, 0.0f32, 0.0f32), 0.0002f32)
+    raylib.camera.camera_yaw(mut yaw_cam, -PI * 0.5f32, false)
+    assert vec3_approx(yaw_cam.position, vec3(5.0f32, 0.0f32, 0.0f32), 0.0002f32)
+    assert vec3_approx(yaw_cam.target, vec3(5.0f32, 0.0f32, -5.0f32), 0.0002f32)
+
+    // Free (non-world-plane) forward movement changes Y along tilted sightline
+    let free_fwd_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 3.0f32, 4.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 60.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_move_forward(mut free_fwd_cam, 5.0f32, false)
+    assert vec3_approx(free_fwd_cam.position, vec3_zero(), 0.0002f32)
+
+    // Pitch: lock_view prevents somersault (up & down); rotate_around_target & rotate_up
+    let pitch_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 5.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_pitch(mut pitch_cam, PI, raylib.camera.CameraPitchOptions {})
+    let pitched_fwd = raylib.camera.get_camera_forward(pitch_cam)
+    assert pitched_fwd.y > 0.99f32 && pitched_fwd.z < 0.0f32
+
+    raylib.camera.camera_pitch(mut pitch_cam, -PI * 2.0f32, raylib.camera.CameraPitchOptions {})
+    let pitched_down = raylib.camera.get_camera_forward(pitch_cam)
+    assert pitched_down.y < -0.99f32 && pitched_down.z < 0.0f32
+
+    let orbit_pitch_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 5.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_pitch(
+        mut orbit_pitch_cam,
+        PI * 0.25f32,
+        raylib.camera.CameraPitchOptions { rotate_around_target: true },
+    )
+    assert vec3_approx(orbit_pitch_cam.target, vec3_zero(), 0.0001f32)
+    assert orbit_pitch_cam.position.y < -3.0f32
+
+    let free_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 5.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_pitch(
+        mut free_cam,
+        PI * 0.5f32,
+        raylib.camera.CameraPitchOptions { lock_view: false, rotate_around_target: false, rotate_up: true },
+    )
+    assert vec3_approx(free_cam.up, vec3(0.0f32, 0.0f32, 1.0f32), 0.0002f32)
+
+    // Roll rotates up around forward
+    let roll_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 5.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    raylib.camera.camera_roll(mut roll_cam, PI * 0.5f32)
+    assert vec3_approx(roll_cam.up, vec3(1.0f32, 0.0f32, 0.0f32), 0.0002f32)
+
+    // View & Projection matrices (perspective, orthographic, and fallback)
+    let m_cam = raylib.sys.Camera3D {
+        position: vec3(0.0f32, 0.0f32, 10.0f32),
+        target: vec3_zero(),
+        up: vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 60.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_PERSPECTIVE,
+    }
+    let vm = raylib.camera.get_camera_view_matrix(m_cam)
+    assert matrix_approx(vm, matrix_look_at(m_cam.position, m_cam.target, m_cam.up), 0.00001f32)
+
+    let pm = raylib.camera.get_camera_projection_matrix(m_cam, 1.5f32)
+    let expected_pm = matrix_perspective(
+        (60.0f32 * DEG2RAD).to_f64(),
+        1.5f64,
+        raylib.camera.CAMERA_CULL_DISTANCE_NEAR,
+        raylib.camera.CAMERA_CULL_DISTANCE_FAR,
+    )
+    assert matrix_approx(pm, expected_pm, 0.00001f32)
+
+    let ortho_cam = raylib.sys.Camera3D {
+        position: m_cam.position,
+        target: m_cam.target,
+        up: m_cam.up,
+        fovy: 10.0f32,
+        projection: raylib.camera.CAMERA_PROJECTION_ORTHOGRAPHIC,
+    }
+    let om = raylib.camera.get_camera_projection_matrix(ortho_cam, 2.0f32)
+    let expected_om = matrix_ortho(
+        -10.0f64,
+        10.0f64,
+        -5.0f64,
+        5.0f64,
+        raylib.camera.CAMERA_CULL_DISTANCE_NEAR,
+        raylib.camera.CAMERA_CULL_DISTANCE_FAR,
+    )
+    assert matrix_approx(om, expected_om, 0.00001f32)
+
+    let unknown_cam = raylib.sys.Camera3D {
+        position: m_cam.position,
+        target: m_cam.target,
+        up: m_cam.up,
+        fovy: 60.0f32,
+        projection: 99,
+    }
+    assert matrix_approx(raylib.camera.get_camera_projection_matrix(unknown_cam, 1.0f32), matrix_identity(), 0.00001f32)
 }

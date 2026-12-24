@@ -1,0 +1,200 @@
+/// Complete pure-Blood port of Raylib 6.2 `rcamera.h` (12/12) over `raylib.sys.Camera3D`
+/// and `raylib.math` (zero FFI; VM-compatible).
+namespace raylib.camera
+
+/// Default projection matrix near culling plane distance (`RL_CULL_DISTANCE_NEAR` in Raylib 6.2).
+pub const CAMERA_CULL_DISTANCE_NEAR: f64 = 0.05f64
+/// Default projection matrix far culling plane distance (`RL_CULL_DISTANCE_FAR` in Raylib 6.2).
+pub const CAMERA_CULL_DISTANCE_FAR: f64 = 4000.0f64
+/// Perspective camera projection constant (`raylib.sys.CAMERA_PERSPECTIVE = 0`).
+pub const CAMERA_PROJECTION_PERSPECTIVE: i32 = raylib.sys.CAMERA_PERSPECTIVE
+/// Orthographic camera projection constant (`raylib.sys.CAMERA_ORTHOGRAPHIC = 1`).
+pub const CAMERA_PROJECTION_ORTHOGRAPHIC: i32 = raylib.sys.CAMERA_ORTHOGRAPHIC
+
+// ---------------------------------------------------------------------------
+// Camera Basis Vectors (3/12)
+// ---------------------------------------------------------------------------
+
+/// Return the camera's normalized forward direction (`normalize(target - position)`).
+pub fn get_camera_forward(camera: raylib.sys.Camera3D) -> raylib.sys.Vector3 {
+    raylib.math.vec3_normalize(raylib.math.vec3_subtract(camera.target, camera.position))
+}
+
+/// Return the camera's normalized up direction (not necessarily perpendicular to forward).
+pub fn get_camera_up(camera: raylib.sys.Camera3D) -> raylib.sys.Vector3 {
+    raylib.math.vec3_normalize(camera.up)
+}
+
+/// Return the camera's normalized right direction (`normalize(cross(forward, up))`).
+pub fn get_camera_right(camera: raylib.sys.Camera3D) -> raylib.sys.Vector3 {
+    let forward = get_camera_forward(camera)
+    let up = get_camera_up(camera)
+    raylib.math.vec3_normalize(raylib.math.vec3_cross_product(forward, up))
+}
+
+// ---------------------------------------------------------------------------
+// Camera Movement (4/12)
+// ---------------------------------------------------------------------------
+
+/// Move `camera` (both `position` and `target`) forward by `distance`.
+/// When `move_in_world_plane` is true, projects movement onto the dominant world plane defined by `camera.up`.
+pub fn camera_move_forward(mut camera: raylib.sys.Camera3D, distance: f32, move_in_world_plane: bool) {
+    let forward = get_camera_forward(camera)
+
+    if move_in_world_plane {
+        if std.f32.abs(camera.up.z) > 0.7071f32 {
+            forward.z = 0.0f32
+        } else if std.f32.abs(camera.up.x) > 0.7071f32 {
+            forward.x = 0.0f32
+        } else {
+            forward.y = 0.0f32
+        }
+        forward = raylib.math.vec3_normalize(forward)
+    }
+
+    let step = raylib.math.vec3_scale(forward, distance)
+    camera.position = raylib.math.vec3_add(camera.position, step)
+    camera.target = raylib.math.vec3_add(camera.target, step)
+}
+
+/// Move `camera` (both `position` and `target`) along its normalized `up` direction by `distance`.
+pub fn camera_move_up(mut camera: raylib.sys.Camera3D, distance: f32) {
+    let step = raylib.math.vec3_scale(get_camera_up(camera), distance)
+    camera.position = raylib.math.vec3_add(camera.position, step)
+    camera.target = raylib.math.vec3_add(camera.target, step)
+}
+
+/// Move `camera` (both `position` and `target`) along its right direction by `distance`.
+/// When `move_in_world_plane` is true, projects movement onto the dominant world plane defined by `camera.up`.
+pub fn camera_move_right(mut camera: raylib.sys.Camera3D, distance: f32, move_in_world_plane: bool) {
+    let right = get_camera_right(camera)
+
+    if move_in_world_plane {
+        if std.f32.abs(camera.up.z) > 0.7071f32 {
+            right.z = 0.0f32
+        } else if std.f32.abs(camera.up.x) > 0.7071f32 {
+            right.x = 0.0f32
+        } else {
+            right.y = 0.0f32
+        }
+        right = raylib.math.vec3_normalize(right)
+    }
+
+    let step = raylib.math.vec3_scale(right, distance)
+    camera.position = raylib.math.vec3_add(camera.position, step)
+    camera.target = raylib.math.vec3_add(camera.target, step)
+}
+
+/// Adjust camera distance from `target` by `delta` (clamped to a minimum distance of `0.001`).
+pub fn camera_move_to_target(mut camera: raylib.sys.Camera3D, delta: f32) {
+    let distance = raylib.math.vec3_distance(camera.position, camera.target) + delta
+    if distance <= 0.0f32 {
+        distance = 0.001f32
+    }
+    let forward = get_camera_forward(camera)
+    camera.position = raylib.math.vec3_add(camera.target, raylib.math.vec3_scale(forward, -distance))
+}
+
+// ---------------------------------------------------------------------------
+// Camera Rotation (3/12)
+// ---------------------------------------------------------------------------
+
+/// Rotate `camera` around its `up` vector by `angle` radians (yaw).
+/// Orbits `position` around `target` when `rotate_around_target` is true; otherwise rotates `target` around `position`.
+pub fn camera_yaw(mut camera: raylib.sys.Camera3D, angle: f32, rotate_around_target: bool) {
+    let up = get_camera_up(camera)
+    let target_position = raylib.math.vec3_subtract(camera.target, camera.position)
+    target_position = raylib.math.vec3_rotate_by_axis_angle(target_position, up, angle)
+
+    if rotate_around_target {
+        camera.position = raylib.math.vec3_subtract(camera.target, target_position)
+    } else {
+        camera.target = raylib.math.vec3_add(camera.position, target_position)
+    }
+}
+
+/// Options controlling `camera_pitch` rotation behavior (mirrors `rcamera.h` `CameraPitch` flags).
+@derive(Copy, Eq)
+pub struct CameraPitchOptions {
+    /// Prevent over-rotation past straight up/down ("somersaults").
+    pub lock_view: bool = true
+    /// Orbit `position` around `target` when true; rotate `target` around `position` when false.
+    pub rotate_around_target: bool = false
+    /// Rotate `camera.up` around the right axis as well (typically useful in free-camera mode).
+    pub rotate_up: bool = false
+}
+
+/// Rotate `camera` around its `right` vector by `angle` radians (pitch).
+/// Uses `CameraPitchOptions` (grouping `lock_view`, `rotate_around_target`, and `rotate_up`
+/// to prevent transposing boolean flags at call sites).
+pub fn camera_pitch(mut camera: raylib.sys.Camera3D, angle: f32, options: CameraPitchOptions) {
+    let up = get_camera_up(camera)
+    let target_position = raylib.math.vec3_subtract(camera.target, camera.position)
+    let clamped_angle = angle
+
+    if options.lock_view {
+        let max_angle_up = raylib.math.vec3_angle(up, target_position) - 0.001f32
+        if clamped_angle > max_angle_up {
+            clamped_angle = max_angle_up
+        }
+
+        let max_angle_down = -raylib.math.vec3_angle(raylib.math.vec3_negate(up), target_position) + 0.001f32
+        if clamped_angle < max_angle_down {
+            clamped_angle = max_angle_down
+        }
+    }
+
+    let right = get_camera_right(camera)
+    target_position = raylib.math.vec3_rotate_by_axis_angle(target_position, right, clamped_angle)
+
+    if options.rotate_around_target {
+        camera.position = raylib.math.vec3_subtract(camera.target, target_position)
+    } else {
+        camera.target = raylib.math.vec3_add(camera.position, target_position)
+    }
+
+    if options.rotate_up {
+        camera.up = raylib.math.vec3_rotate_by_axis_angle(camera.up, right, clamped_angle)
+    }
+}
+
+/// Rotate `camera.up` around its forward direction by `angle` radians (roll).
+pub fn camera_roll(mut camera: raylib.sys.Camera3D, angle: f32) {
+    let forward = get_camera_forward(camera)
+    camera.up = raylib.math.vec3_rotate_by_axis_angle(camera.up, forward, angle)
+}
+
+// ---------------------------------------------------------------------------
+// Camera Matrices (2/12)
+// ---------------------------------------------------------------------------
+
+/// Compute the camera's view matrix (`matrix_look_at(position, target, up)`).
+pub fn get_camera_view_matrix(camera: raylib.sys.Camera3D) -> raylib.sys.Matrix {
+    raylib.math.matrix_look_at(camera.position, camera.target, camera.up)
+}
+
+/// Compute the camera's projection matrix for viewport `aspect` (`width / height`).
+/// Uses `CAMERA_CULL_DISTANCE_NEAR` (`0.05`) and `CAMERA_CULL_DISTANCE_FAR` (`4000.0`).
+pub fn get_camera_projection_matrix(camera: raylib.sys.Camera3D, aspect: f32) -> raylib.sys.Matrix {
+    if camera.projection == CAMERA_PROJECTION_PERSPECTIVE {
+        raylib.math.matrix_perspective(
+            (camera.fovy * raylib.math.DEG2RAD).to_f64(),
+            aspect.to_f64(),
+            CAMERA_CULL_DISTANCE_NEAR,
+            CAMERA_CULL_DISTANCE_FAR,
+        )
+    } else if camera.projection == CAMERA_PROJECTION_ORTHOGRAPHIC {
+        let top = camera.fovy.to_f64() / 2.0f64
+        let right = top * aspect.to_f64()
+        raylib.math.matrix_ortho(
+            -right,
+            right,
+            -top,
+            top,
+            CAMERA_CULL_DISTANCE_NEAR,
+            CAMERA_CULL_DISTANCE_FAR,
+        )
+    } else {
+        raylib.math.matrix_identity()
+    }
+}

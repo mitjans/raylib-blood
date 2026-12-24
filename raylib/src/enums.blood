@@ -1024,3 +1024,60 @@ pub fn FontType.from_c(raw: i32) -> Option<FontType> {
         _ => .None
     }
 }
+
+/// 3D camera control modes for `Raylib.update_camera`.
+@derive(Copy, Eq)
+pub enum CameraMode {
+    Custom
+    Free
+    Orbital
+    FirstPerson
+    ThirdPerson
+}
+
+/// Convert `CameraMode` to its Raylib C value.
+pub fn CameraMode.to_c(m: CameraMode) -> i32 {
+    match m {
+        .Custom => raylib.sys.CAMERA_CUSTOM
+        .Free => raylib.sys.CAMERA_FREE
+        .Orbital => raylib.sys.CAMERA_ORBITAL
+        .FirstPerson => raylib.sys.CAMERA_FIRST_PERSON
+        .ThirdPerson => raylib.sys.CAMERA_THIRD_PERSON
+    }
+}
+
+/// Convert a Raylib C `CameraMode` integer value to `Option<CameraMode>`.
+pub fn CameraMode.from_c(raw: i32) -> Option<CameraMode> {
+    match raw {
+        0 => .Some(.Custom)
+        1 => .Some(.Free)
+        2 => .Some(.Orbital)
+        3 => .Some(.FirstPerson)
+        4 => .Some(.ThirdPerson)
+        _ => .None
+    }
+}
+
+/// 3D camera projection modes (`Camera3D.projection`).
+@derive(Copy, Eq)
+pub enum CameraProjection {
+    Perspective
+    Orthographic
+}
+
+/// Convert `CameraProjection` to its Raylib C value.
+pub fn CameraProjection.to_c(p: CameraProjection) -> i32 {
+    match p {
+        .Perspective => raylib.sys.CAMERA_PERSPECTIVE
+        .Orthographic => raylib.sys.CAMERA_ORTHOGRAPHIC
+    }
+}
+
+/// Convert a Raylib C `CameraProjection` integer value to `Option<CameraProjection>`.
+pub fn CameraProjection.from_c(raw: i32) -> Option<CameraProjection> {
+    match raw {
+        0 => .Some(.Perspective)
+        1 => .Some(.Orthographic)
+        _ => .None
+    }
+}

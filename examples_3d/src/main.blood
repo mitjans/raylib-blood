@@ -1,0 +1,378 @@
+/// Interactive 3D + Ray Picking + Procedural Audio Raylib 6.2 demo in Blood.
+/// Run via: `blood run examples_3d.main`
+/// Demonstrates:
+///   - Transitive vendored C + macOS framework linking (zero `ffi` block in `examples_3d/package.blood`)
+///   - Scoped `raylib.draw` + `d.mode_3d(camera)` (`Draw3D` fluent primitives, wireframes, billboards)
+///   - Pure-Blood `raylib.camera` (12/12 `rcamera.h`) + `Raylib.update_camera` Orbital/Free toggle
+///   - Mouse ray picking via `get_screen_to_world_ray` + `get_ray_collision_box` / `get_ray_collision_sphere`
+///   - Leak-proof `linear struct` handles (`Image`, `Texture2D`, `Wave`, `Sound`) with `defer` cleanup
+///   - Procedural WAV chime audio (`build_sine_wav`) pitched per picked object
+namespace examples_3d
+
+@derive(Copy, Eq)
+priv enum PropKind {
+    Cube
+    Sphere
+    Cylinder
+    Capsule
+    Cone
+}
+
+@derive(Copy)
+priv struct SceneProp {
+    kind: PropKind
+    pos: raylib.sys.Vector3
+    size: raylib.sys.Vector3
+    color: raylib.sys.Color
+    pitch: f32
+}
+
+priv fn prop_label(kind: PropKind) -> str {
+    match kind {
+        .Cube => "Crimson Cube"
+        .Sphere => "Golden Sphere"
+        .Cylinder => "Azure Cylinder"
+        .Capsule => "Emerald Capsule"
+        .Cone => "Amber Cone"
+    }
+}
+
+priv fn make_props() -> Vec<SceneProp> {
+    [
+        SceneProp {
+            kind: .Cube,
+            pos: raylib.math.vec3(-3.0f32, 0.8f32, 0.0f32),
+            size: raylib.math.vec3(1.6f32, 1.6f32, 1.6f32),
+            color: raylib.RED,
+            pitch: 1.0f32,
+        },
+        SceneProp {
+            kind: .Sphere,
+            pos: raylib.math.vec3(0.0f32, 1.1f32, 0.0f32),
+            size: raylib.math.vec3(1.0f32, 1.0f32, 1.0f32),
+            color: raylib.GOLD,
+            pitch: 1.122f32,
+        },
+        SceneProp {
+            kind: .Cylinder,
+            pos: raylib.math.vec3(3.0f32, 0.0f32, 0.0f32),
+            size: raylib.math.vec3(0.8f32, 2.0f32, 0.8f32),
+            color: raylib.SKYBLUE,
+            pitch: 1.26f32,
+        },
+        SceneProp {
+            kind: .Capsule,
+            pos: raylib.math.vec3(-1.8f32, 0.6f32, -3.0f32),
+            size: raylib.math.vec3(0.55f32, 1.6f32, 0.55f32),
+            color: raylib.LIME,
+            pitch: 1.335f32,
+        },
+        SceneProp {
+            kind: .Cone,
+            pos: raylib.math.vec3(2.0f32, 0.0f32, -3.0f32),
+            size: raylib.math.vec3(0.9f32, 2.1f32, 0.9f32),
+            color: raylib.ORANGE,
+            pitch: 1.498f32,
+        },
+    ]
+}
+
+priv fn prop_bounds(prop: SceneProp) -> raylib.sys.BoundingBox {
+    match prop.kind {
+        .Cube => {
+            let hx = prop.size.x * 0.5f32
+            let hy = prop.size.y * 0.5f32
+            let hz = prop.size.z * 0.5f32
+            raylib.sys.BoundingBox {
+                min: raylib.math.vec3(prop.pos.x - hx, prop.pos.y - hy, prop.pos.z - hz),
+                max: raylib.math.vec3(prop.pos.x + hx, prop.pos.y + hy, prop.pos.z + hz),
+            }
+        }
+        .Sphere => {
+            let r = prop.size.x
+            raylib.sys.BoundingBox {
+                min: raylib.math.vec3(prop.pos.x - r, prop.pos.y - r, prop.pos.z - r),
+                max: raylib.math.vec3(prop.pos.x + r, prop.pos.y + r, prop.pos.z + r),
+            }
+        }
+        .Cylinder => {
+            let r = prop.size.x
+            raylib.sys.BoundingBox {
+                min: raylib.math.vec3(prop.pos.x - r, prop.pos.y, prop.pos.z - r),
+                max: raylib.math.vec3(prop.pos.x + r, prop.pos.y + prop.size.y, prop.pos.z + r),
+            }
+        }
+        .Capsule => {
+            let r = prop.size.x
+            raylib.sys.BoundingBox {
+                min: raylib.math.vec3(prop.pos.x - r, prop.pos.y - r, prop.pos.z - r),
+                max: raylib.math.vec3(prop.pos.x + r, prop.pos.y + prop.size.y + r, prop.pos.z + r),
+            }
+        }
+        .Cone => {
+            let r = prop.size.x
+            raylib.sys.BoundingBox {
+                min: raylib.math.vec3(prop.pos.x - r, prop.pos.y, prop.pos.z - r),
+                max: raylib.math.vec3(prop.pos.x + r, prop.pos.y + prop.size.y, prop.pos.z + r),
+            }
+        }
+    }
+}
+
+priv fn pick_prop(pick_ray: raylib.sys.Ray, prop: SceneProp) -> raylib.sys.RayCollision needs { raylib.Raylib } {
+    match prop.kind {
+        .Sphere => raylib.Raylib.get_ray_collision_sphere(pick_ray, prop.pos, prop.size.x)
+        _ => raylib.Raylib.get_ray_collision_box(pick_ray, prop_bounds(prop))
+    }
+}
+
+priv fn build_billboard_texture() -> Option<raylib.Texture2D> needs { raylib.Raylib } {
+    let c1 = raylib.math.rgb(255u8, 224u8, 102u8)
+    let c2 = raylib.math.rgb(42u8, 157u8, 244u8)
+    let .Some(img) = raylib.Raylib.gen_image_checked(64, 64, 16, 16, c1, c2) else { return .None }
+    defer raylib.Raylib.unload_image(move img)
+    raylib.Raylib.image_draw_rectangle_lines_ex(mut img, raylib.math.rect(0.0f32, 0.0f32, 64.0f32, 64.0f32), 4, raylib.WHITE)
+    raylib.Raylib.load_texture_from_image(img)
+}
+
+priv fn build_chime_sound(freq_hz: f32, duration_secs: f32, volume: f32) -> Option<raylib.Sound> needs { raylib.Raylib, raylib.Audio } {
+    let wav_bytes = raylib.build_sine_wav(44100u32, freq_hz, duration_secs, volume)
+    let .Some(wave) = raylib.Raylib.load_wave_from_memory(".wav", wav_bytes.view_of()) else { return .None }
+    defer raylib.Raylib.unload_wave(move wave)
+    raylib.Audio.load_sound_from_wave(wave)
+}
+
+priv fn unload_opt_sound(move sound: Option<raylib.Sound>) needs { raylib.Audio } {
+    if move sound is .Some(s) {
+        raylib.Audio.unload_sound(move s)
+    }
+}
+
+priv fn unload_opt_texture(move tex: Option<raylib.Texture2D>) needs { raylib.Raylib } {
+    if move tex is .Some(t) {
+        raylib.Raylib.unload_texture(move t)
+    }
+}
+
+priv fn default_camera() -> raylib.sys.Camera3D {
+    raylib.sys.Camera3D {
+        position: raylib.math.vec3(7.5f32, 5.5f32, 8.5f32),
+        target: raylib.math.vec3(0.0f32, 0.8f32, -1.0f32),
+        up: raylib.math.vec3(0.0f32, 1.0f32, 0.0f32),
+        fovy: 45.0f32,
+        projection: raylib.CameraProjection.Perspective.to_c(),
+    }
+}
+
+priv fn run_scene() needs { raylib.Raylib, raylib.Window, raylib.Audio } {
+    let beacon_tex = build_billboard_texture()
+    defer unload_opt_texture(move beacon_tex)
+
+    let pick_sfx = build_chime_sound(440.0f32, 0.14f32, 0.35f32)
+    defer unload_opt_sound(move pick_sfx)
+
+    let props = make_props()
+    let cam = default_camera()
+    let orbital_mode = true
+    let selected_idx: Option<u64> = .None
+    let last_ray: Option<raylib.sys.Ray> = .None
+    let last_hit_point = raylib.math.vec3_zero()
+    let picks_count: u64 = 0u64
+
+    let sky_bg = raylib.math.rgb(18u8, 24u8, 36u8)
+    let ground_col = raylib.math.rgb(34u8, 42u8, 56u8)
+    let hud_bg = raylib.math.rgba(12u8, 16u8, 24u8, 215u8)
+    let wire_dim = raylib.math.rgba(255u8, 255u8, 255u8, 90u8)
+
+    while !raylib.Window.should_close() {
+        let dt = raylib.math.clamp(raylib.Window.frame_time(), 0.0f32, 0.05f32)
+
+        // Toggle Orbital vs Free camera controls
+        if raylib.Raylib.is_key_pressed(.Tab) || raylib.Raylib.is_key_pressed(.C) {
+            orbital_mode = !orbital_mode
+        }
+        // Toggle Perspective vs Orthographic projection
+        if raylib.Raylib.is_key_pressed(.P) {
+            if cam.projection == raylib.CameraProjection.Perspective.to_c() {
+                cam.projection = raylib.CameraProjection.Orthographic.to_c()
+                cam.fovy = 10.0f32
+            } else {
+                cam.projection = raylib.CameraProjection.Perspective.to_c()
+                cam.fovy = 45.0f32
+            }
+        }
+        if raylib.Raylib.is_key_pressed(.R) {
+            cam = default_camera()
+            selected_idx = .None
+            last_ray = .None
+        }
+
+        // Camera controls using pure-Blood `raylib.camera` + `Raylib.update_camera`
+        if orbital_mode {
+            raylib.Raylib.update_camera(mut cam, .Orbital)
+        } else {
+            let move_speed = 6.5f32 * dt
+            if raylib.Raylib.is_key_down(.W) || raylib.Raylib.is_key_down(.Up) {
+                raylib.camera.camera_move_forward(mut cam, move_speed, true)
+            }
+            if raylib.Raylib.is_key_down(.S) || raylib.Raylib.is_key_down(.Down) {
+                raylib.camera.camera_move_forward(mut cam, -move_speed, true)
+            }
+            if raylib.Raylib.is_key_down(.D) || raylib.Raylib.is_key_down(.Right) {
+                raylib.camera.camera_move_right(mut cam, move_speed, true)
+            }
+            if raylib.Raylib.is_key_down(.A) || raylib.Raylib.is_key_down(.Left) {
+                raylib.camera.camera_move_right(mut cam, -move_speed, true)
+            }
+            if raylib.Raylib.is_key_down(.E) {
+                raylib.camera.camera_move_up(mut cam, move_speed)
+            }
+            if raylib.Raylib.is_key_down(.Q) {
+                raylib.camera.camera_move_up(mut cam, -move_speed)
+            }
+            if raylib.Raylib.is_mouse_button_down(.Right) {
+                let delta = raylib.Raylib.mouse_delta()
+                raylib.camera.camera_yaw(mut cam, -delta.x * 0.004f32, false)
+                raylib.camera.camera_pitch(mut cam, -delta.y * 0.004f32, raylib.camera.CameraPitchOptions { lock_view: true })
+            }
+        }
+        let wheel = raylib.Raylib.mouse_wheel_move()
+        if wheel != 0.0f32 {
+            raylib.camera.camera_move_to_target(mut cam, -wheel * 1.1f32)
+        }
+
+        // Ray picking under mouse cursor
+        let mouse_pos = raylib.Raylib.mouse_position()
+        let cursor_ray = raylib.Raylib.get_screen_to_world_ray(mouse_pos, cam)
+        let hovered_idx: Option<u64> = .None
+        let best_dist: f32 = 1000000.0f32
+        let best_point = raylib.math.vec3_zero()
+        for i in 0u64..props.len() {
+            let hit = pick_prop(cursor_ray, props[i])
+            if hit.hit && hit.distance < best_dist {
+                best_dist = hit.distance
+                best_point = hit.point
+                hovered_idx = .Some(i)
+            }
+        }
+
+        if raylib.Raylib.is_mouse_button_pressed(.Left) {
+            if hovered_idx is .Some(idx) {
+                selected_idx = .Some(idx)
+                last_ray = .Some(cursor_ray)
+                last_hit_point = best_point
+                picks_count += 1u64
+                if pick_sfx is .Some(s) {
+                    raylib.Audio.set_sound_pitch(s, props[idx].pitch)
+                    raylib.Audio.play_sound(s)
+                }
+            }
+        }
+
+        // Render 3D scene + 2D HUD inside scoped guards
+        raylib.draw { mut d =>
+            d.clear(sky_bg)
+            d.mode_3d(cam) { mut d3 =>
+                // Ground plane + grid + origin axes
+                d3.plane(raylib.math.vec3(0.0f32, -0.02f32, -1.0f32), raylib.math.vec2(18.0f32, 18.0f32), ground_col)
+                d3.grid(18, 1.0f32)
+                d3.line_3d(raylib.math.vec3_zero(), raylib.math.vec3(2.0f32, 0.0f32, 0.0f32), raylib.RED)
+                d3.line_3d(raylib.math.vec3_zero(), raylib.math.vec3(0.0f32, 2.0f32, 0.0f32), raylib.GREEN)
+                d3.line_3d(raylib.math.vec3_zero(), raylib.math.vec3(0.0f32, 0.0f32, 2.0f32), raylib.BLUE)
+                d3.circle_3d(raylib.math.vec3(0.0f32, 0.03f32, -1.0f32), 5.5f32, raylib.math.vec3(1.0f32, 0.0f32, 0.0f32), 90.0f32, raylib.DARKGRAY)
+
+                // Draw all pickable 3D primitives
+                for i in 0u64..props.len() {
+                    let prop = props[i]
+                    let is_hovered = hovered_idx is .Some(hi) && hi == i
+                    let is_selected = selected_idx is .Some(si) && si == i
+                    let fill_col = if is_hovered {
+                        raylib.math.color_lerp(prop.color, raylib.WHITE, 0.35f32)
+                    } else {
+                        prop.color
+                    }
+                    let wire_col = if is_selected { raylib.YELLOW } else { wire_dim }
+
+                    match prop.kind {
+                        .Cube => {
+                            d3.cube_v(prop.pos, prop.size, fill_col)
+                            d3.cube_wires_v(prop.pos, prop.size, wire_col)
+                        }
+                        .Sphere => {
+                            d3.sphere_ex(prop.pos, prop.size.x, 16, 16, fill_col)
+                            d3.sphere_wires(prop.pos, prop.size.x + 0.02f32, 8, 12, wire_col)
+                        }
+                        .Cylinder => {
+                            d3.cylinder(prop.pos, prop.size.x, prop.size.x, prop.size.y, 16, fill_col)
+                            d3.cylinder_wires(prop.pos, prop.size.x, prop.size.x, prop.size.y, 16, wire_col)
+                        }
+                        .Capsule => {
+                            let cap_end = raylib.math.vec3(prop.pos.x, prop.pos.y + prop.size.y, prop.pos.z)
+                            d3.capsule(prop.pos, cap_end, prop.size.x, 8, 12, fill_col)
+                            d3.capsule_wires(prop.pos, cap_end, prop.size.x, 8, 12, wire_col)
+                        }
+                        .Cone => {
+                            d3.cylinder(prop.pos, 0.0f32, prop.size.x, prop.size.y, 16, fill_col)
+                            d3.cylinder_wires(prop.pos, 0.0f32, prop.size.x, prop.size.y, 16, wire_col)
+                        }
+                    }
+
+                    if is_hovered || is_selected {
+                        let box_col = if is_selected { raylib.YELLOW } else { raylib.RAYWHITE }
+                        d3.bounding_box(prop_bounds(prop), box_col)
+                    }
+                }
+
+                // Floating procedural checked billboard above the selected prop (or center beacon)
+                if beacon_tex is .Some(tex) {
+                    let beacon_pos = match selected_idx {
+                        .Some(si) => {
+                            let b = prop_bounds(props[si])
+                            raylib.math.vec3(props[si].pos.x, b.max.y + 1.0f32, props[si].pos.z)
+                        }
+                        .None => raylib.math.vec3(0.0f32, 3.2f32, -1.0f32)
+                    }
+                    d3.billboard(cam, tex, beacon_pos, 1.0f32, raylib.WHITE)
+                }
+
+                // Visualize the last clicked ray and hit marker
+                if last_ray is .Some(r) {
+                    d3.ray(r, raylib.MAGENTA)
+                    d3.sphere(last_hit_point, 0.12f32, raylib.MAGENTA)
+                }
+            }
+
+            // 2D HUD overlay
+            let mode_str = if orbital_mode { "Orbital" } else { "Free (WASD+QE+RMB)" }
+            let proj_str = if cam.projection == raylib.CameraProjection.Perspective.to_c() { "Perspective" } else { "Orthographic" }
+            let sel_str = match selected_idx {
+                .Some(si) => prop_label(props[si].kind)
+                .None => "None (click a 3D shape)"
+            }
+            d.rectangle_rounded(raylib.math.rect(12.0f32, 12.0f32, 560.0f32, 108.0f32), 0.16f32, 8, hud_bg)
+            d.fps(24, 22)
+            d.text_cstr(c"Blood + Raylib 6.2 | 3D Scene, Ray Picking & Audio", 118, 22, 18, raylib.SKYBLUE)
+            d.text("Camera: $mode_str  |  Projection: $proj_str", 24, 48, 15, raylib.RAYWHITE)
+            d.text("Selected: $sel_str  |  Picks: $picks_count", 24, 70, 15, raylib.GOLD)
+            d.text_cstr(c"Tab/C: Camera Mode | P: Projection | Wheel: Zoom | LMB: Pick | R: Reset", 24, 94, 13, raylib.LIGHTGRAY)
+        }
+    }
+}
+
+/// Interactive 3D Raylib 6.2 demo entry point (`blood run examples_3d.main`).
+pub fn main() {
+    let flags = std.Flags32.of(raylib.ConfigFlag.VsyncHint)
+        .with(raylib.ConfigFlag.WindowResizable)
+        .with(raylib.ConfigFlag.Msaa4xHint)
+    let cfg = raylib.WindowConfig {
+        width: 1024,
+        height: 600,
+        title: "Blood Raylib 6.2 — 3D Scene, Ray Picking & Procedural Audio",
+        target_fps: 60,
+        flags,
+        log_level: .Some(.Warning),
+    }
+    provide { raylib.Live, raylib.Window.Live(cfg), raylib.Audio.Live } {
+        run_scene()
+    }
+}

@@ -1,0 +1,8 @@
+Package {
+    name: "examples_3d"
+    version: "0.1.0"
+    entry: "examples_3d.main"
+    deps: [
+        Dep { name: "raylib", source: .Path { path: "../raylib" }, allow_ffi: true }
+    ]
+}

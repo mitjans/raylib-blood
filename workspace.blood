@@ -2,5 +2,6 @@ Workspace {
     members: [
         "raylib"
         "examples"
+        "examples_3d"
     ]
 }

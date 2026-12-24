@@ -1,4 +1,5 @@
-/// Pure-Blood 2D and core math utilities over `raylib.sys` types (zero FFI; VM-compatible).
+/// Complete pure-Blood port of Raylib 6.2 `raymath.h` (146/146) plus Rectangle, Color, and
+/// constructor helpers over `raylib.sys` types (zero FFI; VM-compatible).
 namespace raylib.math
 
 /// Default floating-point comparison tolerance matching `raymath.h`.
@@ -484,4 +485,1356 @@ pub fn matrix_scale(x: f32, y: f32, z: f32) -> raylib.sys.Matrix {
         m2: 0.0f32, m6: 0.0f32, m10: z, m14: 0.0f32,
         m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
     }
+}
+
+/// Decomposed components of a 4x4 affine transformation matrix returned by `matrix_decompose`.
+@derive(Copy, Eq)
+pub struct MatrixDecomposed {
+    /// Extracted translation vector (`m12`, `m13`, `m14`).
+    pub translation: raylib.sys.Vector3
+    /// Extracted unit rotation quaternion (`raylib.sys.Vector4`).
+    pub rotation: raylib.sys.Vector4
+    /// Extracted scale vector (signed for reflections to keep rotation in `SO(3)`).
+    pub scale: raylib.sys.Vector3
+}
+
+/// Compute 4x4 matrix determinant via Laplace expansion (matching `raymath.h`).
+pub fn matrix_determinant(mat: raylib.sys.Matrix) -> f32 {
+    let m0 = mat.m0
+    let m1 = mat.m1
+    let m2 = mat.m2
+    let m3 = mat.m3
+    let m4 = mat.m4
+    let m5 = mat.m5
+    let m6 = mat.m6
+    let m7 = mat.m7
+    let m8 = mat.m8
+    let m9 = mat.m9
+    let m10 = mat.m10
+    let m11 = mat.m11
+    let m12 = mat.m12
+    let m13 = mat.m13
+    let m14 = mat.m14
+    let m15 = mat.m15
+
+    m0 * (m5 * (m10 * m15 - m11 * m14) - m9 * (m6 * m15 - m7 * m14) + m13 * (m6 * m11 - m7 * m10))
+        - m4 * (m1 * (m10 * m15 - m11 * m14) - m9 * (m2 * m15 - m3 * m14) + m13 * (m2 * m11 - m3 * m10))
+        + m8 * (m1 * (m6 * m15 - m7 * m14) - m5 * (m2 * m15 - m3 * m14) + m13 * (m2 * m7 - m3 * m6))
+        - m12 * (m1 * (m6 * m11 - m7 * m10) - m5 * (m2 * m11 - m3 * m10) + m9 * (m2 * m7 - m3 * m6))
+}
+
+/// Get the trace of a 4x4 matrix (`m0 + m5 + m10 + m15`).
+pub fn matrix_trace(mat: raylib.sys.Matrix) -> f32 {
+    mat.m0 + mat.m5 + mat.m10 + mat.m15
+}
+
+/// Transpose a 4x4 matrix.
+pub fn matrix_transpose(mat: raylib.sys.Matrix) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: mat.m0, m4: mat.m1, m8: mat.m2, m12: mat.m3,
+        m1: mat.m4, m5: mat.m5, m9: mat.m6, m13: mat.m7,
+        m2: mat.m8, m6: mat.m9, m10: mat.m10, m14: mat.m11,
+        m3: mat.m12, m7: mat.m13, m11: mat.m14, m15: mat.m15,
+    }
+}
+
+/// Invert a 4x4 matrix (returns zero matrix if singular / determinant is zero).
+pub fn matrix_invert(mat: raylib.sys.Matrix) -> raylib.sys.Matrix {
+    let a00 = mat.m0
+    let a01 = mat.m1
+    let a02 = mat.m2
+    let a03 = mat.m3
+    let a10 = mat.m4
+    let a11 = mat.m5
+    let a12 = mat.m6
+    let a13 = mat.m7
+    let a20 = mat.m8
+    let a21 = mat.m9
+    let a22 = mat.m10
+    let a23 = mat.m11
+    let a30 = mat.m12
+    let a31 = mat.m13
+    let a32 = mat.m14
+    let a33 = mat.m15
+
+    let b00 = a00 * a11 - a01 * a10
+    let b01 = a00 * a12 - a02 * a10
+    let b02 = a00 * a13 - a03 * a10
+    let b03 = a01 * a12 - a02 * a11
+    let b04 = a01 * a13 - a03 * a11
+    let b05 = a02 * a13 - a03 * a12
+    let b06 = a20 * a31 - a21 * a30
+    let b07 = a20 * a32 - a22 * a30
+    let b08 = a20 * a33 - a23 * a30
+    let b09 = a21 * a32 - a22 * a31
+    let b10 = a21 * a33 - a23 * a31
+    let b11 = a22 * a33 - a23 * a32
+
+    let det = b00 * b11 - b01 * b10 + b02 * b09 + b03 * b08 - b04 * b07 + b05 * b06
+    if det == 0.0f32 {
+        return raylib.sys.Matrix {
+            m0: 0.0f32, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32,
+            m1: 0.0f32, m5: 0.0f32, m9: 0.0f32, m13: 0.0f32,
+            m2: 0.0f32, m6: 0.0f32, m10: 0.0f32, m14: 0.0f32,
+            m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 0.0f32,
+        }
+    }
+    let inv_det = 1.0f32 / det
+
+    raylib.sys.Matrix {
+        m0: (a11 * b11 - a12 * b10 + a13 * b09) * inv_det,
+        m4: (-a10 * b11 + a12 * b08 - a13 * b07) * inv_det,
+        m8: (a10 * b10 - a11 * b08 + a13 * b06) * inv_det,
+        m12: (-a10 * b09 + a11 * b07 - a12 * b06) * inv_det,
+        m1: (-a01 * b11 + a02 * b10 - a03 * b09) * inv_det,
+        m5: (a00 * b11 - a02 * b08 + a03 * b07) * inv_det,
+        m9: (-a00 * b10 + a01 * b08 - a03 * b06) * inv_det,
+        m13: (a00 * b09 - a01 * b07 + a02 * b06) * inv_det,
+        m2: (a31 * b05 - a32 * b04 + a33 * b03) * inv_det,
+        m6: (-a30 * b05 + a32 * b02 - a33 * b01) * inv_det,
+        m10: (a30 * b04 - a31 * b02 + a33 * b00) * inv_det,
+        m14: (-a30 * b03 + a31 * b01 - a32 * b00) * inv_det,
+        m3: (-a21 * b05 + a22 * b04 - a23 * b03) * inv_det,
+        m7: (a20 * b05 - a22 * b02 + a23 * b01) * inv_det,
+        m11: (-a20 * b04 + a21 * b02 - a23 * b00) * inv_det,
+        m15: (a20 * b03 - a21 * b01 + a22 * b00) * inv_det,
+    }
+}
+
+/// Add two 4x4 matrices component-wise (`left + right`).
+pub fn matrix_add(left: raylib.sys.Matrix, right: raylib.sys.Matrix) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: left.m0 + right.m0, m4: left.m4 + right.m4, m8: left.m8 + right.m8, m12: left.m12 + right.m12,
+        m1: left.m1 + right.m1, m5: left.m5 + right.m5, m9: left.m9 + right.m9, m13: left.m13 + right.m13,
+        m2: left.m2 + right.m2, m6: left.m6 + right.m6, m10: left.m10 + right.m10, m14: left.m14 + right.m14,
+        m3: left.m3 + right.m3, m7: left.m7 + right.m7, m11: left.m11 + right.m11, m15: left.m15 + right.m15,
+    }
+}
+
+/// Subtract two 4x4 matrices component-wise (`left - right`).
+pub fn matrix_subtract(left: raylib.sys.Matrix, right: raylib.sys.Matrix) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: left.m0 - right.m0, m4: left.m4 - right.m4, m8: left.m8 - right.m8, m12: left.m12 - right.m12,
+        m1: left.m1 - right.m1, m5: left.m5 - right.m5, m9: left.m9 - right.m9, m13: left.m13 - right.m13,
+        m2: left.m2 - right.m2, m6: left.m6 - right.m6, m10: left.m10 - right.m10, m14: left.m14 - right.m14,
+        m3: left.m3 - right.m3, m7: left.m7 - right.m7, m11: left.m11 - right.m11, m15: left.m15 - right.m15,
+    }
+}
+
+/// Multiply all components of a 4x4 matrix by scalar `value` (Raylib 6.2 `MatrixMultiplyValue`).
+pub fn matrix_multiply_value(left: raylib.sys.Matrix, value: f32) -> raylib.sys.Matrix {
+    raylib.sys.Matrix {
+        m0: left.m0 * value, m4: left.m4 * value, m8: left.m8 * value, m12: left.m12 * value,
+        m1: left.m1 * value, m5: left.m5 * value, m9: left.m9 * value, m13: left.m13 * value,
+        m2: left.m2 * value, m6: left.m6 * value, m10: left.m10 * value, m14: left.m14 * value,
+        m3: left.m3 * value, m7: left.m7 * value, m11: left.m11 * value, m15: left.m15 * value,
+    }
+}
+
+/// Construct a rotation matrix around arbitrary `axis` by `angle` radians.
+pub fn matrix_rotate(axis: raylib.sys.Vector3, angle: f32) -> raylib.sys.Matrix {
+    let x = axis.x
+    let y = axis.y
+    let z = axis.z
+    let len_sqr = x * x + y * y + z * z
+    if len_sqr != 1.0f32 && len_sqr != 0.0f32 {
+        let ilen = 1.0f32 / std.f32.sqrt(len_sqr)
+        x *= ilen
+        y *= ilen
+        z *= ilen
+    }
+
+    let (sinres, cosres) = std.f32.sin_cos(angle)
+    let t = 1.0f32 - cosres
+
+    raylib.sys.Matrix {
+        m0: x * x * t + cosres, m4: x * y * t - z * sinres, m8: x * z * t + y * sinres, m12: 0.0f32,
+        m1: y * x * t + z * sinres, m5: y * y * t + cosres, m9: y * z * t - x * sinres, m13: 0.0f32,
+        m2: z * x * t - y * sinres, m6: z * y * t + x * sinres, m10: z * z * t + cosres, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct an X-axis rotation matrix (`angle` in radians).
+pub fn matrix_rotate_x(angle: f32) -> raylib.sys.Matrix {
+    let (s, c) = std.f32.sin_cos(angle)
+    raylib.sys.Matrix {
+        m0: 1.0f32, m4: 0.0f32, m8: 0.0f32, m12: 0.0f32,
+        m1: 0.0f32, m5: c, m9: -s, m13: 0.0f32,
+        m2: 0.0f32, m6: s, m10: c, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct a Y-axis rotation matrix (`angle` in radians).
+pub fn matrix_rotate_y(angle: f32) -> raylib.sys.Matrix {
+    let (s, c) = std.f32.sin_cos(angle)
+    raylib.sys.Matrix {
+        m0: c, m4: 0.0f32, m8: s, m12: 0.0f32,
+        m1: 0.0f32, m5: 1.0f32, m9: 0.0f32, m13: 0.0f32,
+        m2: -s, m6: 0.0f32, m10: c, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct an XYZ Euler rotation matrix (`angle` components in radians, matching `raymath.h`).
+pub fn matrix_rotate_xyz(angle: raylib.sys.Vector3) -> raylib.sys.Matrix {
+    let (sinz, cosz) = std.f32.sin_cos(-angle.z)
+    let (siny, cosy) = std.f32.sin_cos(-angle.y)
+    let (sinx, cosx) = std.f32.sin_cos(-angle.x)
+
+    raylib.sys.Matrix {
+        m0: cosz * cosy,
+        m4: sinz * cosy,
+        m8: -siny,
+        m12: 0.0f32,
+        m1: (cosz * siny * sinx) - (sinz * cosx),
+        m5: (sinz * siny * sinx) + (cosz * cosx),
+        m9: cosy * sinx,
+        m13: 0.0f32,
+        m2: (cosz * siny * cosx) + (sinz * sinx),
+        m6: (sinz * siny * cosx) - (cosz * sinx),
+        m10: cosy * cosx,
+        m14: 0.0f32,
+        m3: 0.0f32,
+        m7: 0.0f32,
+        m11: 0.0f32,
+        m15: 1.0f32,
+    }
+}
+
+/// Construct a ZYX Euler rotation matrix (`angle` components in radians, matching `raymath.h`).
+pub fn matrix_rotate_zyx(angle: raylib.sys.Vector3) -> raylib.sys.Matrix {
+    let (sz, cz) = std.f32.sin_cos(angle.z)
+    let (sy, cy) = std.f32.sin_cos(angle.y)
+    let (sx, cx) = std.f32.sin_cos(angle.x)
+
+    raylib.sys.Matrix {
+        m0: cz * cy, m4: cz * sy * sx - cx * sz, m8: sz * sx + cz * cx * sy, m12: 0.0f32,
+        m1: cy * sz, m5: cz * cx + sz * sy * sx, m9: cx * sz * sy - cz * sx, m13: 0.0f32,
+        m2: -sy, m6: cy * sx, m10: cy * cx, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Construct a perspective frustum projection matrix.
+pub fn matrix_frustum(
+    left: f64,
+    right: f64,
+    bottom: f64,
+    top: f64,
+    near_plane: f64,
+    far_plane: f64,
+) -> raylib.sys.Matrix {
+    let rl = (right - left).to_f32()
+    let tb = (top - bottom).to_f32()
+    let fn_diff = (far_plane - near_plane).to_f32()
+    let near_f = near_plane.to_f32()
+    let far_f = far_plane.to_f32()
+
+    raylib.sys.Matrix {
+        m0: (near_f * 2.0f32) / rl,
+        m4: 0.0f32,
+        m8: (right.to_f32() + left.to_f32()) / rl,
+        m12: 0.0f32,
+        m1: 0.0f32,
+        m5: (near_f * 2.0f32) / tb,
+        m9: (top.to_f32() + bottom.to_f32()) / tb,
+        m13: 0.0f32,
+        m2: 0.0f32,
+        m6: 0.0f32,
+        m10: -(far_f + near_f) / fn_diff,
+        m14: -(far_f * near_f * 2.0f32) / fn_diff,
+        m3: 0.0f32,
+        m7: 0.0f32,
+        m11: -1.0f32,
+        m15: 0.0f32,
+    }
+}
+
+/// Construct a symmetric perspective projection matrix (`fov_y` in radians).
+pub fn matrix_perspective(fov_y: f64, aspect: f64, near_plane: f64, far_plane: f64) -> raylib.sys.Matrix {
+    let top = near_plane * std.f64.tan(fov_y * 0.5f64)
+    let bottom = -top
+    let right = top * aspect
+    let left = -right
+    matrix_frustum(left, right, bottom, top, near_plane, far_plane)
+}
+
+/// Construct an orthographic projection matrix.
+pub fn matrix_ortho(
+    left: f64,
+    right: f64,
+    bottom: f64,
+    top: f64,
+    near_plane: f64,
+    far_plane: f64,
+) -> raylib.sys.Matrix {
+    let rl = (right - left).to_f32()
+    let tb = (top - bottom).to_f32()
+    let fn_diff = (far_plane - near_plane).to_f32()
+
+    raylib.sys.Matrix {
+        m0: 2.0f32 / rl,
+        m4: 0.0f32,
+        m8: 0.0f32,
+        m12: -(left.to_f32() + right.to_f32()) / rl,
+        m1: 0.0f32,
+        m5: 2.0f32 / tb,
+        m9: 0.0f32,
+        m13: -(top.to_f32() + bottom.to_f32()) / tb,
+        m2: 0.0f32,
+        m6: 0.0f32,
+        m10: -2.0f32 / fn_diff,
+        m14: -(far_plane.to_f32() + near_plane.to_f32()) / fn_diff,
+        m3: 0.0f32,
+        m7: 0.0f32,
+        m11: 0.0f32,
+        m15: 1.0f32,
+    }
+}
+
+/// Construct a right-handed camera look-at view matrix.
+pub fn matrix_look_at(
+    eye: raylib.sys.Vector3,
+    target: raylib.sys.Vector3,
+    up: raylib.sys.Vector3,
+) -> raylib.sys.Matrix {
+    let vz = raylib.sys.Vector3 { x: eye.x - target.x, y: eye.y - target.y, z: eye.z - target.z }
+    let len_z = std.f32.sqrt(vz.x * vz.x + vz.y * vz.y + vz.z * vz.z)
+    let ilen_z = if len_z == 0.0f32 { 1.0f32 } else { 1.0f32 / len_z }
+    vz = raylib.sys.Vector3 { x: vz.x * ilen_z, y: vz.y * ilen_z, z: vz.z * ilen_z }
+
+    let vx = raylib.sys.Vector3 {
+        x: up.y * vz.z - up.z * vz.y,
+        y: up.z * vz.x - up.x * vz.z,
+        z: up.x * vz.y - up.y * vz.x,
+    }
+    let len_x = std.f32.sqrt(vx.x * vx.x + vx.y * vx.y + vx.z * vx.z)
+    let ilen_x = if len_x == 0.0f32 { 1.0f32 } else { 1.0f32 / len_x }
+    vx = raylib.sys.Vector3 { x: vx.x * ilen_x, y: vx.y * ilen_x, z: vx.z * ilen_x }
+
+    let vy = raylib.sys.Vector3 {
+        x: vz.y * vx.z - vz.z * vx.y,
+        y: vz.z * vx.x - vz.x * vx.z,
+        z: vz.x * vx.y - vz.y * vx.x,
+    }
+
+    raylib.sys.Matrix {
+        m0: vx.x, m4: vx.y, m8: vx.z, m12: -(vx.x * eye.x + vx.y * eye.y + vx.z * eye.z),
+        m1: vy.x, m5: vy.y, m9: vy.z, m13: -(vy.x * eye.x + vy.y * eye.y + vy.z * eye.z),
+        m2: vz.x, m6: vz.y, m10: vz.z, m14: -(vz.x * eye.x + vz.y * eye.y + vz.z * eye.z),
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Pack 4x4 matrix elements into a column-major OpenGL `[f32; 16]` array (`m0..m15`).
+pub fn matrix_to_float_v(mat: raylib.sys.Matrix) -> [f32; 16] {
+    [
+        mat.m0, mat.m1, mat.m2, mat.m3,
+        mat.m4, mat.m5, mat.m6, mat.m7,
+        mat.m8, mat.m9, mat.m10, mat.m11,
+        mat.m12, mat.m13, mat.m14, mat.m15,
+    ]
+}
+
+/// Compose a 4x4 transformation matrix from `translation`, unit quaternion `rotation`, and `scale`
+/// (Raylib 6.2 `MatrixCompose`).
+pub fn matrix_compose(
+    translation: raylib.sys.Vector3,
+    rotation: raylib.sys.Vector4,
+    scale: raylib.sys.Vector3,
+) -> raylib.sys.Matrix {
+    let right = vec3_rotate_by_quaternion(raylib.sys.Vector3 { x: scale.x, y: 0.0f32, z: 0.0f32 }, rotation)
+    let up = vec3_rotate_by_quaternion(raylib.sys.Vector3 { x: 0.0f32, y: scale.y, z: 0.0f32 }, rotation)
+    let forward = vec3_rotate_by_quaternion(raylib.sys.Vector3 { x: 0.0f32, y: 0.0f32, z: scale.z }, rotation)
+
+    raylib.sys.Matrix {
+        m0: right.x, m4: up.x, m8: forward.x, m12: translation.x,
+        m1: right.y, m5: up.y, m9: forward.y, m13: translation.y,
+        m2: right.z, m6: up.z, m10: forward.z, m14: translation.z,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+}
+
+/// Decompose a 4x4 affine transformation matrix into translation, rotation quaternion, and scale,
+/// removing shear and enforcing a proper `SO(3)` rotation (`det = +1`, matching Raylib 6.2 `MatrixDecompose`).
+pub fn matrix_decompose(mat: raylib.sys.Matrix) -> MatrixDecomposed {
+    let eps = 0.000000001f32
+    let translation = raylib.sys.Vector3 { x: mat.m12, y: mat.m13, z: mat.m14 }
+
+    let col0 = raylib.sys.Vector3 { x: mat.m0, y: mat.m1, z: mat.m2 }
+    let col1 = raylib.sys.Vector3 { x: mat.m4, y: mat.m5, z: mat.m6 }
+    let col2 = raylib.sys.Vector3 { x: mat.m8, y: mat.m9, z: mat.m10 }
+
+    let stabilizer = eps
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col0.x))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col0.y))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col0.z))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col1.x))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col1.y))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col1.z))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col2.x))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col2.y))
+    stabilizer = std.f32.max(stabilizer, std.f32.abs(col2.z))
+
+    let inv_stab = 1.0f32 / stabilizer
+    col0 = vec3_scale(col0, inv_stab)
+    col1 = vec3_scale(col1, inv_stab)
+    col2 = vec3_scale(col2, inv_stab)
+
+    let sx = vec3_length(col0)
+    if sx > eps {
+        col0 = vec3_scale(col0, 1.0f32 / sx)
+    }
+
+    let shear_xy = vec3_dot_product(col0, col1)
+    col1 = vec3_subtract(col1, vec3_scale(col0, shear_xy))
+
+    let sy = vec3_length(col1)
+    if sy > eps {
+        col1 = vec3_scale(col1, 1.0f32 / sy)
+    }
+
+    let shear_xz = vec3_dot_product(col0, col2)
+    col2 = vec3_subtract(col2, vec3_scale(col0, shear_xz))
+    let shear_yz = vec3_dot_product(col1, col2)
+    col2 = vec3_subtract(col2, vec3_scale(col1, shear_yz))
+
+    let sz = vec3_length(col2)
+    if sz > eps {
+        col2 = vec3_scale(col2, 1.0f32 / sz)
+    }
+
+    let scl = raylib.sys.Vector3 { x: sx, y: sy, z: sz }
+    if vec3_dot_product(col0, vec3_cross_product(col1, col2)) < 0.0f32 {
+        scl = vec3_negate(scl)
+        col0 = vec3_negate(col0)
+        col1 = vec3_negate(col1)
+        col2 = vec3_negate(col2)
+    }
+
+    let scale = vec3_scale(scl, stabilizer)
+    let rot_mat = raylib.sys.Matrix {
+        m0: col0.x, m4: col1.x, m8: col2.x, m12: 0.0f32,
+        m1: col0.y, m5: col1.y, m9: col2.y, m13: 0.0f32,
+        m2: col0.z, m6: col1.z, m10: col2.z, m14: 0.0f32,
+        m3: 0.0f32, m7: 0.0f32, m11: 0.0f32, m15: 1.0f32,
+    }
+    let rotation = quat_from_matrix(rot_mat)
+    MatrixDecomposed { translation, rotation, scale }
+}
+
+// ---------------------------------------------------------------------------
+// Vector3 Suite (39/39, matching Raylib 6.2 `raymath.h`)
+// ---------------------------------------------------------------------------
+
+/// Zero `Vector3 { x: 0.0, y: 0.0, z: 0.0 }`.
+pub fn vec3_zero() -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: 0.0f32, y: 0.0f32, z: 0.0f32 }
+}
+
+/// Unit-components `Vector3 { x: 1.0, y: 1.0, z: 1.0 }`.
+pub fn vec3_one() -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: 1.0f32, y: 1.0f32, z: 1.0f32 }
+}
+
+/// Add two 3D vectors (`v1 + v2`).
+pub fn vec3_add(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v1.x + v2.x, y: v1.y + v2.y, z: v1.z + v2.z }
+}
+
+/// Add a scalar to all components of `v`.
+pub fn vec3_add_value(v: raylib.sys.Vector3, add: f32) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v.x + add, y: v.y + add, z: v.z + add }
+}
+
+/// Subtract two 3D vectors (`v1 - v2`).
+pub fn vec3_subtract(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v1.x - v2.x, y: v1.y - v2.y, z: v1.z - v2.z }
+}
+
+/// Subtract a scalar from all components of `v`.
+pub fn vec3_subtract_value(v: raylib.sys.Vector3, sub: f32) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v.x - sub, y: v.y - sub, z: v.z - sub }
+}
+
+/// Scale `v` by scalar `scalar`.
+pub fn vec3_scale(v: raylib.sys.Vector3, scalar: f32) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v.x * scalar, y: v.y * scalar, z: v.z * scalar }
+}
+
+/// Component-wise multiply `v1` and `v2`.
+pub fn vec3_multiply(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v1.x * v2.x, y: v1.y * v2.y, z: v1.z * v2.z }
+}
+
+/// Calculate 3D cross product `v1 x v2`.
+pub fn vec3_cross_product(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: v1.y * v2.z - v1.z * v2.y,
+        y: v1.z * v2.x - v1.x * v2.z,
+        z: v1.x * v2.y - v1.y * v2.x,
+    }
+}
+
+/// Calculate a vector perpendicular to `v` (matching `raymath.h`).
+pub fn vec3_perpendicular(v: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    let min_val = std.f32.abs(v.x)
+    let cardinal = raylib.sys.Vector3 { x: 1.0f32, y: 0.0f32, z: 0.0f32 }
+    if std.f32.abs(v.y) < min_val {
+        min_val = std.f32.abs(v.y)
+        cardinal = raylib.sys.Vector3 { x: 0.0f32, y: 1.0f32, z: 0.0f32 }
+    }
+    if std.f32.abs(v.z) < min_val {
+        cardinal = raylib.sys.Vector3 { x: 0.0f32, y: 0.0f32, z: 1.0f32 }
+    }
+    vec3_cross_product(v, cardinal)
+}
+
+/// Calculate Euclidean length of `v`.
+pub fn vec3_length(v: raylib.sys.Vector3) -> f32 {
+    std.f32.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+}
+
+/// Calculate squared Euclidean length of `v`.
+pub fn vec3_length_sqr(v: raylib.sys.Vector3) -> f32 {
+    v.x * v.x + v.y * v.y + v.z * v.z
+}
+
+/// Calculate dot product of `v1` and `v2`.
+pub fn vec3_dot_product(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> f32 {
+    v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
+}
+
+/// Calculate Euclidean distance between `v1` and `v2`.
+pub fn vec3_distance(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> f32 {
+    let dx = v2.x - v1.x
+    let dy = v2.y - v1.y
+    let dz = v2.z - v1.z
+    std.f32.sqrt(dx * dx + dy * dy + dz * dz)
+}
+
+/// Calculate squared Euclidean distance between `v1` and `v2`.
+pub fn vec3_distance_sqr(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> f32 {
+    let dx = v2.x - v1.x
+    let dy = v2.y - v1.y
+    let dz = v2.z - v1.z
+    dx * dx + dy * dy + dz * dz
+}
+
+/// Calculate unsigned angle in radians between `v1` and `v2`.
+pub fn vec3_angle(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> f32 {
+    let cross = vec3_cross_product(v1, v2)
+    let len = std.f32.sqrt(cross.x * cross.x + cross.y * cross.y + cross.z * cross.z)
+    let dot = v1.x * v2.x + v1.y * v2.y + v1.z * v2.z
+    std.f32.atan2(len, dot)
+}
+
+/// Negate all components of `v`.
+pub fn vec3_negate(v: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: -v.x, y: -v.y, z: -v.z }
+}
+
+/// Component-wise divide `v1` by `v2`.
+pub fn vec3_divide(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: v1.x / v2.x, y: v1.y / v2.y, z: v1.z / v2.z }
+}
+
+/// Normalize `v` to unit length (returns `v` unchanged if length is 0).
+pub fn vec3_normalize(v: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    let len = std.f32.sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+    if len != 0.0f32 {
+        let ilen = 1.0f32 / len
+        raylib.sys.Vector3 { x: v.x * ilen, y: v.y * ilen, z: v.z * ilen }
+    } else {
+        v
+    }
+}
+
+/// Project `v1` onto `v2` (returns zero vector if `v2` is zero).
+pub fn vec3_project(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    let v2dv2 = v2.x * v2.x + v2.y * v2.y + v2.z * v2.z
+    if v2dv2 == 0.0f32 {
+        return vec3_zero()
+    }
+    let mag = (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z) / v2dv2
+    raylib.sys.Vector3 { x: v2.x * mag, y: v2.y * mag, z: v2.z * mag }
+}
+
+/// Reject `v1` from `v2` (`v1 - proj(v1, v2)`; returns `v1` if `v2` is zero).
+pub fn vec3_reject(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    let v2dv2 = v2.x * v2.x + v2.y * v2.y + v2.z * v2.z
+    if v2dv2 == 0.0f32 {
+        return v1
+    }
+    let mag = (v1.x * v2.x + v1.y * v2.y + v1.z * v2.z) / v2dv2
+    raylib.sys.Vector3 {
+        x: v1.x - v2.x * mag,
+        y: v1.y - v2.y * mag,
+        z: v1.z - v2.z * mag,
+    }
+}
+
+/// Orthonormalize `v1` and `v2` in-place using Gram-Schmidt (matching `raymath.h`).
+pub fn vec3_ortho_normalize(mut v1: raylib.sys.Vector3, mut v2: raylib.sys.Vector3) {
+    let len1 = std.f32.sqrt(v1.x * v1.x + v1.y * v1.y + v1.z * v1.z)
+    let ilen1 = if len1 == 0.0f32 { 1.0f32 } else { 1.0f32 / len1 }
+    v1 = raylib.sys.Vector3 { x: v1.x * ilen1, y: v1.y * ilen1, z: v1.z * ilen1 }
+
+    let vn1 = vec3_cross_product(v1, v2)
+    let len2 = std.f32.sqrt(vn1.x * vn1.x + vn1.y * vn1.y + vn1.z * vn1.z)
+    let ilen2 = if len2 == 0.0f32 { 1.0f32 } else { 1.0f32 / len2 }
+    vn1 = raylib.sys.Vector3 { x: vn1.x * ilen2, y: vn1.y * ilen2, z: vn1.z * ilen2 }
+
+    v2 = vec3_cross_product(vn1, v1)
+}
+
+/// Transform 3D point `v` by 4x4 matrix `mat` (with implicit `w = 1`).
+pub fn vec3_transform(v: raylib.sys.Vector3, mat: raylib.sys.Matrix) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: mat.m0 * v.x + mat.m4 * v.y + mat.m8 * v.z + mat.m12,
+        y: mat.m1 * v.x + mat.m5 * v.y + mat.m9 * v.z + mat.m13,
+        z: mat.m2 * v.x + mat.m6 * v.y + mat.m10 * v.z + mat.m14,
+    }
+}
+
+/// Rotate 3D vector `v` by unit quaternion `q`.
+pub fn vec3_rotate_by_quaternion(v: raylib.sys.Vector3, q: raylib.sys.Vector4) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: v.x * (q.x * q.x + q.w * q.w - q.y * q.y - q.z * q.z)
+            + v.y * (2.0f32 * q.x * q.y - 2.0f32 * q.w * q.z)
+            + v.z * (2.0f32 * q.x * q.z + 2.0f32 * q.w * q.y),
+        y: v.x * (2.0f32 * q.w * q.z + 2.0f32 * q.x * q.y)
+            + v.y * (q.w * q.w - q.x * q.x + q.y * q.y - q.z * q.z)
+            + v.z * (-2.0f32 * q.w * q.x + 2.0f32 * q.y * q.z),
+        z: v.x * (-2.0f32 * q.w * q.y + 2.0f32 * q.x * q.z)
+            + v.y * (2.0f32 * q.w * q.x + 2.0f32 * q.y * q.z)
+            + v.z * (q.w * q.w - q.x * q.x - q.y * q.y + q.z * q.z),
+    }
+}
+
+/// Rotate 3D vector `v` around `axis` by `angle` radians using Euler-Rodrigues formula.
+pub fn vec3_rotate_by_axis_angle(
+    v: raylib.sys.Vector3,
+    axis: raylib.sys.Vector3,
+    angle: f32,
+) -> raylib.sys.Vector3 {
+    let len = std.f32.sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z)
+    let ilen = if len == 0.0f32 { 1.0f32 } else { 1.0f32 / len }
+    let ax = axis.x * ilen
+    let ay = axis.y * ilen
+    let az = axis.z * ilen
+
+    let half = angle * 0.5f32
+    let (s, c) = std.f32.sin_cos(half)
+    let w = raylib.sys.Vector3 { x: ax * s, y: ay * s, z: az * s }
+    let wv = vec3_cross_product(w, v)
+    let wwv = vec3_cross_product(w, wv)
+    let two_c = 2.0f32 * c
+
+    raylib.sys.Vector3 {
+        x: v.x + wv.x * two_c + wwv.x * 2.0f32,
+        y: v.y + wv.y * two_c + wwv.y * 2.0f32,
+        z: v.z + wv.z * two_c + wwv.z * 2.0f32,
+    }
+}
+
+/// Move `v` toward `target` by at most `max_distance`.
+pub fn vec3_move_towards(
+    v: raylib.sys.Vector3,
+    target: raylib.sys.Vector3,
+    max_distance: f32,
+) -> raylib.sys.Vector3 {
+    let dx = target.x - v.x
+    let dy = target.y - v.y
+    let dz = target.z - v.z
+    let sqr = dx * dx + dy * dy + dz * dz
+    if sqr == 0.0f32 || (max_distance >= 0.0f32 && sqr <= max_distance * max_distance) {
+        return target
+    }
+    let dist = std.f32.sqrt(sqr)
+    raylib.sys.Vector3 {
+        x: v.x + dx / dist * max_distance,
+        y: v.y + dy / dist * max_distance,
+        z: v.z + dz / dist * max_distance,
+    }
+}
+
+/// Linearly interpolate between `v1` and `v2` by `amount`.
+pub fn vec3_lerp(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3, amount: f32) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: v1.x + amount * (v2.x - v1.x),
+        y: v1.y + amount * (v2.y - v1.y),
+        z: v1.z + amount * (v2.z - v1.z),
+    }
+}
+
+/// Cubic Hermite interpolation between `v1` and `v2` with tangents (glTF 2.0 specification).
+pub fn vec3_cubic_hermite(
+    v1: raylib.sys.Vector3,
+    tangent1: raylib.sys.Vector3,
+    v2: raylib.sys.Vector3,
+    tangent2: raylib.sys.Vector3,
+    amount: f32,
+) -> raylib.sys.Vector3 {
+    let p2 = amount * amount
+    let p3 = p2 * amount
+    let h00 = 2.0f32 * p3 - 3.0f32 * p2 + 1.0f32
+    let h10 = p3 - 2.0f32 * p2 + amount
+    let h01 = -2.0f32 * p3 + 3.0f32 * p2
+    let h11 = p3 - p2
+
+    raylib.sys.Vector3 {
+        x: h00 * v1.x + h10 * tangent1.x + h01 * v2.x + h11 * tangent2.x,
+        y: h00 * v1.y + h10 * tangent1.y + h01 * v2.y + h11 * tangent2.y,
+        z: h00 * v1.z + h10 * tangent1.z + h01 * v2.z + h11 * tangent2.z,
+    }
+}
+
+/// Reflect vector `v` across unit `normal`.
+pub fn vec3_reflect(v: raylib.sys.Vector3, normal: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    let dot = v.x * normal.x + v.y * normal.y + v.z * normal.z
+    raylib.sys.Vector3 {
+        x: v.x - (2.0f32 * normal.x) * dot,
+        y: v.y - (2.0f32 * normal.y) * dot,
+        z: v.z - (2.0f32 * normal.z) * dot,
+    }
+}
+
+/// Component-wise minimum of `v1` and `v2`.
+pub fn vec3_min(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: std.f32.min(v1.x, v2.x),
+        y: std.f32.min(v1.y, v2.y),
+        z: std.f32.min(v1.z, v2.z),
+    }
+}
+
+/// Component-wise maximum of `v1` and `v2`.
+pub fn vec3_max(v1: raylib.sys.Vector3, v2: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: std.f32.max(v1.x, v2.x),
+        y: std.f32.max(v1.y, v2.y),
+        z: std.f32.max(v1.z, v2.z),
+    }
+}
+
+/// Compute barycentric coordinates `(u, v, w)` for point `p` relative to triangle `(a, b, c)`
+/// (returns zero vector on degenerate zero-area triangles).
+pub fn vec3_barycenter(
+    p: raylib.sys.Vector3,
+    a: raylib.sys.Vector3,
+    b: raylib.sys.Vector3,
+    c: raylib.sys.Vector3,
+) -> raylib.sys.Vector3 {
+    let v0 = raylib.sys.Vector3 { x: b.x - a.x, y: b.y - a.y, z: b.z - a.z }
+    let v1 = raylib.sys.Vector3 { x: c.x - a.x, y: c.y - a.y, z: c.z - a.z }
+    let v2 = raylib.sys.Vector3 { x: p.x - a.x, y: p.y - a.y, z: p.z - a.z }
+
+    let d00 = vec3_dot_product(v0, v0)
+    let d01 = vec3_dot_product(v0, v1)
+    let d11 = vec3_dot_product(v1, v1)
+    let d20 = vec3_dot_product(v2, v0)
+    let d21 = vec3_dot_product(v2, v1)
+
+    let denom = d00 * d11 - d01 * d01
+    if denom == 0.0f32 {
+        return vec3_zero()
+    }
+    let y = (d11 * d20 - d01 * d21) / denom
+    let z = (d00 * d21 - d01 * d20) / denom
+    raylib.sys.Vector3 { x: 1.0f32 - (z + y), y, z }
+}
+
+/// Unproject normalized clip-space point `source` into object/world space given `projection` and `view`.
+pub fn vec3_unproject(
+    source: raylib.sys.Vector3,
+    projection: raylib.sys.Matrix,
+    view: raylib.sys.Matrix,
+) -> raylib.sys.Vector3 {
+    let mat_view_proj = matrix_multiply(view, projection)
+    let mat_view_proj_inv = matrix_invert(mat_view_proj)
+    let quat = raylib.sys.Vector4 { x: source.x, y: source.y, z: source.z, w: 1.0f32 }
+    let qtransformed = quat_transform(quat, mat_view_proj_inv)
+    if qtransformed.w == 0.0f32 {
+        return vec3_zero()
+    }
+    raylib.sys.Vector3 {
+        x: qtransformed.x / qtransformed.w,
+        y: qtransformed.y / qtransformed.w,
+        z: qtransformed.z / qtransformed.w,
+    }
+}
+
+/// Pack `Vector3` components into a `[f32; 3]` array.
+pub fn vec3_to_float_v(v: raylib.sys.Vector3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+/// Component-wise reciprocal (`1 / x`, `1 / y`, `1 / z`).
+pub fn vec3_invert(v: raylib.sys.Vector3) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 { x: 1.0f32 / v.x, y: 1.0f32 / v.y, z: 1.0f32 / v.z }
+}
+
+/// Clamp each component of `v` between `min` and `max`.
+pub fn vec3_clamp(
+    v: raylib.sys.Vector3,
+    min: raylib.sys.Vector3,
+    max: raylib.sys.Vector3,
+) -> raylib.sys.Vector3 {
+    raylib.sys.Vector3 {
+        x: std.f32.min(max.x, std.f32.max(min.x, v.x)),
+        y: std.f32.min(max.y, std.f32.max(min.y, v.y)),
+        z: std.f32.min(max.z, std.f32.max(min.z, v.z)),
+    }
+}
+
+/// Clamp the magnitude of `v` between `min` and `max`.
+pub fn vec3_clamp_value(v: raylib.sys.Vector3, min: f32, max: f32) -> raylib.sys.Vector3 {
+    let sqr = v.x * v.x + v.y * v.y + v.z * v.z
+    if sqr > 0.0f32 {
+        let len = std.f32.sqrt(sqr)
+        let scale = if len < min {
+            min / len
+        } else if len > max {
+            max / len
+        } else {
+            1.0f32
+        }
+        raylib.sys.Vector3 { x: v.x * scale, y: v.y * scale, z: v.z * scale }
+    } else {
+        v
+    }
+}
+
+/// Return true if two 3D vectors are approximately equal component-wise within `EPSILON`.
+pub fn vec3_equals(p: raylib.sys.Vector3, q: raylib.sys.Vector3) -> bool {
+    float_equals(p.x, q.x) && float_equals(p.y, q.y) && float_equals(p.z, q.z)
+}
+
+/// Compute refracted direction for unit incoming ray `v`, unit normal `n`, and index ratio `r`.
+pub fn vec3_refract(v: raylib.sys.Vector3, n: raylib.sys.Vector3, r: f32) -> raylib.sys.Vector3 {
+    let dot = v.x * n.x + v.y * n.y + v.z * n.z
+    let d = 1.0f32 - r * r * (1.0f32 - dot * dot)
+    if d >= 0.0f32 {
+        let root = std.f32.sqrt(d)
+        let k = r * dot + root
+        raylib.sys.Vector3 {
+            x: r * v.x - k * n.x,
+            y: r * v.y - k * n.y,
+            z: r * v.z - k * n.z,
+        }
+    } else {
+        vec3_zero()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Vector4 Suite (22/22, matching Raylib 6.2 `raymath.h`)
+// ---------------------------------------------------------------------------
+
+/// Zero `Vector4 { x: 0.0, y: 0.0, z: 0.0, w: 0.0 }`.
+pub fn vec4_zero() -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: 0.0f32, y: 0.0f32, z: 0.0f32, w: 0.0f32 }
+}
+
+/// Unit-components `Vector4 { x: 1.0, y: 1.0, z: 1.0, w: 1.0 }`.
+pub fn vec4_one() -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: 1.0f32, y: 1.0f32, z: 1.0f32, w: 1.0f32 }
+}
+
+/// Add two 4D vectors (`v1 + v2`).
+pub fn vec4_add(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v1.x + v2.x, y: v1.y + v2.y, z: v1.z + v2.z, w: v1.w + v2.w }
+}
+
+/// Add scalar `add` to all components of `v`.
+pub fn vec4_add_value(v: raylib.sys.Vector4, add: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v.x + add, y: v.y + add, z: v.z + add, w: v.w + add }
+}
+
+/// Subtract two 4D vectors (`v1 - v2`).
+pub fn vec4_subtract(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v1.x - v2.x, y: v1.y - v2.y, z: v1.z - v2.z, w: v1.w - v2.w }
+}
+
+/// Subtract scalar `sub` from all components of `v`.
+pub fn vec4_subtract_value(v: raylib.sys.Vector4, sub: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v.x - sub, y: v.y - sub, z: v.z - sub, w: v.w - sub }
+}
+
+/// Calculate Euclidean length of `v`.
+pub fn vec4_length(v: raylib.sys.Vector4) -> f32 {
+    std.f32.sqrt(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w)
+}
+
+/// Calculate squared Euclidean length of `v`.
+pub fn vec4_length_sqr(v: raylib.sys.Vector4) -> f32 {
+    v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w
+}
+
+/// Calculate dot product of `v1` and `v2`.
+pub fn vec4_dot_product(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> f32 {
+    v1.x * v2.x + v1.y * v2.y + v1.z * v2.z + v1.w * v2.w
+}
+
+/// Calculate Euclidean distance between `v1` and `v2`.
+pub fn vec4_distance(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> f32 {
+    let dx = v1.x - v2.x
+    let dy = v1.y - v2.y
+    let dz = v1.z - v2.z
+    let dw = v1.w - v2.w
+    std.f32.sqrt(dx * dx + dy * dy + dz * dz + dw * dw)
+}
+
+/// Calculate squared Euclidean distance between `v1` and `v2`.
+pub fn vec4_distance_sqr(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> f32 {
+    let dx = v1.x - v2.x
+    let dy = v1.y - v2.y
+    let dz = v1.z - v2.z
+    let dw = v1.w - v2.w
+    dx * dx + dy * dy + dz * dz + dw * dw
+}
+
+/// Scale `v` by scalar `scale`.
+pub fn vec4_scale(v: raylib.sys.Vector4, scale: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v.x * scale, y: v.y * scale, z: v.z * scale, w: v.w * scale }
+}
+
+/// Component-wise multiply `v1` and `v2`.
+pub fn vec4_multiply(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v1.x * v2.x, y: v1.y * v2.y, z: v1.z * v2.z, w: v1.w * v2.w }
+}
+
+/// Negate all components of `v`.
+pub fn vec4_negate(v: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: -v.x, y: -v.y, z: -v.z, w: -v.w }
+}
+
+/// Component-wise divide `v1` by `v2`.
+pub fn vec4_divide(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: v1.x / v2.x, y: v1.y / v2.y, z: v1.z / v2.z, w: v1.w / v2.w }
+}
+
+/// Normalize `v` to unit length (returns zero vector if length is 0).
+pub fn vec4_normalize(v: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    let len = std.f32.sqrt(v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w)
+    if len > 0.0f32 {
+        let ilen = 1.0f32 / len
+        raylib.sys.Vector4 { x: v.x * ilen, y: v.y * ilen, z: v.z * ilen, w: v.w * ilen }
+    } else {
+        vec4_zero()
+    }
+}
+
+/// Component-wise minimum of `v1` and `v2`.
+pub fn vec4_min(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: std.f32.min(v1.x, v2.x),
+        y: std.f32.min(v1.y, v2.y),
+        z: std.f32.min(v1.z, v2.z),
+        w: std.f32.min(v1.w, v2.w),
+    }
+}
+
+/// Component-wise maximum of `v1` and `v2`.
+pub fn vec4_max(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: std.f32.max(v1.x, v2.x),
+        y: std.f32.max(v1.y, v2.y),
+        z: std.f32.max(v1.z, v2.z),
+        w: std.f32.max(v1.w, v2.w),
+    }
+}
+
+/// Linearly interpolate between `v1` and `v2` by `amount`.
+pub fn vec4_lerp(v1: raylib.sys.Vector4, v2: raylib.sys.Vector4, amount: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: v1.x + amount * (v2.x - v1.x),
+        y: v1.y + amount * (v2.y - v1.y),
+        z: v1.z + amount * (v2.z - v1.z),
+        w: v1.w + amount * (v2.w - v1.w),
+    }
+}
+
+/// Move `v` toward `target` by at most `max_distance`.
+pub fn vec4_move_towards(
+    v: raylib.sys.Vector4,
+    target: raylib.sys.Vector4,
+    max_distance: f32,
+) -> raylib.sys.Vector4 {
+    let dx = target.x - v.x
+    let dy = target.y - v.y
+    let dz = target.z - v.z
+    let dw = target.w - v.w
+    let sqr = dx * dx + dy * dy + dz * dz + dw * dw
+    if sqr == 0.0f32 || (max_distance >= 0.0f32 && sqr <= max_distance * max_distance) {
+        return target
+    }
+    let dist = std.f32.sqrt(sqr)
+    raylib.sys.Vector4 {
+        x: v.x + dx / dist * max_distance,
+        y: v.y + dy / dist * max_distance,
+        z: v.z + dz / dist * max_distance,
+        w: v.w + dw / dist * max_distance,
+    }
+}
+
+/// Component-wise reciprocal (`1 / x`, `1 / y`, `1 / z`, `1 / w`).
+pub fn vec4_invert(v: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: 1.0f32 / v.x, y: 1.0f32 / v.y, z: 1.0f32 / v.z, w: 1.0f32 / v.w }
+}
+
+/// Return true if two 4D vectors are approximately equal component-wise within `EPSILON`.
+pub fn vec4_equals(p: raylib.sys.Vector4, q: raylib.sys.Vector4) -> bool {
+    float_equals(p.x, q.x) && float_equals(p.y, q.y) && float_equals(p.z, q.z) && float_equals(p.w, q.w)
+}
+
+// ---------------------------------------------------------------------------
+// Quaternion Suite (24/24, over `raylib.sys.Vector4`, matching Raylib 6.2 `raymath.h`)
+// ---------------------------------------------------------------------------
+
+/// Add two quaternions (`q1 + q2`).
+pub fn quat_add(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q1.x + q2.x, y: q1.y + q2.y, z: q1.z + q2.z, w: q1.w + q2.w }
+}
+
+/// Add scalar `add` to all components of quaternion `q`.
+pub fn quat_add_value(q: raylib.sys.Vector4, add: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q.x + add, y: q.y + add, z: q.z + add, w: q.w + add }
+}
+
+/// Subtract two quaternions (`q1 - q2`).
+pub fn quat_subtract(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q1.x - q2.x, y: q1.y - q2.y, z: q1.z - q2.z, w: q1.w - q2.w }
+}
+
+/// Subtract scalar `sub` from all components of quaternion `q`.
+pub fn quat_subtract_value(q: raylib.sys.Vector4, sub: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q.x - sub, y: q.y - sub, z: q.z - sub, w: q.w - sub }
+}
+
+/// Identity quaternion `(0, 0, 0, 1)`.
+pub fn quat_identity() -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: 0.0f32, y: 0.0f32, z: 0.0f32, w: 1.0f32 }
+}
+
+/// Compute Euclidean norm (length) of quaternion `q`.
+pub fn quat_length(q: raylib.sys.Vector4) -> f32 {
+    std.f32.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+}
+
+/// Normalize quaternion `q` to unit length (leaves zero quaternion unchanged).
+pub fn quat_normalize(q: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    let len = std.f32.sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w)
+    let ilen = if len == 0.0f32 { 1.0f32 } else { 1.0f32 / len }
+    raylib.sys.Vector4 { x: q.x * ilen, y: q.y * ilen, z: q.z * ilen, w: q.w * ilen }
+}
+
+/// Compute multiplicative inverse of quaternion `q` (leaves zero quaternion unchanged).
+pub fn quat_invert(q: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    let len_sqr = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w
+    if len_sqr != 0.0f32 {
+        let inv = 1.0f32 / len_sqr
+        raylib.sys.Vector4 { x: -q.x * inv, y: -q.y * inv, z: -q.z * inv, w: q.w * inv }
+    } else {
+        q
+    }
+}
+
+/// Multiply two quaternions (`q1 * q2`, Hamilton product).
+pub fn quat_multiply(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: q1.x * q2.w + q1.w * q2.x + q1.y * q2.z - q1.z * q2.y,
+        y: q1.y * q2.w + q1.w * q2.y + q1.z * q2.x - q1.x * q2.z,
+        z: q1.z * q2.w + q1.w * q2.z + q1.x * q2.y - q1.y * q2.x,
+        w: q1.w * q2.w - q1.x * q2.x - q1.y * q2.y - q1.z * q2.z,
+    }
+}
+
+/// Scale quaternion `q` by scalar `mul`.
+pub fn quat_scale(q: raylib.sys.Vector4, mul: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q.x * mul, y: q.y * mul, z: q.z * mul, w: q.w * mul }
+}
+
+/// Component-wise divide quaternion `q1` by `q2` (matching `raymath.h` `QuaternionDivide`).
+pub fn quat_divide(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 { x: q1.x / q2.x, y: q1.y / q2.y, z: q1.z / q2.z, w: q1.w / q2.w }
+}
+
+/// Component-wise linear interpolation between `q1` and `q2` by `amount`.
+pub fn quat_lerp(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4, amount: f32) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: q1.x + amount * (q2.x - q1.x),
+        y: q1.y + amount * (q2.y - q1.y),
+        z: q1.z + amount * (q2.z - q1.z),
+        w: q1.w + amount * (q2.w - q1.w),
+    }
+}
+
+/// Normalized linear interpolation between `q1` and `q2` by `amount`.
+pub fn quat_nlerp(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4, amount: f32) -> raylib.sys.Vector4 {
+    quat_normalize(quat_lerp(q1, q2, amount))
+}
+
+/// Spherical linear interpolation between unit quaternions `q1` and `q2` by `amount`
+/// (takes shortest arc by flipping antipodal `q2` when dot product is negative).
+pub fn quat_slerp(q1: raylib.sys.Vector4, q2: raylib.sys.Vector4, amount: f32) -> raylib.sys.Vector4 {
+    let target = q2
+    let cos_half = q1.x * target.x + q1.y * target.y + q1.z * target.z + q1.w * target.w
+
+    if cos_half < 0.0f32 {
+        target = raylib.sys.Vector4 { x: -target.x, y: -target.y, z: -target.z, w: -target.w }
+        cos_half = -cos_half
+    }
+
+    if std.f32.abs(cos_half) >= 1.0f32 {
+        return q1
+    }
+    if cos_half > 0.95f32 {
+        return quat_nlerp(q1, target, amount)
+    }
+
+    let half_theta = std.f32.acos(cos_half)
+    let sin_half = std.f32.sqrt(1.0f32 - cos_half * cos_half)
+    if std.f32.abs(sin_half) < EPSILON {
+        raylib.sys.Vector4 {
+            x: q1.x * 0.5f32 + target.x * 0.5f32,
+            y: q1.y * 0.5f32 + target.y * 0.5f32,
+            z: q1.z * 0.5f32 + target.z * 0.5f32,
+            w: q1.w * 0.5f32 + target.w * 0.5f32,
+        }
+    } else {
+        let ratio_a = std.f32.sin((1.0f32 - amount) * half_theta) / sin_half
+        let ratio_b = std.f32.sin(amount * half_theta) / sin_half
+        raylib.sys.Vector4 {
+            x: q1.x * ratio_a + target.x * ratio_b,
+            y: q1.y * ratio_a + target.y * ratio_b,
+            z: q1.z * ratio_a + target.z * ratio_b,
+            w: q1.w * ratio_a + target.w * ratio_b,
+        }
+    }
+}
+
+/// Cubic Hermite spline interpolation for quaternions (glTF 2.0 specification).
+pub fn quat_cubic_hermite_spline(
+    q1: raylib.sys.Vector4,
+    out_tangent1: raylib.sys.Vector4,
+    q2: raylib.sys.Vector4,
+    in_tangent2: raylib.sys.Vector4,
+    t: f32,
+) -> raylib.sys.Vector4 {
+    let t2 = t * t
+    let t3 = t2 * t
+    let h00 = 2.0f32 * t3 - 3.0f32 * t2 + 1.0f32
+    let h10 = t3 - 2.0f32 * t2 + t
+    let h01 = -2.0f32 * t3 + 3.0f32 * t2
+    let h11 = t3 - t2
+
+    let p0 = quat_scale(q1, h00)
+    let m0 = quat_scale(out_tangent1, h10)
+    let p1 = quat_scale(q2, h01)
+    let m1 = quat_scale(in_tangent2, h11)
+    quat_normalize(quat_add(quat_add(quat_add(p0, m0), p1), m1))
+}
+
+/// Compute shortest-arc unit quaternion rotating vector `from` to vector `to`
+/// (handles opposite vectors via a perpendicular 180-degree rotation axis, matching Raylib 6.2).
+pub fn quat_from_vector3_to_vector3(
+    from: raylib.sys.Vector3,
+    to: raylib.sys.Vector3,
+) -> raylib.sys.Vector4 {
+    let cos2_theta = vec3_dot_product(from, to)
+    let cross = vec3_cross_product(from, to)
+    let lengths = std.f32.sqrt(
+        cross.x * cross.x + cross.y * cross.y + cross.z * cross.z + cos2_theta * cos2_theta,
+    )
+
+    let q = raylib.sys.Vector4 { x: cross.x, y: cross.y, z: cross.z, w: lengths + cos2_theta }
+
+    if lengths > 0.0f32 && q.w <= lengths * EPSILON {
+        if std.f32.abs(from.x) > std.f32.abs(from.z) {
+            q = raylib.sys.Vector4 { x: -from.y, y: from.x, z: 0.0f32, w: 0.0f32 }
+        } else {
+            q = raylib.sys.Vector4 { x: 0.0f32, y: -from.z, z: from.y, w: 0.0f32 }
+        }
+    }
+
+    quat_normalize(q)
+}
+
+/// Extract a unit rotation quaternion from rotation matrix `mat`.
+pub fn quat_from_matrix(mat: raylib.sys.Matrix) -> raylib.sys.Vector4 {
+    let four_w = mat.m0 + mat.m5 + mat.m10
+    let four_x = mat.m0 - mat.m5 - mat.m10
+    let four_y = mat.m5 - mat.m0 - mat.m10
+    let four_z = mat.m10 - mat.m0 - mat.m5
+
+    let biggest_index = 0i32
+    let four_biggest = four_w
+    if four_x > four_biggest {
+        four_biggest = four_x
+        biggest_index = 1i32
+    }
+    if four_y > four_biggest {
+        four_biggest = four_y
+        biggest_index = 2i32
+    }
+    if four_z > four_biggest {
+        four_biggest = four_z
+        biggest_index = 3i32
+    }
+
+    let rad = four_biggest + 1.0f32
+    if rad <= 0.0f32 {
+        return quat_identity()
+    }
+    let biggest_val = std.f32.sqrt(rad) * 0.5f32
+    let mult = 0.25f32 / biggest_val
+
+    if biggest_index == 0i32 {
+        raylib.sys.Vector4 {
+            x: (mat.m6 - mat.m9) * mult,
+            y: (mat.m8 - mat.m2) * mult,
+            z: (mat.m1 - mat.m4) * mult,
+            w: biggest_val,
+        }
+    } else if biggest_index == 1i32 {
+        raylib.sys.Vector4 {
+            x: biggest_val,
+            y: (mat.m1 + mat.m4) * mult,
+            z: (mat.m8 + mat.m2) * mult,
+            w: (mat.m6 - mat.m9) * mult,
+        }
+    } else if biggest_index == 2i32 {
+        raylib.sys.Vector4 {
+            x: (mat.m1 + mat.m4) * mult,
+            y: biggest_val,
+            z: (mat.m6 + mat.m9) * mult,
+            w: (mat.m8 - mat.m2) * mult,
+        }
+    } else {
+        raylib.sys.Vector4 {
+            x: (mat.m8 + mat.m2) * mult,
+            y: (mat.m6 + mat.m9) * mult,
+            z: biggest_val,
+            w: (mat.m1 - mat.m4) * mult,
+        }
+    }
+}
+
+/// Convert unit quaternion `q` into a 4x4 rotation matrix.
+pub fn quat_to_matrix(q: raylib.sys.Vector4) -> raylib.sys.Matrix {
+    let a2 = q.x * q.x
+    let b2 = q.y * q.y
+    let c2 = q.z * q.z
+    let ac = q.x * q.z
+    let ab = q.x * q.y
+    let bc = q.y * q.z
+    let ad = q.w * q.x
+    let bd = q.w * q.y
+    let cd = q.w * q.z
+
+    raylib.sys.Matrix {
+        m0: 1.0f32 - 2.0f32 * (b2 + c2),
+        m4: 2.0f32 * (ab - cd),
+        m8: 2.0f32 * (ac + bd),
+        m12: 0.0f32,
+        m1: 2.0f32 * (ab + cd),
+        m5: 1.0f32 - 2.0f32 * (a2 + c2),
+        m9: 2.0f32 * (bc - ad),
+        m13: 0.0f32,
+        m2: 2.0f32 * (ac - bd),
+        m6: 2.0f32 * (bc + ad),
+        m10: 1.0f32 - 2.0f32 * (a2 + b2),
+        m14: 0.0f32,
+        m3: 0.0f32,
+        m7: 0.0f32,
+        m11: 0.0f32,
+        m15: 1.0f32,
+    }
+}
+
+/// Construct a unit rotation quaternion from `axis` and `angle` (in radians).
+pub fn quat_from_axis_angle(axis: raylib.sys.Vector3, angle: f32) -> raylib.sys.Vector4 {
+    let len = std.f32.sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z)
+    if len == 0.0f32 {
+        return quat_identity()
+    }
+    let ilen = 1.0f32 / len
+    let (s, c) = std.f32.sin_cos(angle * 0.5f32)
+    quat_normalize(raylib.sys.Vector4 {
+        x: axis.x * ilen * s,
+        y: axis.y * ilen * s,
+        z: axis.z * ilen * s,
+        w: c,
+    })
+}
+
+/// Extract `(axis, angle)` (angle in radians) from rotation quaternion `q`.
+pub fn quat_to_axis_angle(q: raylib.sys.Vector4) -> (raylib.sys.Vector3, f32) {
+    let nq = if std.f32.abs(q.w) > 1.0f32 { quat_normalize(q) } else { q }
+    let w_clamped = clamp(nq.w, -1.0f32, 1.0f32)
+    let angle = 2.0f32 * std.f32.acos(w_clamped)
+    let den = std.f32.sqrt(1.0f32 - w_clamped * w_clamped)
+    let axis = if den > EPSILON {
+        raylib.sys.Vector3 { x: nq.x / den, y: nq.y / den, z: nq.z / den }
+    } else {
+        raylib.sys.Vector3 { x: 1.0f32, y: 0.0f32, z: 0.0f32 }
+    }
+    (axis, angle)
+}
+
+/// Construct a rotation quaternion from Euler angles (`pitch`, `yaw`, `roll` in radians; ZYX order).
+pub fn quat_from_euler(pitch: f32, yaw: f32, roll: f32) -> raylib.sys.Vector4 {
+    let (x1, x0) = std.f32.sin_cos(pitch * 0.5f32)
+    let (y1, y0) = std.f32.sin_cos(yaw * 0.5f32)
+    let (z1, z0) = std.f32.sin_cos(roll * 0.5f32)
+
+    raylib.sys.Vector4 {
+        x: x1 * y0 * z0 - x0 * y1 * z1,
+        y: x0 * y1 * z0 + x1 * y0 * z1,
+        z: x0 * y0 * z1 - x1 * y1 * z0,
+        w: x0 * y0 * z0 + x1 * y1 * z1,
+    }
+}
+
+/// Extract Euler angles `(roll, pitch, yaw)` in radians from quaternion `q` (matching `raymath.h`).
+pub fn quat_to_euler(q: raylib.sys.Vector4) -> raylib.sys.Vector3 {
+    let x0 = 2.0f32 * (q.w * q.x + q.y * q.z)
+    let x1 = 1.0f32 - 2.0f32 * (q.x * q.x + q.y * q.y)
+    let roll = std.f32.atan2(x0, x1)
+
+    let y0 = clamp(2.0f32 * (q.w * q.y - q.z * q.x), -1.0f32, 1.0f32)
+    let pitch = std.f32.asin(y0)
+
+    let z0 = 2.0f32 * (q.w * q.z + q.x * q.y)
+    let z1 = 1.0f32 - 2.0f32 * (q.y * q.y + q.z * q.z)
+    let yaw = std.f32.atan2(z0, z1)
+
+    raylib.sys.Vector3 { x: roll, y: pitch, z: yaw }
+}
+
+/// Transform 4-component quaternion/homogeneous vector `q` by 4x4 matrix `mat`.
+pub fn quat_transform(q: raylib.sys.Vector4, mat: raylib.sys.Matrix) -> raylib.sys.Vector4 {
+    raylib.sys.Vector4 {
+        x: mat.m0 * q.x + mat.m4 * q.y + mat.m8 * q.z + mat.m12 * q.w,
+        y: mat.m1 * q.x + mat.m5 * q.y + mat.m9 * q.z + mat.m13 * q.w,
+        z: mat.m2 * q.x + mat.m6 * q.y + mat.m10 * q.z + mat.m14 * q.w,
+        w: mat.m3 * q.x + mat.m7 * q.y + mat.m11 * q.z + mat.m15 * q.w,
+    }
+}
+
+/// Return true if two quaternions represent the same rotation (`p ~= q` or `p ~= -q` within `EPSILON`).
+pub fn quat_equals(p: raylib.sys.Vector4, q: raylib.sys.Vector4) -> bool {
+    let same = float_equals(p.x, q.x)
+        && float_equals(p.y, q.y)
+        && float_equals(p.z, q.z)
+        && float_equals(p.w, q.w)
+    let opp = float_equals(p.x, -q.x)
+        && float_equals(p.y, -q.y)
+        && float_equals(p.z, -q.z)
+        && float_equals(p.w, -q.w)
+    same || opp
 }

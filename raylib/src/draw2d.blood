@@ -62,6 +62,11 @@ pub fn Draw2D.mode_2d<R>(mut _d: Draw2D, camera: raylib.sys.Camera2D, body: (mut
     raylib.mode_2d(camera, body)?
 }
 
+/// Run a nested 3D camera pass (`BeginMode3D` / `EndMode3D`).
+pub fn Draw2D.mode_3d<R>(mut _d: Draw2D, camera: raylib.sys.Camera3D, body: (mut Draw3D) -> R fails E) -> R needs { Raylib } fails E {
+    raylib.mode_3d(camera, body)?
+}
+
 /// Run a nested scissor-clipped pass (`BeginScissorMode` / `EndScissorMode`).
 pub fn Draw2D.scissor_mode<R>(mut _d: Draw2D, x: i32, y: i32, width: i32, height: i32, body: (mut Draw2D) -> R fails E) -> R needs { Raylib } fails E {
     raylib.scissor_mode(x, y, width, height, body)?
